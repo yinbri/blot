@@ -118,9 +118,16 @@ export type Message = {
   act?: { what: 'tidy' | 'feedback' | 'plan'; docId: string }
   failed?: boolean
 }
+/** Somewhere the main pane can be: a view, and the note, work or folder open in it. */
+export type Place = { view: View; id: string }
+/** A tab remembers where it was. The one in front follows the main pane, so its place is only read once you leave it. */
+export type Tab = { id: string; place: Place }
 export type State = {
   view: View
   split: View | null
+  tabs: Tab[]
+  /** The tab in front. */
+  tab: string
   docId: string
   pageId: string
   planId: string
@@ -171,9 +178,13 @@ function openToday(s: State): State {
       : (Object.values(docs)
           .filter((d) => d.kind === kind)
           .sort((a, b) => b.updated - a.updated)[0]?.id ?? '')
+  // Saved before tabs existed, or saved oddly: one tab, on today.
+  const tabs = Array.isArray(s.tabs) && s.tabs.length ? s.tabs : [{ id: 'tab-1', place: { view: 'today' as const, id } }]
   return {
     ...s,
     docs,
+    tabs,
+    tab: tabs.some((t) => t.id === s.tab) ? s.tab : tabs[0].id,
     docId: id,
     pageId: open('page', s.pageId),
     planId: open('plan', s.planId),

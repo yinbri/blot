@@ -21,6 +21,8 @@ export function seed(): State {
   return {
     view: 'today',
     split: null,
+    tabs: [{ id: 'tab-1', place: { view: 'today', id: today } }],
+    tab: 'tab-1',
     docId: today,
     pageId: 'page-quiet-apps',
     planId: 'plan-composer',

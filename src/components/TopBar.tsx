@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Columns2, Copy, Download, Moon, Search, Share, Sun, X } from 'lucide-react'
+import { ChevronDown, Columns2, Copy, Download, Ellipsis, Moon, Search, Share, Sun, X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Arrows } from '@/components/Arrows'
 import { DocIcon, FolderIcon, Side, WorkIcon, WriteIcon } from '@/components/icons'
 import { TabBar } from '@/components/TabBar'
 import { VIEWS } from '@/components/Sidebar'
@@ -9,7 +10,6 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
 import { Tip } from '@/components/ui/tooltip'
 import { copyPage, PageOptions, savePage } from '@/editor/PageMenu'
 import { desktop, keys } from '@/lib/desktop'
-import { travel, useTravel } from '@/lib/history'
 import { newPage, ofWork, openDoc, update, useStore } from '@/lib/store'
 import { above } from '@/lib/tree'
 import { fromDayKey } from '@/lib/utils'
@@ -109,6 +109,19 @@ function PageTools({ phone, onTheme }: { phone: boolean; onTheme?: () => void })
   const name = doc ? doc.title || 'Untitled' : ''
   return (
     <div className="top-tools">
+      {/* A phone has these on the page's name. */}
+      {doc && !phone && (
+        <Menu>
+          <Tip label="Page options">
+            <MenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label={`${name}, page options`}>
+                <Ellipsis />
+              </Button>
+            </MenuTrigger>
+          </Tip>
+          <PageOptions doc={doc} align="end" />
+        </Menu>
+      )}
       {doc && (
         <Menu>
           <Tip label="Share">
@@ -177,8 +190,8 @@ function PageTools({ phone, onTheme }: { phone: boolean; onTheme?: () => void })
 }
 
 /**
- * One bar across the window, which in the desktop app you also drag the window by. It holds the tabs; a phone, which
- * has none, gets the page's name and tools here instead.
+ * One bar across the window, which in the desktop app you also drag the window by. It holds the tabs and the page's
+ * tools; a phone, which has no tabs, gets the page's name here instead.
  */
 export function TopBar({
   phone,
@@ -203,6 +216,7 @@ export function TopBar({
             <Tool label="Show sidebar" hint={keys('⌘\\')} onClick={onNav}>
               <Side />
             </Tool>
+            <Arrows className="top-arrow" />
             <Tool label="Search" hint={keys('⌘K')} onClick={onSearch}>
               <Search />
             </Tool>
@@ -214,7 +228,7 @@ export function TopBar({
       </div>
       {phone ? <Title phone /> : <TabBar />}
       <div className="top-right">
-        {phone && <PageTools phone onTheme={onTheme} />}
+        <PageTools phone={phone} onTheme={phone ? onTheme : undefined} />
         {/* The chat puts its name here, over its own column. */}
         <div className="top-chat" id="chat-head" hidden={!askOpen} />
         <Tool label={askOpen ? 'Hide Blot' : 'Show Blot'} hint={keys('⌘J')} onClick={() => update({ askOpen: !askOpen })}>
@@ -222,24 +236,5 @@ export function TopBar({
         </Tool>
       </div>
     </header>
-  )
-}
-
-/** The row at the top of the page: back and forward through this tab, the page's name, and its tools. */
-export function PageBar() {
-  const { back, forward } = useTravel()
-  return (
-    <div className="page-bar">
-      <span className="top-arrows">
-        <Tool label="Back" hint={desktop && keys('⌘[')} off={!back} onClick={() => travel(-1)}>
-          <ChevronLeft />
-        </Tool>
-        <Tool label="Forward" hint={desktop && keys('⌘]')} off={!forward} onClick={() => travel(1)}>
-          <ChevronRight />
-        </Tool>
-      </span>
-      <Title phone={false} />
-      <PageTools phone={false} />
-    </div>
   )
 }

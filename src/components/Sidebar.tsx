@@ -38,6 +38,7 @@ import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
 import { useRuns } from '@/lib/runs'
 import { useWorkStatus } from '@/lib/status'
+import { Arrows } from '@/components/Arrows'
 import { Status } from '@/components/Status'
 import {
   CARDS,
@@ -119,6 +120,7 @@ export function Sidebar({
       <div className="nav-in">
         <div className="nav-head">
           <ProjectMenu />
+          {!over && <Arrows className="nav-tool nav-arrow" />}
           <button className="nav-tool" aria-label="Search" title={`Search  ${keys('⌘K')}`} onClick={onSearch}>
             <Search />
           </button>

@@ -14,7 +14,7 @@ import { WorkTabs } from '@/components/WorkTabs'
 import { Summary } from '@/components/Summary'
 import { FindBar } from '@/editor/FindBar'
 import { workHere } from '@/lib/work'
-import { PageBar, TopBar } from '@/components/TopBar'
+import { TopBar } from '@/components/TopBar'
 import { Resizer } from '@/components/Resizer'
 import { Tip, TooltipProvider } from '@/components/ui/tooltip'
 import { desktop, keys } from '@/lib/desktop'
@@ -167,7 +167,6 @@ export function App() {
           </Sidebar>
 
           <main className="main">
-            {!phone && <PageBar />}
             <WorkTabs phone={phone} />
             <div className="panes" ref={panes} style={{ '--ratio': `${ratio}%` } as CSSProperties} data-split={second ? '' : undefined}>
               <div className="pane" key={view}>

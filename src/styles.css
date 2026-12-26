@@ -472,18 +472,6 @@
     }
   }
 
-  /* ---- The page's own row ---- */
-  .page-bar {
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-    height: 44px;
-    padding: 0 8px;
-  }
-  .page-bar .top-tools {
-    margin-left: auto;
-    padding-left: 8px;
-  }
   .top-title {
     display: flex;
     align-items: center;
@@ -867,6 +855,17 @@
     width: 18px;
     height: 18px;
     stroke-width: 1.7;
+  }
+  /* A pair, so they sit closer than the buttons around them. */
+  .nav-head .nav-arrow {
+    width: 26px;
+  }
+  .nav-head .nav-arrow + .nav-arrow {
+    margin-left: -4px;
+  }
+  :is(.nav-arrow, .top-arrow):disabled {
+    opacity: 0.35;
+    pointer-events: none;
   }
   .line-tool {
     position: absolute;

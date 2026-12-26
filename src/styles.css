@@ -957,8 +957,9 @@
   .resizer[data-edge='right'] {
     right: -6px;
   }
+  /* Centred on the panel's edge, like the other one, so the line you see is the line you grab. */
   .resizer[data-edge='left'] {
-    left: 0;
+    left: -5px;
   }
   .resizer::after {
     content: '';
@@ -968,9 +969,6 @@
     background: var(--foreground);
     opacity: 0;
     transition: opacity 150ms ease;
-  }
-  .resizer[data-edge='left']::after {
-    left: 0;
   }
   .resizer:is(:active, :focus-visible)::after {
     opacity: 1;
@@ -989,9 +987,6 @@
     opacity: 0;
     transition: opacity 120ms ease;
     pointer-events: none;
-  }
-  .resizer[data-edge='left']::before {
-    left: 3px;
   }
   .resizer:is(:active, :focus-visible)::before {
     opacity: 1;
@@ -1033,6 +1028,12 @@
     }
     .app:not([data-nav]) .main {
       margin-left: 8px;
+    }
+  }
+  /* Beside Blot's panel the page runs up to it, so its edge is the one you drag. */
+  @media (min-width: 1100px) {
+    .app:has(.ask-shell) .main {
+      margin-right: 0;
     }
   }
   /* ---- A piece of work ---- */
@@ -4052,7 +4053,9 @@
     flex-shrink: 0;
     padding-top: var(--top);
     max-width: calc(100vw - var(--nav-w) - 400px);
-    overflow: hidden;
+    /* Clipped for sliding open, with room for the handle that straddles its edge. */
+    overflow: clip;
+    overflow-clip-margin: 6px;
     background: var(--surface);
   }
   .ask {

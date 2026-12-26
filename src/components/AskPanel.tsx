@@ -50,7 +50,8 @@ function useStarters() {
   )
 }
 const LABEL: Record<Mood, string> = {
-  idle: 'Searches your notes',
+  // Nothing to report at rest. The box below already says what it does.
+  idle: '',
   thinking: 'Looking through your notes',
   writing: 'Writing',
   happy: 'Added',

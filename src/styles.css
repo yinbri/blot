@@ -1332,7 +1332,7 @@
       display: none;
     }
   }
-  @container (max-width: 760px) {
+  @container (max-width: 900px) {
     .work-tabs .stages span {
       display: none;
     }

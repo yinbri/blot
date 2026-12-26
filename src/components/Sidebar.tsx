@@ -11,6 +11,8 @@ import {
   Moon,
   Palette,
   Pencil,
+  PenLine,
+  ListChecks,
   Plus,
   RotateCcw,
   ScrollText,
@@ -39,7 +41,10 @@ import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
 import { useRuns } from '@/lib/runs'
 import { useWorkStatus } from '@/lib/status'
-import { openQuick, quickRuns, quickStatus } from '@/lib/sessions'
+import { besideQuick, openQuick, quickRuns, quickStatus } from '@/lib/sessions'
+import { openSpace, spaceOf, type Space } from '@/lib/spaces'
+import { Blot } from '@/components/blot/Blot'
+import { Columns2 } from 'lucide-react'
 import { Arrows } from '@/components/Arrows'
 import { Status } from '@/components/Status'
 import {
@@ -52,6 +57,7 @@ import {
   newPage,
   openDoc,
   openFolder,
+  update,
   useStore,
   type Doc,
   type State,
@@ -71,9 +77,8 @@ export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }
   { id: 'decisions', label: 'Decisions', Icon: DecisionsIcon, tone: 'decisions' },
   { id: 'session', label: 'New session', Icon: SquareTerminal },
 ]
+/** A phone keeps these two as tabs. */
 const PLACES = VIEWS.slice(0, 2)
-/** The places the sidebar lists. A phone keeps the first two as tabs. */
-const ROWS = [...PLACES, ...VIEWS.slice(4, 6)]
 const DOC = 'application/x-page'
 /** How many sessions the sidebar lists before you ask for the rest. */
 const FEW = 6
@@ -110,10 +115,26 @@ export function Sidebar({
   children?: ReactNode
 }) {
   const view = useStore((s) => s.view)
+  const space = useStore(spaceOf)
   const newSession = useStore((s) => s.view === 'session' && !s.sessionId)
   const tasks = useStore((s) => s.tasks.filter((t) => t.status !== 'done').length)
   const decisions = useStore((s) => s.decisions.length)
   const count: Partial<Record<View, number>> = { tasks, decisions }
+  const place = (id: View) => () => (id === 'board' ? openFolder('') : id === 'today' ? openDoc(dayKey()) : go(id))
+  const row = ({ id, label, Icon, tone }: (typeof VIEWS)[number]) => (
+    <li key={id}>
+      <button
+        className="nav-item"
+        aria-current={view === id ? 'page' : undefined}
+        onClick={(e) => visit(e, place(id))}
+        onAuxClick={(e) => aside(e) && openInTab(place(id))}
+      >
+        {view === id && <motion.span layoutId="nav" className="nav-pill" transition={glide} />}
+        <Icon data-tone={tone} /> <span>{label}</span>
+        {!!count[id] && <em>{count[id]}</em>}
+      </button>
+    </li>
+  )
   return (
     <nav
       className="nav"
@@ -124,63 +145,117 @@ export function Sidebar({
       onClick={(e) => (e.target as Element).closest('.nav-scroll .nav-item:not([aria-expanded])') && onPicked()}
     >
       <div className="nav-in">
-        <div className="nav-head">
-          <ProjectMenu />
-          {!over && <Arrows className="nav-tool nav-arrow" />}
-          <button className="nav-tool" aria-label="Search" title={`Search  ${keys('⌘K')}`} onClick={onSearch}>
-            <Search />
-          </button>
+        {/* The window's top row here: you can drag the window by it. */}
+        <div className="nav-strip">
           {!over && (
             <button className="nav-tool" aria-label="Hide sidebar" title={`Hide sidebar  ${keys('⌘\\')}`} onClick={onHide}>
               <Side />
             </button>
           )}
+          <span className="nav-gap" />
+          {!over && <Arrows className="nav-tool nav-arrow" />}
         </div>
-        <div className="nav-scroll">
-          <ul className="views">
-            <li>
-              <button className="nav-item" onClick={newPage}>
-                <WriteIcon /> <span>New note</span>
-                {desktop && <kbd>{keys('⌘N')}</kbd>}
+        <div className="nav-cols">
+          <Rail space={space} tasks={tasks} onSearch={onSearch} onTheme={onTheme} />
+          <div className="nav-col">
+            <div className="nav-head">
+              <ProjectMenu />
+              <button className="nav-tool" aria-label="Search" title={`Search  ${keys('⌘K')}`} onClick={onSearch}>
+                <Search />
               </button>
-            </li>
-            <li>
-              <button
-                className="nav-item"
-                aria-current={newSession ? 'page' : undefined}
-                onClick={(e) => visit(e, () => openQuick())}
-                onAuxClick={(e) => aside(e) && openInTab(() => openQuick())}
-              >
-                {newSession && <motion.span layoutId="nav" className="nav-pill" transition={glide} />}
-                <SquareTerminal /> <span>New session</span>
-              </button>
-            </li>
-            {ROWS.map(({ id, label, Icon, tone }) => (
-              <li key={id}>
-                <button
-                  className="nav-item"
-                  aria-current={view === id ? 'page' : undefined}
-                  onClick={(e) => visit(e, () => (id === 'board' ? openFolder('') : id === 'today' ? openDoc(dayKey()) : go(id)))}
-                  onAuxClick={(e) =>
-                    aside(e) && openInTab(() => (id === 'board' ? openFolder('') : id === 'today' ? openDoc(dayKey()) : go(id)))
-                  }
-                >
-                  {view === id && <motion.span layoutId="nav" className="nav-pill" transition={glide} />}
-                  <Icon data-tone={tone} /> <span>{label}</span>
-                  {!!count[id] && <em>{count[id]}</em>}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Sessions />
-          <Lists />
-        </div>
-        <div className="nav-foot">
-          <SettingsMenu onTheme={onTheme} />
+            </div>
+            <div className="nav-scroll">
+              {space === 'build' ? (
+                <>
+                  <ul className="views">
+                    <li>
+                      <button
+                        className="nav-item"
+                        aria-current={newSession ? 'page' : undefined}
+                        onClick={(e) => visit(e, () => openQuick())}
+                        onAuxClick={(e) => aside(e) && openInTab(() => openQuick())}
+                      >
+                        {newSession && <motion.span layoutId="nav" className="nav-pill" transition={glide} />}
+                        <SquareTerminal /> <span>New session</span>
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        className="nav-item"
+                        title="Blot leads your agents. Ask it what they're doing"
+                        onClick={() => update({ askOpen: true })}
+                      >
+                        <Blot size={18} /> <span>Blot</span>
+                        <em>Lead</em>
+                      </button>
+                    </li>
+                  </ul>
+                  <Sessions />
+                  <Lists part="work" />
+                </>
+              ) : space === 'track' ? (
+                <ul className="views">{VIEWS.slice(4, 6).map(row)}</ul>
+              ) : (
+                <>
+                  <ul className="views">
+                    <li>
+                      <button className="nav-item" onClick={newPage}>
+                        <WriteIcon /> <span>New note</span>
+                        {desktop && <kbd>{keys('⌘N')}</kbd>}
+                      </button>
+                    </li>
+                    {row(VIEWS[0])}
+                  </ul>
+                  <Lists part="notes" />
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
       {children}
     </nav>
+  )
+}
+
+const SPACES: { id: Space; label: string; Icon: LucideIcon }[] = [
+  { id: 'write', label: 'Write', Icon: PenLine },
+  { id: 'build', label: 'Build', Icon: SquareTerminal },
+  { id: 'track', label: 'Track', Icon: ListChecks },
+  { id: 'board', label: 'Inspiration', Icon: BoardIcon },
+]
+/** The three jobs and the board, always in the same place. A mark says when one of them wants you. */
+function Rail({ space, tasks, onSearch, onTheme }: { space: Space; tasks: number; onSearch: () => void; onTheme: () => void }) {
+  const waiting = useRuns((s) => s.runs.filter((r) => r.status === 'asking').length)
+  const working = useRuns((s) => s.runs.some((r) => r.status === 'running'))
+  return (
+    <div className="spaces" role="group" aria-label="Spaces">
+      {SPACES.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          className="space-item"
+          aria-label={label}
+          title={label}
+          aria-current={space === id ? 'page' : undefined}
+          onClick={() => openSpace(id)}
+        >
+          {space === id && <motion.span layoutId="rail" className="space-pill" transition={glide} />}
+          <Icon />
+          {id === 'build' && waiting > 0 && (
+            <em data-tone="needs" aria-label={`${waiting} waiting for you`}>
+              {waiting}
+            </em>
+          )}
+          {id === 'build' && !waiting && working && <em data-tone="working" aria-label="An agent is working" />}
+          {id === 'track' && tasks > 0 && <em aria-label={`${tasks} open tasks`}>{tasks}</em>}
+        </button>
+      ))}
+      <span className="space-gap" />
+      <button className="space-item" aria-label="Search" title={`Search  ${keys('⌘K')}`} onClick={onSearch}>
+        <Search />
+      </button>
+      <SettingsMenu onTheme={onTheme} rail />
+    </div>
   )
 }
 
@@ -215,6 +290,16 @@ function Sessions() {
                 <SquareTerminal /> <span>{r.title}</span>
                 <Status status={quickStatus(r, true)} />
               </button>
+              <div className="row-tools">
+                <button
+                  className="nav-tool"
+                  aria-label={`Open ${r.title} beside the page`}
+                  title="Open beside the page"
+                  onClick={() => besideQuick(r.id)}
+                >
+                  <Columns2 />
+                </button>
+              </div>
             </div>
           </li>
         ))}
@@ -287,7 +372,7 @@ function useDrop(onPage: (id: string) => void, onCards?: (ids: string[]) => void
   }
 }
 
-function Lists() {
+function Lists({ part }: { part: 'work' | 'notes' }) {
   const docs = useStore((s) => s.docs)
   const current = useStore(openRow)
   const finishedOpen = useStore((s) => s.treeOpen.includes('finished'))
@@ -314,6 +399,18 @@ function Lists() {
   )
   const { over: overWork, ...dropWork } = toWork
   const { over: overNotes, ...dropNotes } = toNotes
+  if (part === 'notes')
+    return (
+      <section className="nav-pages" aria-label="Notes">
+        <div className="nav-line nav-title" data-over={overNotes || undefined} {...dropNotes}>
+          <h2>Notes</h2>
+          <button className="nav-tool line-tool" aria-label="Add a note" title="New note" onClick={newPage}>
+            <Plus />
+          </button>
+        </div>
+        {notes.length ? rows(notes) : <p className="nav-empty">Loose ideas that aren’t work yet.</p>}
+      </section>
+    )
   return (
     <>
       <section className="nav-pages" aria-label="Work">
@@ -336,15 +433,6 @@ function Lists() {
             <Fold open={finishedOpen}>{rows(finished)}</Fold>
           </>
         )}
-      </section>
-      <section className="nav-pages" aria-label="Notes">
-        <div className="nav-line nav-title" data-over={overNotes || undefined} {...dropNotes}>
-          <h2>Notes</h2>
-          <button className="nav-tool line-tool" aria-label="Add a note" title="New note" onClick={newPage}>
-            <Plus />
-          </button>
-        </div>
-        {notes.length ? rows(notes) : <p className="nav-empty">Loose ideas that aren’t work yet.</p>}
       </section>
     </>
   )
@@ -504,16 +592,16 @@ export function MoveMenu({ doc }: { doc: Doc }) {
   )
 }
 
-function SettingsMenu({ onTheme }: { onTheme: () => void }) {
+function SettingsMenu({ onTheme, rail }: { onTheme: () => void; rail?: boolean }) {
   const dark = useStore((s) => s.theme === 'dark')
   const [rules, setRules] = useState(false)
   return (
     <>
       <Menu>
-        <MenuTrigger className="nav-item theme-button">
-          <Settings /> <span>Settings</span>
+        <MenuTrigger className={rail ? 'space-item theme-button' : 'nav-item theme-button'} aria-label="Settings" title="Settings">
+          <Settings /> {!rail && <span>Settings</span>}
         </MenuTrigger>
-        <MenuContent align="start" side="top">
+        <MenuContent align="start" side={rail ? 'right' : 'top'}>
           <MenuItem onSelect={openAppearance}>
             <Palette /> Appearance
           </MenuItem>

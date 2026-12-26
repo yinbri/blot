@@ -251,6 +251,8 @@ export async function load() {
   // The panels got slimmer. Only widths nobody had changed follow.
   if (state.askWidth === 372) state = { ...state, askWidth: 320 }
   if (state.navWidth === 272) state = { ...state, navWidth: 248 }
+  // The sidebar gained a rail of spaces down its left.
+  if (state.navWidth === 248) state = { ...state, navWidth: 304 }
   document.documentElement.classList.toggle('dark', state.theme === 'dark')
 }
 

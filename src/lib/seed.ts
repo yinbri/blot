@@ -30,7 +30,7 @@ export function seed(): State {
     sessionId: '',
     askOpen: true,
     navOpen: true,
-    navWidth: 248,
+    navWidth: 304,
     askWidth: 320,
     theme: 'light',
     notes: NOTES,

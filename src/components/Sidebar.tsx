@@ -147,19 +147,30 @@ export function Sidebar({
       <div className="nav-in">
         {/* The window's top row here: you can drag the window by it. */}
         <div className="nav-strip">
+          <span className="nav-mark">
+            <Blot size={22} />
+          </span>
+          <b className="nav-name">Blot</b>
+          <span className="nav-gap" />
+          {!over && <Arrows className="nav-tool nav-arrow" />}
           {!over && (
             <button className="nav-tool" aria-label="Hide sidebar" title={`Hide sidebar  ${keys('⌘\\')}`} onClick={onHide}>
               <Side />
             </button>
           )}
-          <span className="nav-gap" />
-          {!over && <Arrows className="nav-tool nav-arrow" />}
         </div>
         <div className="nav-cols">
           <Rail space={space} tasks={tasks} onSearch={onSearch} onTheme={onTheme} />
           <div className="nav-col">
             <div className="nav-head">
-              <ProjectMenu />
+              {/* The app's name is above; here it's the project, or on the web the space you're in. */}
+              {desktop ? (
+                <ProjectMenu />
+              ) : (
+                <p className="project">
+                  <span>{SPACES.find((x) => x.id === space)?.label}</span>
+                </p>
+              )}
               <button className="nav-tool" aria-label="Search" title={`Search  ${keys('⌘K')}`} onClick={onSearch}>
                 <Search />
               </button>

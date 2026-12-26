@@ -61,7 +61,7 @@ export type RunAsk = {
   access: Access
   jobs: Jobs
 }
-/** A session started without a plan: one agent, no check, and your message as its goal. */
+/** A session started without a plan, with your message as its goal: one agent, or a team that checks each other. */
 export type QuickAsk = {
   quick: true
   title: string
@@ -69,7 +69,9 @@ export type QuickAsk = {
   pictures?: string[]
   shell: string
   access: Access
-  jobs: { write: Job }
+  /** With a reviewer it's a team; a tester joins when there's a check to run. */
+  check?: string
+  jobs: { write: Job; review?: Job; tests?: Job; final?: Job }
 }
 export type Doing = { kind: 'command' | 'edit' | 'read' | 'look' | 'note'; text: string }
 export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'risky' | 'access' | 'jobs'> & {

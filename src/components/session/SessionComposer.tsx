@@ -1,10 +1,10 @@
-import { CornerUpRight, FolderCode, GitBranch, MonitorDown } from 'lucide-react'
+import { CornerUpRight, FolderCode, GitBranch, MonitorDown, User, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Brand } from '@/components/Brand'
 import { ACCESS, AccessMenu, JobMenu } from '@/components/run/menus'
 import { desktop } from '@/lib/desktop'
 import { attempt, effortName, modelName, pickCode, refreshCode, useRuns, type Access, type Job, type Run } from '@/lib/runs'
-import { isLive, quickSetup, startQuick, usualJob } from '@/lib/sessions'
+import { isLive, quickSetup, startQuick, teamFor, usualJob } from '@/lib/sessions'
 
 /*
  * The box you write to a session in. Its shape follows T3 Code's chat composer (apps/web/src/components/chat:
@@ -47,6 +47,33 @@ function Place() {
   )
 }
 
+/** Who would do what, said before you start. The others come from how your steps are set up. */
+function Lineup({ job }: { job: Job }) {
+  const agents = useRuns((s) => s.agents)
+  const { jobs, check } = teamFor(job)
+  const part = (does: string, j: Job) => (
+    <span>
+      <Brand id={j.provider} size={12} /> {modelName(agents, j)} {does}
+    </span>
+  )
+  return (
+    <p className="qs-place qs-lineup">
+      {part('writes', jobs.write)}
+      {jobs.tests && part('tests', jobs.tests)}
+      {part('reviews', jobs.review)}
+      <span>
+        {check ? (
+          <>
+            Blot proves it with <code>{check}</code>
+          </>
+        ) : (
+          'No check is set for this folder, so nothing is run to prove it'
+        )}
+      </span>
+    </p>
+  )
+}
+
 /** Without a session it starts one; with one, it writes to it. */
 export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boolean }) {
   const agents = useRuns((s) => s.agents)
@@ -54,6 +81,7 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
   const [busy, setBusy] = useState(false)
   const [picked, setPicked] = useState<Job | null>(null)
   const [access, setAccess] = useState<Access>(() => quickSetup().access ?? 'auto')
+  const [team, setTeam] = useState(() => !!quickSetup().team)
   const input = useRef<HTMLTextAreaElement>(null)
   // Read afresh each time, because the agents arrive a moment after the page does.
   const job = picked ?? usualJob()
@@ -69,7 +97,7 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
     setBusy(true)
     const sent = run
       ? await attempt('It wasn’t sent', async () => (await desktop!.run('tell', run.id, words), true))
-      : !!job && (await startQuick(words, job, access))
+      : !!job && (await startQuick(words, job, access, team))
     if (sent) setText('')
     setBusy(false)
   }
@@ -121,8 +149,21 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
             </>
           ) : job ? (
             <>
-              <JobMenu job={job} label="Who does it" align="start" onChange={setPicked} />
+              <JobMenu job={job} label={team ? 'Who writes it' : 'Who does it'} align="start" onChange={setPicked} />
               <AccessMenu access={access} onChange={setAccess} />
+              <button
+                type="button"
+                className="qs-team press"
+                aria-pressed={team}
+                title={
+                  team
+                    ? 'Others test and review what it writes. Press for one agent alone'
+                    : 'One agent alone. Press to have others test and review it'
+                }
+                onClick={() => setTeam(!team)}
+              >
+                {team ? <Users /> : <User />} {team ? 'Team' : 'Alone'}
+              </button>
             </>
           ) : (
             <span className="qs-fixed">{!desktop ? 'Desktop app only' : agents ? 'No agent is signed in' : 'Looking for your agents'}</span>
@@ -156,6 +197,7 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
           )}
         </div>
       </form>
+      {!run && team && job && <Lineup job={job} />}
       <Place />
     </div>
   )

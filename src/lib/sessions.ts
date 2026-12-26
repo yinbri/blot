@@ -13,6 +13,11 @@ export const quickRuns = (runs: Run[]) => runs.filter((r) => r.quick && r.status
 
 /** Shows a session on its page, or a new one when there's no id. */
 export const openQuick = (id = '') => update((s) => ({ sessionId: id, view: 'session', split: s.split === 'session' ? null : s.split }))
+/** Beside the page you're on, so a note and the agent working from it share the window. */
+export const besideQuick = (id = '') => update((s) => (s.view === 'session' ? { sessionId: id } : { sessionId: id, split: 'session' }))
+/** Wherever sessions are already showing: the pane beside the page if that's open, or the page itself. */
+export const showQuick = (id = '') => (getState().split === 'session' && getState().view !== 'session' ? besideQuick(id) : openQuick(id))
+const onShow = (s: { view: string; split: string | null }) => s.view === 'session' || s.split === 'session'
 
 /** How a session stands. `short` is for its row in the sidebar, where its name needs the room. */
 export function quickStatus(run: Run, short = false): { tone: Tone; label: string } {
@@ -26,8 +31,7 @@ export function quickStatus(run: Run, short = false): { tone: Tone; label: strin
 /** Said out loud only when you can't already see it. */
 onRunNews((run, before) => {
   if (!run.quick || !before || !['ready', 'failed', 'asking'].includes(run.status)) return
-  const { view, sessionId } = getState()
-  if (view === 'session' && sessionId === run.id) return
+  if (onShow(getState()) && getState().sessionId === run.id) return
   toast(
     run.status === 'ready'
       ? 'A session has finished'
@@ -44,7 +48,7 @@ onRunNews((run, before) => {
 
 /* ---- Who does it, remembered from the last session ---- */
 const KEY = 'workspace/session-setup'
-type Setup = { job?: Job; access?: Access }
+type Setup = { job?: Job; access?: Access; team?: boolean }
 export const quickSetup = (): Setup => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Setup
@@ -65,14 +69,30 @@ export function usualJob(): Job | null {
 }
 
 /** Starts a session on what you wrote. One works at a time, the same as steps. */
-export async function startQuick(goal: string, job: Job, access: Access) {
+/** Who else would work on it as a team, and the check they'd run: the same choices your steps use. */
+export function teamFor(write: Job) {
+  const { agents, code } = getRuns()
+  const usual = { ...(agents && usualJobs(agents)), ...lastSetup().jobs }
+  const check = (code?.dir && lastSetup().checks?.[code.dir]) || ''
+  return {
+    check,
+    jobs: {
+      write,
+      review: usual.review ?? write,
+      final: usual.final ?? usual.review ?? write,
+      ...(check && usual.tests && { tests: usual.tests }),
+    },
+  }
+}
+
+export async function startQuick(goal: string, job: Job, access: Access, team = false) {
   if (!desktop) return false
   const { runs, code } = getRuns()
   const busy = runs.find(isLive)
   if (busy) {
     toast('Another session is still working', {
       description: 'One at a time, so each starts from finished code.',
-      ...(busy.quick && { action: { label: 'Open it', onClick: () => openQuick(busy.id) } }),
+      ...(busy.quick && { action: { label: 'Open it', onClick: () => showQuick(busy.id) } }),
     })
     return false
   }
@@ -87,14 +107,14 @@ export async function startQuick(goal: string, job: Job, access: Access) {
       goal,
       access,
       shell: lastSetup().shell ?? code.shells[0].id,
-      jobs: { write: job },
+      ...(team ? teamFor(job) : { jobs: { write: job } }),
     }),
   )
   if (!run) return false
-  localStorage.setItem(KEY, JSON.stringify({ job, access } satisfies Setup))
+  localStorage.setItem(KEY, JSON.stringify({ job, access, team } satisfies Setup))
   knowRun(run)
   // Only if you're still looking at the page you started it from.
-  if (getState().view === 'session' && !getState().sessionId) update({ sessionId: run.id })
+  if (onShow(getState()) && !getState().sessionId) update({ sessionId: run.id })
   return true
 }
 

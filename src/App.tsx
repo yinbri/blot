@@ -29,7 +29,8 @@ import { SessionsView } from '@/views/SessionsView'
 import { SessionView } from '@/views/SessionView'
 import { TasksView } from '@/views/TasksView'
 
-const NAV = { min: 200, max: 360, normal: 248 }
+// The rail of spaces is part of it.
+const NAV = { min: 260, max: 420, normal: 304 }
 const ASK = { min: 280, max: 720, normal: 320 }
 const clamp = (n: number, { min, max }: { min: number; max: number }) => Math.round(Math.max(min, Math.min(max, n)))
 
@@ -41,7 +42,7 @@ const Pane = memo(function Pane({ view, beside }: { view: View; beside?: boolean
   if (view === 'refs') return <WorkBoard beside={beside} />
   if (view === 'drawing') return <DrawingView />
   if (view === 'sessions') return <SessionsView />
-  if (view === 'session') return <SessionView />
+  if (view === 'session') return <SessionView beside={beside} />
   if (view === 'tasks') return <TasksView />
   return <DecisionsView />
 })
@@ -74,7 +75,7 @@ export function App() {
   const split = useStore((s) => s.split)
   const askOpen = useStore((s) => s.askOpen)
   const navOpen = useStore((s) => s.navOpen)
-  const navWidth = useStore((s) => s.navWidth)
+  const navWidth = useStore((s) => Math.max(s.navWidth, NAV.min))
   const askWidth = useStore((s) => s.askWidth)
   const dark = useStore((s) => s.theme === 'dark')
   const wide = useMedia('(min-width: 1100px)')

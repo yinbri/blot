@@ -1,16 +1,17 @@
-import { CircleAlert, GitMerge, Plus, Trash2 } from 'lucide-react'
+import { CircleAlert, GitMerge, Maximize2, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ChangesDialog } from '@/components/run/dialogs'
 import { JobMenu } from '@/components/run/menus'
+import { Stages } from '@/components/run/RunPanel'
 import { SessionComposer } from '@/components/session/SessionComposer'
 import { Thread } from '@/components/session/Thread'
 import { Status } from '@/components/Status'
 import { Button } from '@/components/ui/button'
 import { desktop } from '@/lib/desktop'
 import { attempt, findAgents, useRuns, type Run } from '@/lib/runs'
-import { isLive, openQuick, quickStatus } from '@/lib/sessions'
-import { getState, useStore } from '@/lib/store'
+import { isLive, openQuick, quickStatus, showQuick } from '@/lib/sessions'
+import { getState, update, useStore } from '@/lib/store'
 
 /** It has stopped for you: a change to look at, or an agent that fell over. A question is answered in the box below. */
 function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
@@ -108,7 +109,7 @@ function Remove({ run }: { run: Run }) {
     const done = await attempt('It wasn’t removed', async () => (await desktop!.run('discard', run.id), true))
     setBusy(false)
     // Back to a new one, unless you've gone somewhere else meanwhile.
-    if (done && getState().view === 'session' && getState().sessionId === run.id) openQuick()
+    if (done && getState().sessionId === run.id) showQuick()
   }
   if (!sure)
     return (
@@ -133,20 +134,37 @@ function Remove({ run }: { run: Run }) {
   )
 }
 
-function Open({ run }: { run: Run }) {
+/** Beside a page, a session can take the whole page or go away again. */
+function PaneTools({ id }: { id: string }) {
+  return (
+    <span className="qs-pane-tools">
+      <Button variant="ghost" size="icon" aria-label="Open as a full page" title="Open as a full page" onClick={() => openQuick(id)}>
+        <Maximize2 />
+      </Button>
+      <Button variant="ghost" size="icon" aria-label="Close the session pane" title="Close" onClick={() => update({ split: null })}>
+        <X />
+      </Button>
+    </span>
+  )
+}
+
+function Open({ run, beside }: { run: Run; beside?: boolean }) {
   const [reading, setReading] = useState(false)
   const end = useRef<HTMLDivElement>(null)
   const marks = `${run.talk?.length} ${run.log?.length} ${run.status} ${run.files.length}`
   useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [marks])
   return (
-    <div className="qs">
+    <div className="qs" data-beside={beside || undefined}>
       <div className="qs-scroll">
         <div className="qs-col">
           <header className="qs-head">
             <h1>{run.title}</h1>
             <Status status={quickStatus(run)} />
             <Remove run={run} />
+            {beside && <PaneTools id={run.id} />}
           </header>
+          {/* More than one agent: who has it now, and who is still to come. */}
+          {run.kind !== 'small' && <Stages run={run} />}
           <Thread run={run} />
           <NeedsYou run={run} onRead={() => setReading(true)} />
           {run.problem && !isLive(run) && (
@@ -162,7 +180,7 @@ function Open({ run }: { run: Run }) {
         {run.status === 'merged' ? (
           <p className="qs-over">
             This session is merged and closed.
-            <Button variant="outline" size="sm" onClick={() => openQuick()}>
+            <Button variant="outline" size="sm" onClick={() => showQuick()}>
               <Plus /> New session
             </Button>
           </p>
@@ -176,16 +194,17 @@ function Open({ run }: { run: Run }) {
 }
 
 /** A session on a page of its own: the one that's open, or the start of a new one. */
-export function SessionView() {
+export function SessionView({ beside }: { beside?: boolean }) {
   const id = useStore((s) => s.sessionId)
   const run = useRuns((s) => (id ? s.runs.find((r) => r.id === id && r.quick && r.status !== 'discarded') : undefined))
   useEffect(() => void findAgents(), [])
-  if (run) return <Open key={run.id} run={run} />
+  if (run) return <Open key={run.id} run={run} beside={beside} />
   return (
-    <div className="qs qs-fresh">
+    <div className="qs qs-fresh" data-beside={beside || undefined}>
+      {beside && <PaneTools id="" />}
       <div className="qs-hero">
         <h1>What should change?</h1>
-        <p>One agent works on it in a copy of your code. Nothing reaches your branch until you merge.</p>
+        <p>Agents work on it in a copy of your code. Nothing reaches your branch until you merge.</p>
         <SessionComposer autoFocus />
       </div>
     </div>

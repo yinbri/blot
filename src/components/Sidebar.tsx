@@ -22,6 +22,7 @@ import {
   Target,
   Trash2,
   type LucideIcon,
+  SquareTerminal,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
@@ -38,6 +39,7 @@ import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
 import { useRuns } from '@/lib/runs'
 import { useWorkStatus } from '@/lib/status'
+import { openQuick, quickRuns, quickStatus } from '@/lib/sessions'
 import { Arrows } from '@/components/Arrows'
 import { Status } from '@/components/Status'
 import {
@@ -67,10 +69,11 @@ export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }
   { id: 'plans', label: 'Plans', Icon: Target, tone: 'plan' },
   { id: 'tasks', label: 'Tasks', Icon: TasksIcon, tone: 'tasks' },
   { id: 'decisions', label: 'Decisions', Icon: DecisionsIcon, tone: 'decisions' },
+  { id: 'session', label: 'New session', Icon: SquareTerminal },
 ]
 const PLACES = VIEWS.slice(0, 2)
 /** The places the sidebar lists. A phone keeps the first two as tabs. */
-const ROWS = [...PLACES, ...VIEWS.slice(4)]
+const ROWS = [...PLACES, ...VIEWS.slice(4, 6)]
 const DOC = 'application/x-page'
 /** With Ctrl or ⌘ held, or the middle button, a row opens in a tab of its own. */
 const aside = (e: MouseEvent) => e.ctrlKey || e.metaKey || e.button === 1
@@ -105,6 +108,7 @@ export function Sidebar({
   children?: ReactNode
 }) {
   const view = useStore((s) => s.view)
+  const newSession = useStore((s) => s.view === 'session' && !s.sessionId)
   const tasks = useStore((s) => s.tasks.filter((t) => t.status !== 'done').length)
   const decisions = useStore((s) => s.decisions.length)
   const count: Partial<Record<View, number>> = { tasks, decisions }
@@ -138,6 +142,17 @@ export function Sidebar({
                 {desktop && <kbd>{keys('⌘N')}</kbd>}
               </button>
             </li>
+            <li>
+              <button
+                className="nav-item"
+                aria-current={newSession ? 'page' : undefined}
+                onClick={(e) => visit(e, () => openQuick())}
+                onAuxClick={(e) => aside(e) && openInTab(() => openQuick())}
+              >
+                {newSession && <motion.span layoutId="nav" className="nav-pill" transition={glide} />}
+                <SquareTerminal /> <span>New session</span>
+              </button>
+            </li>
             {ROWS.map(({ id, label, Icon, tone }) => (
               <li key={id}>
                 <button
@@ -155,6 +170,7 @@ export function Sidebar({
               </li>
             ))}
           </ul>
+          <Sessions />
           <Lists />
         </div>
         <div className="nav-foot">
@@ -163,6 +179,42 @@ export function Sidebar({
       </div>
       {children}
     </nav>
+  )
+}
+
+/** Sessions started without a plan, newest first, each saying how it stands. */
+function Sessions() {
+  const runs = useRuns((s) => s.runs)
+  const list = useMemo(() => quickRuns(runs).slice(0, 12), [runs])
+  const here = useStore((s) => (s.view === 'session' ? s.sessionId : ''))
+  if (!list.length) return null
+  return (
+    <section className="nav-pages" aria-label="Sessions">
+      <div className="nav-line nav-title">
+        <h2>Sessions</h2>
+        <button className="nav-tool line-tool" aria-label="New session" title="New session" onClick={() => openQuick()}>
+          <Plus />
+        </button>
+      </div>
+      <ul>
+        {list.map((r) => (
+          <li key={r.id}>
+            <div className="nav-line row">
+              <button
+                className="nav-item nav-session"
+                title={r.title}
+                aria-current={r.id === here ? 'page' : undefined}
+                onClick={(e) => visit(e, () => openQuick(r.id))}
+                onAuxClick={(e) => aside(e) && openInTab(() => openQuick(r.id))}
+              >
+                <SquareTerminal /> <span>{r.title}</span>
+                <Status status={quickStatus(r)} />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

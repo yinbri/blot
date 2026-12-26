@@ -10,6 +10,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
 import { Tip } from '@/components/ui/tooltip'
 import { copyPage, PageOptions, savePage } from '@/editor/PageMenu'
 import { desktop, keys } from '@/lib/desktop'
+import { useRuns } from '@/lib/runs'
 import { newPage, ofWork, openDoc, update, useStore } from '@/lib/store'
 import { above } from '@/lib/tree'
 import { fromDayKey } from '@/lib/utils'
@@ -57,12 +58,14 @@ function Title({ phone }: { phone: boolean }) {
   )
   const folder = useStore((s) => (s.view === 'board' ? s.folders.find((f) => f.id === s.boardFolder) : undefined))
   const place = VIEWS.find((v) => v.id === view) ?? VIEWS[2]
+  const sessionId = useStore((s) => (s.view === 'session' ? s.sessionId : ''))
+  const session = useRuns((s) => (sessionId ? s.runs.find((r) => r.id === sessionId)?.title : undefined))
   const here = useStore((s) => workHere(s)?.id ?? '')
   const isHome = !!doc && doc.id === here
   const parent = useStore((s) => (doc ? above(s.docs, doc.id).at(-1) : undefined))
   const date =
     doc?.kind === 'day' ? new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'short' }).format(fromDayKey(doc.id)) : ''
-  const name = doc ? doc.title || date || 'Untitled' : folder ? folder.name || 'Untitled folder' : place.label
+  const name = doc ? doc.title || date || 'Untitled' : folder ? folder.name || 'Untitled folder' : session || place.label
   return (
     <>
       {parent && !phone && (

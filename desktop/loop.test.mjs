@@ -495,7 +495,7 @@ describe('a session without a plan', () => {
   })
 
   test('it changes the code, keeps what it did, and is ready to merge with no review', async (t) => {
-    const { runs, begin, project, calls } = setup(t, {
+    const { runs, begin, project, repo, calls } = setup(t, {
       write: [
         ({ put, onDoing }) => {
           onDoing({ kind: 'read', text: 'usage.mjs' })
@@ -538,6 +538,24 @@ describe('a session without a plan', () => {
     )
     assert.match(calls[0].prompt, /Stop it dividing by zero/)
     assert.equal(runs.list(project).length, 1)
+
+    // Merging is the only way its work reaches your code.
+    await runs.merge(project, state.id)
+    assert.equal(runs.list(project)[0].status, 'merged')
+    // Git on Windows may check the file out with its own line endings.
+    assert.equal(readFileSync(path.join(repo, 'usage.mjs'), 'utf8').replaceAll('\r\n', '\n'), FIXED)
+    assert.throws(() => runs.tell(project, state.id, 'One more thing'), /This session is finished/)
+  })
+
+  test('one that only answered can still be removed, with its copy and branch', async (t) => {
+    const { runs, begin, project, git } = setup(t, { write: [() => wrote('Nothing needs changing')] })
+    const { state, done } = begin(quick('Is this right?'))
+    await done
+    assert.match(git('branch', '--list', state.branch), /workspace\//)
+    await runs.discard(project, state.id)
+    assert.equal(runs.list(project)[0].status, 'discarded')
+    assert.equal(git('branch', '--list', state.branch), '')
+    assert.equal(git('worktree', 'list').split('\n').length, 1)
   })
 
   test('a question is answered with nothing changed, and a later message starts a new turn', async (t) => {

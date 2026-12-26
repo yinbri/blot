@@ -578,6 +578,8 @@ export class Run {
   async #quick() {
     const { spec, rules, copies } = this
     this.#stage('write', 'working')
+    // The copy is made, so what shows now is the agent thinking.
+    this.#set({ doing: null })
     const { summary } = await this.#job('write', 'write', prompts.quick(spec, rules), WRITTEN)
     await copies.commit('write', spec.title)
     if ((await copies.head('write')) !== this.base) {

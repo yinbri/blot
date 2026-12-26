@@ -14,6 +14,7 @@ import { HeadingRail } from '@/editor/HeadingRail'
 import { PageMenu } from '@/editor/PageMenu'
 import { keep, SelectionBar } from '@/editor/SelectionBar'
 import { SlashMenu } from '@/editor/SlashMenu'
+import { Where } from '@/components/run/Where'
 import { countChecks } from '@/editor/step'
 import { TableBar } from '@/editor/TableBar'
 import { cutRanges, settleCuts } from '@/lib/editor'
@@ -298,6 +299,7 @@ function Page({ doc }: { doc: Doc }) {
           </p>
           {doc.kind !== 'day' && <Inside id={doc.id} />}
           {doc.kind === 'plan' && <PlanProgress editor={editor} />}
+          {doc.kind === 'plan' && <Where />}
         </header>
         {review && <TidyReview review={review} put={(json) => editor.chain().setContent(json).focus('start').run()} />}
         <EditorContent editor={editor} hidden={!!review} />

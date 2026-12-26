@@ -9,7 +9,6 @@ import { titleOf, pictureOf } from '@/board/find'
 import type { Progress } from '@/lib/plan'
 import type { StepKind } from '@/lib/plan-html'
 import { StepRun } from '@/components/run/StepRun'
-import { desktop } from '@/lib/desktop'
 import { go, update, useStore, type BoardItem } from '@/lib/store'
 import { openSide } from '@/lib/work'
 import { Sketch } from '@/views/Sketch'
@@ -91,7 +90,7 @@ export const Step = Node.create({
             let nth = 0
             doc.forEach((node, pos) => {
               if (node.type.name !== 'step') return
-              if (desktop && node.attrs.kind === 'step')
+              if (node.attrs.kind === 'step')
                 marks.push(
                   Decoration.widget(
                     pos + node.nodeSize - 1,

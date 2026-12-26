@@ -4,6 +4,7 @@ import { Play, RotateCcw } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Usual } from '@/components/run/Where'
 import { RunPanel } from '@/components/run/RunPanel'
 import { Setup } from '@/components/run/Setup'
 import { attempt, findAgents, useRuns } from '@/lib/runs'
@@ -84,9 +85,19 @@ export function StepRun({ editor, getPos }: { editor: Editor; getPos: () => numb
         <RunPanel run={run} onAgain={open} />
       ) : (
         titled && (
-          <Button variant={finished ? 'ghost' : 'outline'} size="sm" className="step-start" onClick={open}>
-            {finished ? <RotateCcw /> : <Play />} {finished ? 'Run again' : 'Start'}
-          </Button>
+          <div className="step-rest">
+            <Button
+              variant={finished ? 'ghost' : 'outline'}
+              size="sm"
+              className="step-start"
+              disabled={!desktop}
+              title={desktop ? undefined : 'Agents build the steps in the desktop app'}
+              onClick={open}
+            >
+              {finished ? <RotateCcw /> : <Play />} {finished ? 'Run again' : 'Start'}
+            </Button>
+            {desktop && !finished && <Usual onOpen={open} />}
+          </div>
         )
       )}
     </MotionConfig>

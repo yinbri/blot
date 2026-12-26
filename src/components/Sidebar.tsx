@@ -17,13 +17,14 @@ import {
   Search,
   Settings,
   Smile,
+  SquarePlus,
   Sun,
   Target,
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { openAppearance } from '@/components/Appearance'
 import { pickIcon } from '@/components/IconPicker'
 import { BoardIcon, DecisionsIcon, DocIcon, JournalIcon, PageIcon, Side, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
@@ -32,6 +33,7 @@ import { RulesDialog } from '@/components/run/dialogs'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
 import { saveCopy } from '@/lib/copy'
 import { desktop, keys } from '@/lib/desktop'
+import { openInTab } from '@/lib/history'
 import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
 import { useRuns } from '@/lib/runs'
@@ -67,6 +69,9 @@ const PLACES = VIEWS.slice(0, 2)
 /** The places the sidebar lists. A phone keeps the first two as tabs. */
 const ROWS = [...PLACES, ...VIEWS.slice(4)]
 const DOC = 'application/x-page'
+/** With Ctrl or ⌘ held, or the middle button, a row opens in a tab of its own. */
+const aside = (e: MouseEvent) => e.ctrlKey || e.metaKey || e.button === 1
+const visit = (e: MouseEvent, open: () => void) => (aside(e) ? openInTab(open) : open())
 /** The row that's lit. A piece of work stays lit on its plan, board and sessions. */
 const openRow = (s: State) => {
   const here = workHere(s)
@@ -134,7 +139,10 @@ export function Sidebar({
                 <button
                   className="nav-item"
                   aria-current={view === id ? 'page' : undefined}
-                  onClick={() => (id === 'board' ? openFolder('') : id === 'today' ? openDoc(dayKey()) : go(id))}
+                  onClick={(e) => visit(e, () => (id === 'board' ? openFolder('') : id === 'today' ? openDoc(dayKey()) : go(id)))}
+                  onAuxClick={(e) =>
+                    aside(e) && openInTab(() => (id === 'board' ? openFolder('') : id === 'today' ? openDoc(dayKey()) : go(id)))
+                  }
                 >
                   {view === id && <motion.span layoutId="nav" className="nav-pill" transition={glide} />}
                   <Icon data-tone={tone} /> <span>{label}</span>
@@ -308,7 +316,8 @@ function Row({ doc, tree, depth, current }: { doc: Doc; tree: Map<string, Doc[]>
           className="nav-item"
           title={name}
           aria-current={doc.id === current ? 'page' : undefined}
-          onClick={() => (work ? openSide(doc.id, 'note') : openDoc(doc.id))}
+          onClick={(e) => visit(e, () => (work ? openSide(doc.id, 'note') : openDoc(doc.id)))}
+          onAuxClick={(e) => aside(e) && openInTab(() => (work ? openSide(doc.id, 'note') : openDoc(doc.id)))}
           draggable
           onDragStart={(e) => {
             e.dataTransfer.setData(DOC, doc.id)
@@ -346,6 +355,9 @@ function RowMenu({ doc }: { doc: Doc }) {
         <Ellipsis />
       </MenuTrigger>
       <MenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
+        <MenuItem onSelect={() => openInTab(() => (isWork(getState().docs, doc.id) ? openSide(doc.id, 'note') : openDoc(doc.id)))}>
+          <SquarePlus /> Open in a new tab
+        </MenuItem>
         <MenuItem onSelect={() => rename(doc.id)}>
           <Pencil /> Rename
         </MenuItem>

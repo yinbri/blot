@@ -482,3 +482,90 @@ describe('the loop', { concurrency: 3 }, () => {
     assert.deepEqual(found, ['x/.env.local', 'a.js'])
   })
 })
+
+describe('a session without a plan', () => {
+  const quick = (goal) => ({
+    quick: true,
+    plan: undefined,
+    step: undefined,
+    title: '',
+    check: undefined,
+    goal,
+    jobs: { write: job('claude') },
+  })
+
+  test('it changes the code, keeps what it did, and is ready to merge with no review', async (t) => {
+    const { runs, begin, project, calls } = setup(t, {
+      write: [
+        ({ put, onDoing }) => {
+          onDoing({ kind: 'read', text: 'usage.mjs' })
+          onDoing({ kind: 'read', text: 'usage.mjs' })
+          onDoing({ kind: 'edit', text: 'usage.mjs' })
+          put('usage.mjs', FIXED)
+          return wrote('Zero no longer divides')
+        },
+      ],
+    })
+    const { state, done } = begin(quick('Stop it dividing by zero'))
+    await done
+    assert.equal(state.status, 'ready')
+    assert.equal(state.quick, true)
+    assert.equal(state.title, 'Stop it dividing by zero')
+    assert.deepEqual(
+      state.files.map((f) => f.path),
+      ['usage.mjs'],
+    )
+    assert.deepEqual(
+      state.talk.map((m) => [m.from, m.text]),
+      [
+        ['me', 'Stop it dividing by zero'],
+        ['session', 'Zero no longer divides'],
+      ],
+    )
+    // The same thing twice in a row is one line.
+    assert.deepEqual(
+      state.log.filter((l) => l.kind !== 'note').map((l) => [l.kind, l.text]),
+      [
+        ['read', 'usage.mjs'],
+        ['edit', 'usage.mjs'],
+      ],
+    )
+    assert.equal(state.turns.length, 1)
+    assert.ok(state.turns[0].ended >= state.turns[0].at)
+    assert.deepEqual(
+      calls.map((c) => c.role),
+      ['write'],
+    )
+    assert.match(calls[0].prompt, /Stop it dividing by zero/)
+    assert.equal(runs.list(project).length, 1)
+  })
+
+  test('a question is answered with nothing changed, and a later message starts a new turn', async (t) => {
+    const { runs, begin, project } = setup(t, {
+      write: [() => wrote('It floors where it should round'), ({ put }) => (put('usage.mjs', HALF), wrote('Rounds now'))],
+    })
+    const { state, done } = begin(quick('Why is the number low?'))
+    await done
+    assert.equal(state.status, 'ready')
+    assert.deepEqual(state.files, [])
+    assert.equal(state.talk.at(-1).text, 'It floors where it should round')
+
+    runs.tell(project, state.id, 'Round it then')
+    await until(() => !runs.busy)
+    const after = runs.list(project)[0]
+    assert.equal(after.status, 'ready')
+    assert.equal(after.turns.length, 2)
+    assert.ok(after.turns.every((turn) => turn.ended))
+    assert.deepEqual(
+      after.files.map((f) => f.path),
+      ['usage.mjs'],
+    )
+    assert.equal(after.talk.at(-1).text, 'Rounds now')
+  })
+
+  test('it needs a message, and a real step still needs its plan', (t) => {
+    const { begin } = setup(t, { write: [] })
+    assert.throws(() => begin(quick('  ')), /Write a message first/)
+    assert.throws(() => begin({ plan: '', step: '' }), /can’t be found/)
+  })
+})

@@ -25,6 +25,26 @@ function asJob(j) {
 /** Checks everything the page sends before any of it reaches an agent or a shell. */
 function toSpec(from) {
   const job = asJob
+  // A session started without a plan: one agent, no check, and nothing to be a step of.
+  if (from.quick === true) {
+    const goal = words(from.goal, 20_000)
+    if (!goal) throw new Error('Write a message first')
+    const write = job(from.jobs?.write)
+    return {
+      quick: true,
+      plan: '',
+      step: '',
+      title: words(from.title, 120).replace(/\s+/g, ' ') || goal.replace(/\s+/g, ' ').slice(0, 60),
+      goal,
+      notes: '',
+      check: '',
+      kind: 'small',
+      access: ACCESS.includes(from.access) ? from.access : 'auto',
+      shell: SHELLS[from.shell] ? from.shell : Object.keys(SHELLS)[0],
+      risky: false,
+      jobs: { write, review: write, final: write },
+    }
+  }
   const spec = {
     plan: words(from.plan, 80),
     step: words(from.step, 80),
@@ -154,7 +174,7 @@ export class Runs {
       (Array.isArray(from.pictures) ? from.pictures : []).filter((p) => typeof p === 'string'),
     )
     spec.earlier = this.list(project)
-      .filter((r) => r.plan === spec.plan && r.step !== spec.step && r.status === 'merged')
+      .filter((r) => !spec.quick && r.plan === spec.plan && r.step !== spec.step && r.status === 'merged')
       .slice(-12)
       .map(reportOf)
       .join('\n\n')
@@ -171,7 +191,12 @@ export class Runs {
     if (!text) throw new Error('Write a message first')
     if (this.#live?.run.state.id === id) return this.#live.run.tell(text)
     const state = this.#get(project, id)
-    if (['merged', 'discarded'].includes(state.status)) throw new Error('This step is finished. Start it again, or add a new step for this')
+    if (['merged', 'discarded'].includes(state.status))
+      throw new Error(
+        state.quick
+          ? 'This session is finished. Start a new one for this'
+          : 'This step is finished. Start it again, or add a new step for this',
+      )
     this.#again(project, state, (run) => run.resume(text))
   }
   /** Picks up a session that had ended, for one more thing. */

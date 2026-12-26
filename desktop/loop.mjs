@@ -4,6 +4,9 @@ import { Copies, isRisky, isTest } from './copies.mjs'
 import { linksIn } from './eyes.mjs'
 
 export const MAX_ROUNDS = 3
+const MAX_LOG = 400
+const MAX_TURNS = 100
+const isLive = (status) => status === 'running' || status === 'asking'
 const text = { type: 'string' }
 const shape = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
 const WRITTEN = shape({
@@ -58,6 +61,20 @@ Do only the first half of the job now: write the smallest test that shows ${s.ki
 - Put it in the project's usual test files, where \`${s.check}\` will pick it up. Change nothing but tests.
 - Run it and watch it fail.
 Reply with one plain sentence on what the test shows. Leave set_aside empty.
+${ASIDE}`,
+
+  quick: (
+    s,
+    rules,
+  ) => `The person you work for has written to you about this project. If the folder has an AGENTS.md or CLAUDE.md, follow the project's conventions in it.
+${ground(s.access === 'full')}
+${rulesPart(rules)}
+${quoted('message', s.goal)}
+${s.pictures.length ? `Pictures they attached:\n${s.pictures.join('\n')}\n` : ''}
+- If they ask for a change, make the smallest one that fully does it. Fix the cause, not the symptom, and try it out yourself.
+- If they only ask something, change nothing and answer in summary.
+${LOOKING}
+Reply in plain sentences: the answer, or what you changed and why. Leave set_aside empty.
 ${ASIDE}`,
 
   weakTest: (s, out) =>
@@ -235,10 +252,12 @@ export class Run {
       return
     }
     const { id, plan, step, title, kind, check, jobs, risky, access } = spec
+    const now = Date.now()
     this.state = {
       id,
       plan,
       step,
+      ...(spec.quick && { quick: true }),
       title,
       kind,
       check,
@@ -255,18 +274,38 @@ export class Run {
       asking: null,
       notes: [],
       rule: '',
-      talk: [],
+      // A session with no plan opens with what you asked for.
+      talk: spec.quick ? [{ from: 'me', text: spec.goal.slice(0, 8000), at: now }] : [],
       did: [],
+      log: [],
+      turns: [{ at: now }],
       heads_up: '',
       branch: `workspace/${id}`,
-      started: Date.now(),
+      started: now,
     }
     this.copies = new Copies({ repo, folder, branch: this.state.branch, signal: this.#stopper.signal })
   }
 
   #set(patch) {
-    Object.assign(this.state, patch)
-    this.onChange(this.state)
+    const { state } = this
+    const now = Date.now()
+    patch = { ...patch }
+    // Everything it did, kept in order, so the session can show its work afterwards.
+    if (patch.doing?.text) {
+      const log = state.log ?? []
+      const last = log.at(-1)
+      if (last?.kind !== patch.doing.kind || last.text !== patch.doing.text)
+        patch.log = [...log, { ...patch.doing, at: now }].slice(-MAX_LOG)
+    }
+    // A turn runs from when it starts working until it stops; waiting for you is part of it.
+    if (patch.status && isLive(patch.status) !== isLive(state.status)) {
+      const turns = state.turns ?? []
+      const last = turns.at(-1)
+      if (isLive(patch.status)) patch.turns = [...turns, { at: now }].slice(-MAX_TURNS)
+      else if (last && !last.ended) patch.turns = [...turns.slice(0, -1), { ...last, ended: now }]
+    }
+    Object.assign(state, patch)
+    this.onChange(state)
   }
   #stage = (name, state, note = '') =>
     this.#set({ stages: { ...this.state.stages, [name]: { state, note } }, ...(state === 'working' ? {} : { doing: null }) })
@@ -446,7 +485,7 @@ export class Run {
       )
     this.#set({ doing: { kind: 'note', text: 'Copying your code' } })
     await copies.add('write', base, this.state.branch)
-    await copies.add('proof', base)
+    if (!spec.quick) await copies.add('proof', base)
     if (spec.kind !== 'small') await copies.add('review', base)
     // Enough to pick this session up again later, even after a restart.
     const { goal, notes, earlier, shell, pictures } = spec
@@ -463,6 +502,11 @@ export class Run {
       brokenBefore: false,
     }
 
+    if (spec.quick) {
+      this.brokenBefore = false
+      await this.#quick()
+      return this.#finish(false)
+    }
     const before = await this.#check(base)
     if (before.code) {
       this.#note('Your check already failed before anything was changed')
@@ -517,7 +561,8 @@ export class Run {
     const { copies, spec, rules } = this
     const before = await copies.head('write')
     this.#stage('write', 'working')
-    const { summary } = await this.#job('write', 'write', prompts.told(), WRITTEN, `${prompts.write(spec, rules)}\n\n${prompts.told()}`)
+    const brief = spec.quick ? prompts.quick(spec, rules) : prompts.write(spec, rules)
+    const { summary } = await this.#job('write', 'write', prompts.told(), WRITTEN, `${brief}\n\n${prompts.told()}`)
     await copies.commit('write', `${spec.title}: after your message`)
     const changed = (await copies.head('write')) !== before
     if (changed) {
@@ -527,6 +572,19 @@ export class Run {
     }
     this.#stage('write', 'done', changed ? summary : this.state.did?.at(-1) || summary)
     return changed
+  }
+
+  /** A session with no plan: one agent, and no check. It may change the code or only answer. */
+  async #quick() {
+    const { spec, rules, copies } = this
+    this.#stage('write', 'working')
+    const { summary } = await this.#job('write', 'write', prompts.quick(spec, rules), WRITTEN)
+    await copies.commit('write', spec.title)
+    if ((await copies.head('write')) !== this.base) {
+      this.#did(summary)
+      await this.#look('The change is written. Look it over.')
+    }
+    this.#stage('write', 'done', summary)
   }
 
   async #reproduce() {

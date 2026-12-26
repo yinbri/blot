@@ -770,6 +770,55 @@
     color: var(--muted-foreground);
     font-variant-numeric: tabular-nums;
   }
+  /* How a piece of work stands. Colour is kept for this. */
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    font: 400 12px var(--font-sans);
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .status svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 2;
+    flex-shrink: 0;
+  }
+  .status > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status[data-status='working'] {
+    color: var(--blue);
+  }
+  .status[data-status='needs'] {
+    color: var(--ochre);
+  }
+  .status[data-status='ready'] {
+    color: var(--moss);
+  }
+  .status[data-status='failed'] {
+    color: var(--red);
+  }
+  .status .is-turning {
+    animation: turn 1.1s linear infinite;
+  }
+  .nav-item > .status {
+    margin-left: auto;
+    flex-shrink: 2;
+  }
+  .nav-item:has(> .status) > span:not(.nav-pill, .status) {
+    flex-shrink: 1;
+    min-width: 36px;
+  }
+  .tab-go > .status svg {
+    width: 16px;
+    height: 16px;
+  }
   .nav-item .is-running {
     animation: turn 1.1s linear infinite;
   }
@@ -905,6 +954,9 @@
     }
     .row:hover .nav-item {
       padding-right: 58px;
+    }
+    .row:hover .nav-item > .status > span {
+      display: none;
     }
     .row:focus-within:not(:hover, :has(:focus-visible)) .row-tools {
       opacity: 0;

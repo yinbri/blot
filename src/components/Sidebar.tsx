@@ -37,6 +37,8 @@ import { openInTab } from '@/lib/history'
 import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
 import { useRuns } from '@/lib/runs'
+import { useWorkStatus } from '@/lib/status'
+import { Status } from '@/components/Status'
 import {
   CARDS,
   deletePage,
@@ -290,6 +292,7 @@ function Row({ doc, tree, depth, current }: { doc: Doc; tree: Map<string, Doc[]>
   const work = isWork(docs, doc.id)
   const plans = work ? plansOf(docs, doc.id).map((p) => p.id) : [doc.id]
   const run = useRuns((s) => s.runs.findLast((r) => plans.includes(r.plan) && (r.status === 'running' || r.status === 'asking')))
+  const status = useWorkStatus(work ? doc.id : '')
   // A piece of work shows its plans in a tab, so they aren't listed twice.
   const inside = (tree.get(doc.id) ?? []).filter((d) => !work || d.kind !== 'plan')
   const { over, ...drop } = useDrop((id) => moveDoc(id, doc.id), work ? (ids) => putOn(ids, doc.id) : undefined)
@@ -325,8 +328,14 @@ function Row({ doc, tree, depth, current }: { doc: Doc; tree: Map<string, Doc[]>
           }}
         >
           {work && !doc.icon ? <WorkIcon /> : <DocIcon doc={doc} />} <span>{name}</span>
-          {run?.status === 'running' && <LoaderCircle className="is-running" aria-label="Working" />}
-          {run?.status === 'asking' && <CircleAlert aria-label="Waiting for you" />}
+          {status ? (
+            <Status status={status} />
+          ) : (
+            <>
+              {run?.status === 'running' && <LoaderCircle className="is-running" aria-label="Working" />}
+              {run?.status === 'asking' && <CircleAlert aria-label="Waiting for you" />}
+            </>
+          )}
         </button>
         <div className="row-tools">
           <RowMenu doc={doc} />

@@ -4,7 +4,9 @@ import { BoardIcon, DocIcon, FolderIcon, WorkIcon } from '@/components/icons'
 import { VIEWS } from '@/components/Sidebar'
 import { ofWork, useStore, type Doc, type Folder, type Place } from '@/lib/store'
 import { closeTab, MAX_TABS, newTab, placeOf, switchTab } from '@/lib/tabs'
-import { isWork } from '@/lib/tree'
+import { loud, useWorkStatus } from '@/lib/status'
+import { isWork, workOf } from '@/lib/tree'
+import { Status } from '@/components/Status'
 import { fromDayKey } from '@/lib/utils'
 
 const day = (id: string) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'short' }).format(fromDayKey(id))
@@ -23,6 +25,13 @@ function label({ view, id }: Place, docs: Record<string, Doc>, folders: Folder[]
   const name = doc.title || (doc.kind === 'day' ? day(doc.id) : 'Untitled')
   const work = ofWork(view) || isWork(docs, id)
   return { name, icon: work && !doc.icon ? <WorkIcon /> : <DocIcon doc={doc} /> }
+}
+
+/** A tab for work that's running or waiting on you says so, where its icon would be. */
+function Mark({ place, icon }: { place: Place; icon: ReactNode }) {
+  const work = useStore((s) => (ofWork(place.view) ? place.id : workOf(s.docs, place.id)))
+  const status = useWorkStatus(place.view === 'pages' || place.view === 'plans' || ofWork(place.view) ? work : '')
+  return loud(status) ? <Status status={status} bare /> : icon
 }
 
 /** The open pages, in the window's top row. The one in front joins the page below it. */
@@ -52,7 +61,7 @@ export function TabBar() {
               onClick={() => switchTab(t.id)}
               onAuxClick={(e) => e.button === 1 && closeTab(t.id)}
             >
-              {icon} <span>{name}</span>
+              <Mark place={on ? { view: view as Place['view'], id } : t.place} icon={icon} /> <span>{name}</span>
             </button>
             {tabs.length > 1 && (
               <button className="tab-x" aria-label={`Close ${name}`} title="Close tab" onClick={() => closeTab(t.id)}>

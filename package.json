@@ -106,5 +106,6 @@
       "enableNodeCliInspectArguments": false,
       "onlyLoadAppFromAsar": true
     }
-  }
+  },
+  "license": "MIT"
 }

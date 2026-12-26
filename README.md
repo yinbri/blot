@@ -126,3 +126,7 @@ npm run build
 | `src/`     | The interface: React, TypeScript, Tailwind, Tiptap and Excalidraw                         |
 | `desktop/` | The Electron app: files, agents, reviews and pull requests                                |
 | `docs/`    | The [guide](docs/guide.md), [design notes](docs/design.md) and [credits](docs/credits.md) |
+
+## Licence
+
+[MIT](LICENSE). Company logos and fonts keep their own terms, listed in the [credits](docs/credits.md).

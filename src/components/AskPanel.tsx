@@ -202,6 +202,9 @@ function Bubble({ m, onKeep, last, busy, onEdit, onAgain }: BubbleProps) {
   )
 }
 
+/** On Windows and Linux the window's own buttons take the corner over this panel, so its name goes at the top of the panel instead. */
+const HEAD_INSIDE = !!desktop && desktop.platform !== 'darwin'
+
 export function AskPanel() {
   const all = useStore((s) => s.messages)
   const chat = useStore(chatHere)
@@ -359,40 +362,40 @@ export function AskPanel() {
   ]
   const lastAnswer = messages.findLast((m) => m.from === 'blot' && !m.run)?.id
 
+  const head = (
+    <>
+      <Blot mood={shown} size={24} watch />
+      <strong>{lead ? name : 'Blot'}</strong>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={shown + (doing ?? '')}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={leave}
+        >
+          {working
+            ? DOING[working.what]
+            : thinking !== null
+              ? (doing ?? 'Thinking')
+              : lead && shown === 'idle'
+                ? 'Led by Blot'
+                : LABEL[shown]}
+        </motion.span>
+      </AnimatePresence>
+      {started && (
+        <Tip label="New conversation">
+          <Button variant="ghost" size="icon" onClick={reset}>
+            <SquarePen />
+          </Button>
+        </Tip>
+      )}
+    </>
+  )
+
   return (
     <div className="ask">
-      {slot &&
-        createPortal(
-          <>
-            <Blot mood={shown} size={24} watch />
-            <strong>{lead ? name : 'Blot'}</strong>
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={shown + (doing ?? '')}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={leave}
-              >
-                {working
-                  ? DOING[working.what]
-                  : thinking !== null
-                    ? (doing ?? 'Thinking')
-                    : lead && shown === 'idle'
-                      ? 'Led by Blot'
-                      : LABEL[shown]}
-              </motion.span>
-            </AnimatePresence>
-            {started && (
-              <Tip label="New conversation">
-                <Button variant="ghost" size="icon" onClick={reset}>
-                  <SquarePen />
-                </Button>
-              </Tip>
-            )}
-          </>,
-          slot,
-        )}
+      {HEAD_INSIDE ? <div className="ask-head">{head}</div> : slot && createPortal(head, slot)}
 
       <div className="thread" ref={thread}>
         {!started ? (

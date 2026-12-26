@@ -325,12 +325,12 @@
   .topbar p.top-title {
     app-region: drag;
   }
-  :is(.topbar, .page-bar) button:not(.top-title, .project) {
+  :is(.topbar, .page-bar, .ask-head) button:not(.top-title, .project) {
     width: 34px;
     height: 34px;
     color: color-mix(in srgb, var(--foreground) 82%, transparent);
   }
-  :is(.topbar, .page-bar) button:not(.top-title, .project) svg {
+  :is(.topbar, .page-bar, .ask-head) button:not(.top-title, .project) svg {
     width: 18px;
     height: 18px;
     stroke-width: 1.6;
@@ -575,7 +575,18 @@
   .top-chat[hidden] {
     display: none;
   }
-  .top-chat strong {
+  /* The same name at the top of Blot's panel, where the window's own buttons have the corner. */
+  .ask-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    height: 44px;
+    padding: 0 8px 0 14px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  :is(.top-chat, .ask-head) strong {
     flex: 0 1 auto;
     min-width: 40px;
     overflow: hidden;
@@ -583,14 +594,14 @@
     font-weight: 600;
     text-overflow: ellipsis;
   }
-  .top-chat > span {
+  :is(.top-chat, .ask-head) > span {
     flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
     color: var(--muted-foreground);
     text-overflow: ellipsis;
   }
-  .top-chat > button {
+  :is(.top-chat, .ask-head) > button {
     margin-left: auto;
   }
   .project {

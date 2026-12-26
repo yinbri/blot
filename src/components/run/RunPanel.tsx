@@ -86,6 +86,35 @@ function Stage({
   )
 }
 
+/** Each job as a box that fills as it's done, in the order they happen. Only the jobs this run really has. */
+export function Stages({ run }: { run: Run }) {
+  const agents = useRuns((s) => s.agents)
+  const maker = (role: Role) => ({
+    who: modelName(agents, run.jobs[role] ?? run.jobs.write),
+    by: (run.jobs[role] ?? run.jobs.write).provider,
+  })
+  // A session with no plan has no test written first.
+  const first = run.kind !== 'small' && run.check && !run.quick
+  return (
+    <ol className="stages">
+      {first && (
+        <Stage
+          name={run.kind === 'bug' ? 'Show the bug' : 'Write a test'}
+          {...maker(run.jobs.tests ? 'tests' : 'write')}
+          run={run}
+          stage="reproduce"
+        />
+      )}
+      <Stage name="Write" {...maker('write')} run={run} stage="write" />
+      {run.kind !== 'small' && run.check && run.jobs.tests && <Stage name="Unit tests" {...maker('tests')} run={run} stage="tests" />}
+      {run.kind !== 'small' && <Stage name="Review" {...maker('review')} run={run} stage="review" />}
+      {run.kind !== 'small' && run.risky && <Stage name="Final check" {...maker('final')} run={run} stage="final" />}
+      {(run.check || !run.quick) && <Stage name="Prove" who="Blot" run={run} stage="prove" />}
+      {run.stages.pull && <Stage name="Pull request" {...maker('pull')} run={run} stage="pull" />}
+    </ol>
+  )
+}
+
 const FOUND = { open: [Bug, 'Still there'], fixed: [Check, 'Fixed'], aside: [Minus, 'Set aside'], unproven: [BugOff, 'No proof'] } as const
 function Found({ f, who, by }: { f: Finding; who: string; by: string }) {
   const [Icon, label] = FOUND[f.state]
@@ -278,22 +307,7 @@ export function RunPanel({
         )}
       </div>
 
-      <ol className="stages">
-        {run.kind !== 'small' && run.check && (
-          <Stage
-            name={run.kind === 'bug' ? 'Show the bug' : 'Write a test'}
-            {...maker(run.jobs.tests ? 'tests' : 'write')}
-            run={run}
-            stage="reproduce"
-          />
-        )}
-        <Stage name="Write" {...maker('write')} run={run} stage="write" />
-        {run.kind !== 'small' && run.check && run.jobs.tests && <Stage name="Unit tests" {...maker('tests')} run={run} stage="tests" />}
-        {run.kind !== 'small' && <Stage name="Review" {...maker('review')} run={run} stage="review" />}
-        {run.kind !== 'small' && run.risky && <Stage name="Final check" {...maker('final')} run={run} stage="final" />}
-        <Stage name="Prove" who="Blot" run={run} stage="prove" />
-        {run.stages.pull && <Stage name="Pull request" {...maker('pull')} run={run} stage="pull" />}
-      </ol>
+      <Stages run={run} />
 
       {run.doing && (
         <p className="doing">

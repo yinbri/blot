@@ -581,6 +581,65 @@ describe('a session without a plan', () => {
     assert.equal(after.talk.at(-1).text, 'Rounds now')
   })
 
+  const team = (goal, more = {}) => ({
+    ...quick(goal),
+    jobs: { write: job('claude'), review: job('codex'), tests: job('tester') },
+    ...more,
+  })
+
+  test('as a team, someone else reviews the change; with no check, nobody writes tests', async (t) => {
+    const { begin, calls } = setup(t, {
+      write: [({ put }) => (put('usage.mjs', FIXED), wrote('Zero no longer divides'))],
+      review: [() => ({ rule: '', findings: [] })],
+    })
+    const { state, done } = begin(team('Stop it dividing by zero'))
+    await done
+    assert.equal(state.status, 'ready')
+    assert.equal(state.kind, 'feature')
+    assert.equal(state.jobs.tests, undefined)
+    assert.deepEqual(
+      calls.map((c) => [c.role, c.provider]),
+      [
+        ['write', 'claude'],
+        ['review', 'codex'],
+      ],
+    )
+    assert.equal(state.stages.review.state, 'done')
+    assert.equal(state.stages.prove.state, 'skipped')
+  })
+
+  test('as a team with a check, tests are written, it is reviewed, and the check proves it', async (t) => {
+    const { begin, calls } = setup(t, {
+      write: [({ put }) => (put('usage.mjs', FIXED), wrote('Zero no longer divides'))],
+      tests: [
+        ({ put }) => (put('zero.test.mjs', "import { test } from 'node:test'\ntest('zero', () => {})\n"), wrote('One test for zero')),
+      ],
+      review: [() => ({ rule: '', findings: [] })],
+    })
+    const { state, done } = begin(team('Stop it dividing by zero', { check: 'node --test' }))
+    await done
+    assert.equal(state.status, 'ready')
+    assert.deepEqual(
+      calls.map((c) => c.role),
+      ['write', 'tests', 'review'],
+    )
+    assert.equal(state.stages.tests.state, 'done')
+    assert.equal(state.stages.prove.state, 'done')
+    assert.ok(state.files.some((f) => f.path === 'zero.test.mjs'))
+  })
+
+  test('a team that only answered is not reviewed', async (t) => {
+    const { begin, calls } = setup(t, { write: [() => wrote('Nothing needs changing')], review: [], tests: [] })
+    const { state, done } = begin(team('Is this right?', { check: 'node --test' }))
+    await done
+    assert.equal(state.status, 'ready')
+    assert.deepEqual(state.files, [])
+    assert.deepEqual(
+      calls.map((c) => c.role),
+      ['write'],
+    )
+  })
+
   test('it needs a message, and a real step still needs its plan', (t) => {
     const { begin } = setup(t, { write: [] })
     assert.throws(() => begin(quick('  ')), /Write a message first/)

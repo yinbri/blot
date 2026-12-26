@@ -485,7 +485,7 @@ export class Run {
       )
     this.#set({ doing: { kind: 'note', text: 'Copying your code' } })
     await copies.add('write', base, this.state.branch)
-    if (!spec.quick) await copies.add('proof', base)
+    if (!spec.quick || spec.check) await copies.add('proof', base)
     if (spec.kind !== 'small') await copies.add('review', base)
     // Enough to pick this session up again later, even after a restart.
     const { goal, notes, earlier, shell, pictures } = spec
@@ -503,8 +503,12 @@ export class Run {
     }
 
     if (spec.quick) {
-      this.brokenBefore = false
+      // With a check, it has to pass before anything changes for a pass afterwards to mean something.
+      const start = spec.check ? await this.#check(base) : { code: 0 }
+      this.brokenBefore = this.state.saved.brokenBefore = start.code !== 0
+      if (start.code) this.#note('Your check already failed before anything was changed')
       await this.#quick()
+      if (spec.check && spec.kind !== 'small' && !start.code && (await copies.head('write')) !== base) await this.#cover()
       return this.#finish(false)
     }
     const before = await this.#check(base)
@@ -534,10 +538,12 @@ export class Run {
     const { spec } = this
     for (;;) {
       if (await this.#heard()) continue
-      if (spec.kind !== 'small') await this.#reviewUntilClean('review', MAX_ROUNDS)
+      // A session that only answered has nothing to review.
+      const reviewed = spec.kind !== 'small' && !(spec.quick && (await this.copies.head('write')) === this.base)
+      if (reviewed) await this.#reviewUntilClean('review', MAX_ROUNDS)
       if (await this.#heard()) continue
       const risky = this.state.files.filter((f) => isRisky(f.path))
-      if (spec.kind !== 'small' && (spec.risky || risky.length)) {
+      if (reviewed && (spec.risky || risky.length)) {
         if (!spec.risky && !this.state.risky) this.#note(`Got a final check because it touches ${risky[0].path}`)
         this.#set({ risky: true })
         await this.#final()

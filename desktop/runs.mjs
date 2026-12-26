@@ -25,11 +25,14 @@ function asJob(j) {
 /** Checks everything the page sends before any of it reaches an agent or a shell. */
 function toSpec(from) {
   const job = asJob
-  // A session started without a plan: one agent, no check, and nothing to be a step of.
+  // A session started without a plan has nothing to be a step of. Alone, one agent does it with no check. With a
+  // reviewer named it's a team: someone else tries to break the change, and with a check, tests are written too.
   if (from.quick === true) {
     const goal = words(from.goal, 20_000)
     if (!goal) throw new Error('Write a message first')
     const write = job(from.jobs?.write)
+    const team = !!from.jobs?.review
+    const check = team ? words(from.check, 500).replace(/\s*\n\s*/g, ' ') : ''
     return {
       quick: true,
       plan: '',
@@ -37,12 +40,19 @@ function toSpec(from) {
       title: words(from.title, 120).replace(/\s+/g, ' ') || goal.replace(/\s+/g, ' ').slice(0, 60),
       goal,
       notes: '',
-      check: '',
-      kind: 'small',
+      check,
+      kind: team ? 'feature' : 'small',
       access: ACCESS.includes(from.access) ? from.access : 'auto',
       shell: SHELLS[from.shell] ? from.shell : Object.keys(SHELLS)[0],
       risky: false,
-      jobs: { write, review: write, final: write },
+      jobs: team
+        ? {
+            write,
+            review: job(from.jobs.review),
+            final: job(from.jobs.final ?? from.jobs.review),
+            ...(check && from.jobs.tests && { tests: job(from.jobs.tests) }),
+          }
+        : { write, review: write, final: write },
     }
   }
   const spec = {

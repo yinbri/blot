@@ -68,7 +68,7 @@ Not everything needs a plan. In Build, press **New session**, say what you want,
   <img src="docs/images/drawing-light.webp" alt="A flowchart that Blot drew from a request in the chat.">
 </picture>
 
-<sub>Screenshots use the sample project that comes with the app, and were taken before the rail and tabs were added. The session shows sample results.</sub>
+<sub>Screenshots use the sample project that comes with the app. The chat, drawing and session show sample results.</sub>
 
 ## Get started
 

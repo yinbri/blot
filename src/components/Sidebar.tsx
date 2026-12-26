@@ -64,6 +64,8 @@ export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }
   { id: 'decisions', label: 'Decisions', Icon: DecisionsIcon, tone: 'decisions' },
 ]
 const PLACES = VIEWS.slice(0, 2)
+/** The places the sidebar lists. A phone keeps the first two as tabs. */
+const ROWS = [...PLACES, ...VIEWS.slice(4)]
 const DOC = 'application/x-page'
 /** The row that's lit. A piece of work stays lit on its plan, board and sessions. */
 const openRow = (s: State) => {
@@ -95,6 +97,9 @@ export function Sidebar({
   children?: ReactNode
 }) {
   const view = useStore((s) => s.view)
+  const tasks = useStore((s) => s.tasks.filter((t) => t.status !== 'done').length)
+  const decisions = useStore((s) => s.decisions.length)
+  const count: Partial<Record<View, number>> = { tasks, decisions }
   return (
     <nav
       className="nav"
@@ -124,15 +129,16 @@ export function Sidebar({
                 {desktop && <kbd>{keys('⌘N')}</kbd>}
               </button>
             </li>
-            {PLACES.map(({ id, label, Icon, tone }) => (
+            {ROWS.map(({ id, label, Icon, tone }) => (
               <li key={id}>
                 <button
                   className="nav-item"
                   aria-current={view === id ? 'page' : undefined}
-                  onClick={() => (id === 'board' ? openFolder('') : openDoc(dayKey()))}
+                  onClick={() => (id === 'board' ? openFolder('') : id === 'today' ? openDoc(dayKey()) : go(id))}
                 >
                   {view === id && <motion.span layoutId="nav" className="nav-pill" transition={glide} />}
                   <Icon data-tone={tone} /> <span>{label}</span>
+                  {!!count[id] && <em>{count[id]}</em>}
                 </button>
               </li>
             ))}

@@ -59,16 +59,17 @@ Timings live in `src/lib/motion.ts`.
 
 ## Where the ideas came from
 
-| Source                            | Used for                                                                                     |
-| --------------------------------- | -------------------------------------------------------------------------------------------- |
-| emilkowalski/skills               | When not to animate, easing curves, popovers growing from their trigger                      |
-| jakubkrehel/skills                | Exact durations and press scale, stroke weights, no-bounce springs                           |
-| transitions.dev                   | The sliding tab marker, text swap and panel reveal patterns, rewritten rather than copied    |
-| shadcn/ui                         | Component structure, token names and `components.json`, so its components can be added later |
-| Magpie                            | The board: folder pills, column grid, viewer with a details side, add window                 |
-| microinteractions.dev (MIT)       | The resize handle that meets the pointer, and the heading ticks beside a page                |
-| Obsidian UI (MIT)                 | The Discover button on an empty folder, rewritten without its dependencies                   |
-| Notion and others, through Mobbin | Slash menu, block handle, selection toolbar, page options                                    |
+| Source                            | Used for                                                                                                                                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| emilkowalski/skills               | When not to animate, easing curves, popovers growing from their trigger                                                                                                                                  |
+| jakubkrehel/skills                | Exact durations and press scale, stroke weights, no-bounce springs                                                                                                                                       |
+| transitions.dev                   | The sliding tab marker, text swap and panel reveal patterns, rewritten rather than copied                                                                                                                |
+| shadcn/ui                         | Component structure, token names and `components.json`, so its components can be added later                                                                                                             |
+| Magpie                            | The board: folder pills, column grid, viewer with a details side, add window                                                                                                                             |
+| microinteractions.dev (MIT)       | The resize handle that meets the pointer, and the heading ticks beside a page                                                                                                                            |
+| Obsidian UI (MIT)                 | The Discover button on an empty folder, rewritten without its dependencies                                                                                                                               |
+| T3 Code (MIT)                     | A session's page: the working timer, the band of light on what it's doing, the work log folded under each turn, and the composer's send, steer and stop button. Ported and rewritten for Blot's sessions |
+| Notion and others, through Mobbin | Slash menu, block handle, selection toolbar, page options                                                                                                                                                |
 
 React Bits, Aceternity, Cult UI, Gelatin UI, motion-primitives, Animate UI and libraries.dev were only skimmed from their home pages. None of their components are in the app.
 

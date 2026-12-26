@@ -1,0 +1,162 @@
+import { CornerUpRight, FolderCode, GitBranch, MonitorDown } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Brand } from '@/components/Brand'
+import { ACCESS, AccessMenu, JobMenu } from '@/components/run/menus'
+import { desktop } from '@/lib/desktop'
+import { attempt, effortName, modelName, pickCode, refreshCode, useRuns, type Access, type Job, type Run } from '@/lib/runs'
+import { isLive, quickSetup, startQuick, usualJob } from '@/lib/sessions'
+
+/*
+ * The box you write to a session in. Its shape follows T3 Code's chat composer (apps/web/src/components/chat:
+ * ChatComposer, ComposerPrimaryActions), MIT: a rounded surface, who and how along the bottom, and one round
+ * button that sends, steers or stops depending on what the session is doing. See docs/credits.md.
+ */
+
+/** Where it works, in a line under the box. */
+function Place() {
+  const code = useRuns((s) => s.code)
+  useEffect(refreshCode, [])
+  if (!desktop)
+    return (
+      <p className="qs-place">
+        <span>
+          <MonitorDown /> Sessions run in the desktop app
+        </span>
+      </p>
+    )
+  if (!code?.here)
+    return (
+      <p className="qs-place">
+        <button className="press" onClick={() => void pickCode()}>
+          <FolderCode /> Pick a code folder
+        </button>
+      </p>
+    )
+  return (
+    <p className="qs-place">
+      <button className="press" title={`${code.dir}. Press to pick another folder.`} onClick={() => void pickCode()}>
+        <FolderCode /> <code>{code.name}</code>
+      </button>
+      {code.branch && (
+        <span title="The branch it starts from and is merged into">
+          <GitBranch /> <code>{code.branch}</code>
+        </span>
+      )}
+      <span>In a copy of its own, until you merge</span>
+    </p>
+  )
+}
+
+/** Without a session it starts one; with one, it writes to it. */
+export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boolean }) {
+  const agents = useRuns((s) => s.agents)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [picked, setPicked] = useState<Job | null>(null)
+  const [access, setAccess] = useState<Access>(() => quickSetup().access ?? 'auto')
+  const input = useRef<HTMLTextAreaElement>(null)
+  // Read afresh each time, because the agents arrive a moment after the page does.
+  const job = picked ?? usualJob()
+  const working = !!run && isLive(run)
+  const asked = run?.asking?.kind === 'question'
+  const words = text.trim()
+  useEffect(() => {
+    if (autoFocus) input.current?.focus()
+  }, [autoFocus, run?.id])
+
+  const send = async () => {
+    if (!words || busy || !desktop) return
+    setBusy(true)
+    const sent = run
+      ? await attempt('It wasn’t sent', async () => (await desktop!.run('tell', run.id, words), true))
+      : !!job && (await startQuick(words, job, access))
+    if (sent) setText('')
+    setBusy(false)
+  }
+  const stop = () => run && void attempt('It couldn’t be stopped', () => desktop!.run('answer', run.id, { value: 'stop' }))
+  const stopping = working && !words
+  return (
+    <div className="qs-composer-wrap">
+      <form
+        className="qs-composer"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send()
+        }}
+      >
+        <textarea
+          ref={input}
+          rows={1}
+          aria-label={run ? 'Message this session' : 'What should change'}
+          value={text}
+          disabled={!desktop}
+          placeholder={
+            !desktop
+              ? 'Open Blot’s desktop app to start a session'
+              : asked
+                ? 'Answer its question'
+                : working
+                  ? 'Say something. It reads this at its next turn'
+                  : run
+                    ? 'Ask for a change, or why it did something'
+                    : 'Ask for a change, or ask about your code'
+          }
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            void send()
+          }}
+        />
+        <div className="qs-composer-foot">
+          {run ? (
+            <>
+              <span className="qs-fixed" title="The agent this session started with">
+                <Brand id={run.jobs.write.provider} /> <b>{modelName(agents, run.jobs.write)}</b>{' '}
+                <span>{effortName(run.jobs.write.effort)}</span>
+              </span>
+              <span className="qs-fixed" title={ACCESS.find((a) => a.id === run.access)?.about}>
+                {ACCESS.find((a) => a.id === run.access)?.name}
+              </span>
+            </>
+          ) : job ? (
+            <>
+              <JobMenu job={job} label="Who does it" align="start" onChange={setPicked} />
+              <AccessMenu access={access} onChange={setAccess} />
+            </>
+          ) : (
+            <span className="qs-fixed">{!desktop ? 'Desktop app only' : agents ? 'No agent is signed in' : 'Looking for your agents'}</span>
+          )}
+          {stopping ? (
+            <button type="button" className="qs-send press" aria-label="Stop" title="Stop" onClick={stop}>
+              <span className="qs-stop" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="qs-send press"
+              aria-label={working ? 'Send, for its next turn' : 'Send'}
+              title={working ? 'Send. It reads this at its next turn' : 'Send'}
+              disabled={!words || busy || !desktop || (!run && !job)}
+            >
+              {working ? (
+                <CornerUpRight />
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+            </button>
+          )}
+        </div>
+      </form>
+      <Place />
+    </div>
+  )
+}

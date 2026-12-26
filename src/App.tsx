@@ -26,6 +26,7 @@ import { DecisionsView } from '@/views/DecisionsView'
 import { DocView } from '@/views/DocView'
 import { DrawingView } from '@/views/DrawingView'
 import { SessionsView } from '@/views/SessionsView'
+import { SessionView } from '@/views/SessionView'
 import { TasksView } from '@/views/TasksView'
 
 const NAV = { min: 200, max: 360, normal: 248 }
@@ -40,6 +41,7 @@ const Pane = memo(function Pane({ view, beside }: { view: View; beside?: boolean
   if (view === 'refs') return <WorkBoard beside={beside} />
   if (view === 'drawing') return <DrawingView />
   if (view === 'sessions') return <SessionsView />
+  if (view === 'session') return <SessionView />
   if (view === 'tasks') return <TasksView />
   return <DecisionsView />
 })

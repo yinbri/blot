@@ -1,0 +1,175 @@
+import { CircleAlert, GitMerge, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { ChangesDialog } from '@/components/run/dialogs'
+import { JobMenu } from '@/components/run/menus'
+import { SessionComposer } from '@/components/session/SessionComposer'
+import { Thread } from '@/components/session/Thread'
+import { Status } from '@/components/Status'
+import { Button } from '@/components/ui/button'
+import { desktop } from '@/lib/desktop'
+import { attempt, findAgents, useRuns, type Run } from '@/lib/runs'
+import { isLive, openQuick, quickStatus } from '@/lib/sessions'
+import { useStore } from '@/lib/store'
+
+/** It has stopped for you: a change to look at, or an agent that fell over. A question is answered in the box below. */
+function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
+  const asking = run.asking
+  if (!asking || asking.kind === 'question') return null
+  const answer = (value: 'continue' | 'stop') => void attempt('That didn’t work', () => desktop!.run('answer', run.id, { value }))
+  return (
+    <section className="qs-card qs-ask" role="group" aria-label="Waiting for you">
+      <p>
+        <CircleAlert /> {asking.text}
+      </p>
+      {asking.output && <pre>{asking.output}</pre>}
+      <div className="qs-card-foot">
+        <Button size="sm" onClick={() => answer('continue')}>
+          {asking.kind === 'retry' ? 'Try again' : 'Carry on'}
+        </Button>
+        {asking.kind === 'look' && (
+          <Button variant="outline" size="sm" onClick={onRead}>
+            Read the changes
+          </Button>
+        )}
+        {asking.kind === 'retry' && (
+          <JobMenu
+            label="Try it with"
+            align="start"
+            job={run.jobs.write}
+            onChange={(job) => void attempt('That didn’t work', () => desktop!.run('answer', run.id, { value: 'continue', job }))}
+          />
+        )}
+        <Button variant="ghost" size="sm" className="qs-end" onClick={() => answer('stop')}>
+          Stop
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+/** What it changed, and the only way any of it reaches your code. */
+function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
+  const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  if (!run.files.length) return null
+  const added = run.files.reduce((n, f) => n + f.added, 0)
+  const removed = run.files.reduce((n, f) => n + f.removed, 0)
+  const act = async (title: string, action: 'merge' | 'discard') => {
+    setBusy(true)
+    const done = await attempt(title, async () => (await desktop!.run(action, run.id), true))
+    if (done && action === 'merge') toast(`Merged into ${run.on}`)
+    setBusy(false)
+  }
+  return (
+    <section className="qs-card" aria-label="Changes">
+      <p className="qs-card-head">
+        <b>{run.files.length === 1 ? '1 file changed' : `${run.files.length} files changed`}</b>
+        <span className="qs-count">
+          <ins>+{added}</ins> <del>−{removed}</del>
+        </span>
+        {run.status === 'merged' && (
+          <span className="qs-merged">
+            <GitMerge /> Merged into {run.on}
+          </span>
+        )}
+      </p>
+      <ul className="qs-files">
+        {run.files.slice(0, 12).map((f) => (
+          <li key={f.path}>
+            <code title={f.path}>{f.path}</code>
+            <span className="qs-count">
+              <ins>+{f.added}</ins> <del>−{f.removed}</del>
+            </span>
+          </li>
+        ))}
+        {run.files.length > 12 && <li className="qs-more">and {run.files.length - 12} more</li>}
+      </ul>
+      {sure ? (
+        <div className="qs-card-foot" role="alertdialog" aria-label="Discard this session’s changes">
+          <span>Discard what was written? This can’t be undone. Your own code stays as it is.</span>
+          <Button variant="outline" size="sm" autoFocus className="qs-end" onClick={() => setSure(false)}>
+            Keep it
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => void act('It wasn’t discarded', 'discard')}>
+            Discard
+          </Button>
+        </div>
+      ) : (
+        <div className="qs-card-foot">
+          {run.status === 'ready' && (
+            <Button size="sm" disabled={busy} onClick={() => void act('It wasn’t merged', 'merge')}>
+              <GitMerge /> Merge
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={onRead}>
+            Read the changes
+          </Button>
+          {!isLive(run) && run.status !== 'merged' && (
+            <Button variant="ghost" size="sm" className="qs-end" onClick={() => setSure(true)}>
+              Discard
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Open({ run }: { run: Run }) {
+  const [reading, setReading] = useState(false)
+  const end = useRef<HTMLDivElement>(null)
+  const marks = `${run.talk?.length} ${run.log?.length} ${run.status} ${run.files.length}`
+  useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [marks])
+  return (
+    <div className="qs">
+      <div className="qs-scroll">
+        <div className="qs-col">
+          <header className="qs-head">
+            <h1>{run.title}</h1>
+            <Status status={quickStatus(run)} />
+          </header>
+          <Thread run={run} />
+          <NeedsYou run={run} onRead={() => setReading(true)} />
+          {run.problem && !isLive(run) && (
+            <p className="qs-problem">
+              <CircleAlert /> {run.problem}
+            </p>
+          )}
+          <Changes run={run} onRead={() => setReading(true)} />
+          <div ref={end} className="qs-end-mark" />
+        </div>
+      </div>
+      <div className="qs-dock">
+        {run.status === 'merged' ? (
+          <p className="qs-over">
+            This session is merged and closed.
+            <Button variant="outline" size="sm" onClick={() => openQuick()}>
+              <Plus /> New session
+            </Button>
+          </p>
+        ) : (
+          <SessionComposer run={run} />
+        )}
+      </div>
+      {reading && <ChangesDialog run={run} open onOpenChange={setReading} />}
+    </div>
+  )
+}
+
+/** A session on a page of its own: the one that's open, or the start of a new one. */
+export function SessionView() {
+  const id = useStore((s) => s.sessionId)
+  const run = useRuns((s) => (id ? s.runs.find((r) => r.id === id && r.quick && r.status !== 'discarded') : undefined))
+  useEffect(() => void findAgents(), [])
+  if (run) return <Open key={run.id} run={run} />
+  return (
+    <div className="qs qs-fresh">
+      <div className="qs-hero">
+        <h1>What should change?</h1>
+        <p>One agent works on it in a copy of your code. Nothing reaches your branch until you merge.</p>
+        <SessionComposer autoFocus />
+      </div>
+    </div>
+  )
+}

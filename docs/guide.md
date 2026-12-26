@@ -23,6 +23,23 @@ In a browser, everything is saved in that browser instead (IndexedDB). To move i
 
 Your notes stay on your computer until you start a step. Then the step, the notes and pictures listed in its box, your house rules and the code go to the agents you picked.
 
+## Finding your way
+
+A rail down the left edge has four places, and the sidebar beside it shows one at a time:
+
+| Place       | What the sidebar shows                                   |
+| ----------- | -------------------------------------------------------- |
+| Write       | New note, Today and your notes                           |
+| Build       | New session, Blot, your sessions and your pieces of work |
+| Track       | Tasks and Decisions                                      |
+| Inspiration | The folders of everything you've kept                    |
+
+Build shows a number when something is waiting for you and a dot while an agent is working. Track shows how many tasks are open. Search and settings are at the foot of the rail.
+
+Every open page is a tab along the top. Press + for a new one, up to twelve. Ctrl-click or middle-click a row in the sidebar to open it in a new tab, or use its menu. Middle-click a tab to close it. Each tab keeps its own back and forward, and tabs are saved with the project.
+
+At the right of the tabs are the page's options (⋯), **Share** and **Open beside**, which puts a second page next to the one you're on.
+
 ## Plans
 
 A plan is a note with three extra blocks: **Step**, **End goal** and **Testing**. Progress bars come from the checkboxes. Type `/step` on any page to add one, or use a task's menu to move it into a plan. The end goal can show pictures from the board.
@@ -49,7 +66,21 @@ What happens next:
 
 Steps marked risky, or that touch things like logins, payments or stored data, get a final check by another model. Your code doesn't change until you press **Merge**.
 
+An unstarted step shows who would write it, who would test it and how the agents work, taken from the last step you set up. Under the plan's progress bar is the code folder, its branch, and a note that each step is built in a copy of its own.
+
 By default you get Claude to write, Gemini to review and Codex for the final check. If one is missing, the next one you have takes its place. **House rules** are kept in `rules.md` in the project folder, and every agent reads them. Reviewers can suggest one, but only you can add it.
+
+### Sessions without a plan
+
+For a quick fix or a question about your code, open **Build** and press **New session**. Write what you want, pick the agent and how much it may do without asking, and send. It works in a copy of your code, the same as a step, and nothing reaches your branch until you press **Merge**.
+
+- **Alone or Team.** Alone, one agent does the work. In a team, a second model reviews it, and if the code folder has a check saved from a plan step, a tester writes unit tests and the check has to pass. The line under the box says who would do what.
+- **While it works** you see a timer, what it's doing now, and a log of what it read, changed and ran, which folds away when the turn ends. A team session also shows its stages as boxes that fill.
+- **Write to it** at any time. Send becomes Stop while it works; once you type, your message is sent for its next turn.
+- **Beside a page.** Hover a session in the sidebar and press the columns button, or choose New session under **Open beside**, to keep it next to a note.
+- **Remove** an ended session to delete its copy and branch.
+
+One session or step runs at a time. A session that only answered a question isn't reviewed.
 
 ### Pull requests
 
@@ -74,7 +105,11 @@ These also work as you type: `#` heading, `-` bullet, `1.` numbers, `[]` to-do, 
 
 ## Work
 
-A piece of work is one thing you want to get done. It has a **Note**, a **Board**, a **Drawing**, a **Plan** and its agent **Sessions**. Press + beside Work to start one, or drag a note onto the Work heading. A note with a plan inside it counts as work already. **Board beside** opens its board next to the note, and you can drag things from it into your writing.
+A piece of work is one thing you want to get done. It has a **Note**, a **Board**, a **Drawing**, a **Plan** and its agent **Sessions**. It lives in **Build**: press + beside Work to start one, or choose **Make it a piece of work** in a note's menu. A note with a plan inside it counts as work already. **Board beside** opens its board next to the note, and you can drag things from it into your writing.
+
+Across the top of a piece of work is a strip of its stages: **Note → Plan → Build → Review**, with a tick on each finished one and a count beside it. Build opens the plan at the first unfinished step, and Review opens the session that's waiting for you. Board, Drawing and Sessions are links beside it.
+
+In the sidebar, each piece of work with a plan says where it stands: Not started, Step 2 of 3, Needs you, Ready to merge, Couldn't finish or All steps done. A tab shows the same mark while an agent is working or waiting.
 
 **Inspiration** holds everything you've kept. A board points at things in there, so one picture can be on several boards, and taking it off one doesn't delete it.
 
@@ -143,7 +178,7 @@ On Windows, use Ctrl for ⌘ and Shift for ⇧.
 
 Pages can sit inside other pages. Press + on a page in the sidebar to add one inside it, or drag a page onto another. Deleting a page moves what was inside it up a level.
 
-To change how notes look, open settings at the foot of the sidebar and choose **Appearance**.
+To change how notes look, open settings at the foot of the rail and choose **Appearance**.
 
 Drag the edge of the sidebar or Blot to resize it. Drag it nearly shut to fold it, double-click to reset, Esc to cancel.
 

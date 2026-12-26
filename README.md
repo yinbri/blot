@@ -23,6 +23,8 @@ Working with an AI mostly means one long chat. Thinking isn't that shape. It jum
 
 Blot keeps those together. Each piece of work has a note, a board, a drawing, a plan and its agent sessions, and one chat that has read them all.
 
+The app has three places, on a rail down the left: **Write** for notes, **Build** for agents and the work they're doing, and **Track** for tasks and decisions. Pages open as tabs.
+
 ## How it works
 
 1. **Write.** Start with a rough note. Blot can tidy it in your own words, ask what's missing, or leave it alone.
@@ -48,6 +50,10 @@ Each step runs in its own copy of your code. A problem raised in review only cou
   <img src="docs/images/session-light.webp" alt="A finished session: a test, the change, unit tests, a review and proof, ready to merge.">
 </picture>
 
+### Quick sessions
+
+Not everything needs a plan. In Build, press **New session**, say what you want, and an agent works on it in a copy of your code. Run it alone, or as a team with a reviewer and a tester. Keep it open beside a note while you write.
+
 ### A board for what inspires you
 
 <picture>
@@ -62,7 +68,7 @@ Each step runs in its own copy of your code. A problem raised in review only cou
   <img src="docs/images/drawing-light.webp" alt="A flowchart that Blot drew from a request in the chat.">
 </picture>
 
-<sub>Screenshots use the sample project that comes with the app. The session shows sample results.</sub>
+<sub>Screenshots use the sample project that comes with the app, and were taken before the rail and tabs were added. The session shows sample results.</sub>
 
 ## Get started
 
@@ -111,6 +117,7 @@ This is an early personal project. So far it has been used on a Mac, with Claude
 - Gemini
 - opening a pull request on GitHub from the app
 - signing in to Mobbin
+- sessions without a plan, alone or as a team
 
 ## Working on it
 

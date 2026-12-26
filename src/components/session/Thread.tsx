@@ -78,7 +78,7 @@ function Work({ row, doing, waiting }: { row: Extract<Row, { kind: 'work' }>; do
     'Worked'
   )
   return (
-    <section className="qs-work" data-live={now || undefined}>
+    <section className="qs-work" data-live={now || undefined} aria-live="off">
       <div className="qs-work-head">
         {done.length ? (
           <button aria-expanded={open} onClick={() => setOpen(!open)}>

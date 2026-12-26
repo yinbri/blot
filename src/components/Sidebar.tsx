@@ -75,6 +75,8 @@ const PLACES = VIEWS.slice(0, 2)
 /** The places the sidebar lists. A phone keeps the first two as tabs. */
 const ROWS = [...PLACES, ...VIEWS.slice(4, 6)]
 const DOC = 'application/x-page'
+/** How many sessions the sidebar lists before you ask for the rest. */
+const FEW = 6
 /** With Ctrl or ⌘ held, or the middle button, a row opens in a tab of its own. */
 const aside = (e: MouseEvent) => e.ctrlKey || e.metaKey || e.button === 1
 const visit = (e: MouseEvent, open: () => void) => (aside(e) ? openInTab(open) : open())
@@ -185,9 +187,12 @@ export function Sidebar({
 /** Sessions started without a plan, newest first, each saying how it stands. */
 function Sessions() {
   const runs = useRuns((s) => s.runs)
-  const list = useMemo(() => quickRuns(runs).slice(0, 12), [runs])
+  const every = useMemo(() => quickRuns(runs), [runs])
+  const [all, setAll] = useState(false)
   const here = useStore((s) => (s.view === 'session' ? s.sessionId : ''))
-  if (!list.length) return null
+  if (!every.length) return null
+  // The latest few, and always the one that's open.
+  const list = all ? every : every.filter((r, i) => i < FEW || r.id === here)
   return (
     <section className="nav-pages" aria-label="Sessions">
       <div className="nav-line nav-title">
@@ -208,12 +213,17 @@ function Sessions() {
                 onAuxClick={(e) => aside(e) && openInTab(() => openQuick(r.id))}
               >
                 <SquareTerminal /> <span>{r.title}</span>
-                <Status status={quickStatus(r)} />
+                <Status status={quickStatus(r, true)} />
               </button>
             </div>
           </li>
         ))}
       </ul>
+      {every.length > list.length || (all && every.length > FEW) ? (
+        <button className="nav-more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : `Show ${every.length - list.length} more`}
+        </button>
+      ) : null}
     </section>
   )
 }

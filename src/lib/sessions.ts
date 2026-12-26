@@ -14,11 +14,12 @@ export const quickRuns = (runs: Run[]) => runs.filter((r) => r.quick && r.status
 /** Shows a session on its page, or a new one when there's no id. */
 export const openQuick = (id = '') => update((s) => ({ sessionId: id, view: 'session', split: s.split === 'session' ? null : s.split }))
 
-export function quickStatus(run: Run): { tone: Tone; label: string } {
+/** How a session stands. `short` is for its row in the sidebar, where its name needs the room. */
+export function quickStatus(run: Run, short = false): { tone: Tone; label: string } {
   if (run.status === 'asking') return { tone: 'needs', label: 'Needs you' }
   if (run.status === 'running') return { tone: 'working', label: 'Working' }
-  if (run.status === 'failed') return { tone: 'failed', label: 'Couldn’t finish' }
-  if (run.status === 'ready' && run.files.length) return { tone: 'ready', label: 'Ready to merge' }
+  if (run.status === 'failed') return { tone: 'failed', label: short ? 'Failed' : 'Couldn’t finish' }
+  if (run.status === 'ready' && run.files.length) return { tone: 'ready', label: short ? 'Ready' : 'Ready to merge' }
   return { tone: 'quiet', label: run.status === 'merged' ? 'Merged' : run.status === 'stopped' ? 'Stopped' : 'Done' }
 }
 

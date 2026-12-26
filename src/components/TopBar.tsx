@@ -165,7 +165,7 @@ function PageTools({ phone, onTheme }: { phone: boolean; onTheme?: () => void })
                 <hr />
               </>
             )}
-            {VIEWS.filter((v) => v.id !== view && !(here && (v.id === 'pages' || v.id === 'plans'))).map(
+            {VIEWS.filter((v) => v.id !== view && v.id !== 'session' && !(here && (v.id === 'pages' || v.id === 'plans'))).map(
               ({ id, label, tone, Icon: Each }) => (
                 <MenuItem key={id} onSelect={() => update({ split: id })}>
                   <Each data-tone={tone} /> {label}

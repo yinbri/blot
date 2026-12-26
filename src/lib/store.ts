@@ -9,7 +9,7 @@ import { branches, isWork, parentOf, plansOf, unfold, workOf } from './tree'
 import { dayKey, uid } from './utils'
 
 /** 'board' is Inspiration, everything you've kept. 'refs' is the board of one piece of work. */
-export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'decisions'
+export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'decisions' | 'session'
 /** Views of the piece of work opened last, which have no page of their own. */
 export const ofWork = (v: View) => v === 'refs' || v === 'drawing' || v === 'sessions'
 export type Status = 'idea' | 'next' | 'doing' | 'done'
@@ -133,6 +133,8 @@ export type State = {
   planId: string
   /** The piece of work opened last. Its board and sessions can stay open beside something else. */
   workId: string
+  /** The session open on its own page: one started without a plan, or '' for a new one. */
+  sessionId: string
   docs: Record<string, Doc>
   board: BoardItem[]
   folders: Folder[]
@@ -189,6 +191,7 @@ function openToday(s: State): State {
     pageId: open('page', s.pageId),
     planId: open('plan', s.planId),
     workId: isWork(docs, s.workId) ? s.workId : '',
+    sessionId: typeof s.sessionId === 'string' ? s.sessionId : '',
     view: 'today',
     split: null,
     context: [],

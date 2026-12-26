@@ -1,5 +1,5 @@
 import type { Doc, State } from './store'
-import type { Agent, Code, Job, Role, Run, RunAsk } from './runs'
+import type { Agent, Code, Job, QuickAsk, Role, Run, RunAsk } from './runs'
 
 import type { Draw } from './drawing'
 import type { Tidied } from './tidy'
@@ -48,7 +48,7 @@ type Desktop = {
   rules: (next?: string) => Promise<string>
   runs: () => Promise<Run[]>
   run: {
-    (action: 'start', id: null, ask: RunAsk): Promise<Run>
+    (action: 'start', id: null, ask: RunAsk | QuickAsk): Promise<Run>
     (action: 'answer', id: string, more: { value: 'continue' | 'enough' | 'stop'; job?: Job; role?: Role }): Promise<void>
     (action: 'tell', id: string, text: string): Promise<void>
     (action: 'diff', id: string): Promise<string>

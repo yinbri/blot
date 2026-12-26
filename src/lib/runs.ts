@@ -61,14 +61,31 @@ export type RunAsk = {
   access: Access
   jobs: Jobs
 }
+/** A session started without a plan: one agent, no check, and your message as its goal. */
+export type QuickAsk = {
+  quick: true
+  title: string
+  goal: string
+  pictures?: string[]
+  shell: string
+  access: Access
+  jobs: { write: Job }
+}
+export type Doing = { kind: 'command' | 'edit' | 'read' | 'look' | 'note'; text: string }
 export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'risky' | 'access' | 'jobs'> & {
   id: string
+  /** Started without a plan, so it's nobody's step. */
+  quick?: boolean
   status: 'running' | 'asking' | 'ready' | 'stopped' | 'failed' | 'merged' | 'discarded'
   round: number
   stages: Partial<Record<StageName, { state: 'working' | 'done' | 'failed' | 'skipped' | 'stopped'; note: string }>>
   findings: Finding[]
   files: { path: string; added: number; removed: number }[]
-  doing: { kind: 'command' | 'edit' | 'read' | 'look' | 'note'; text: string } | null
+  doing: Doing | null
+  /** Everything it did, in order. Sessions from before this was kept have none. */
+  log?: (Doing & { at: number })[]
+  /** Each stretch of work, from when it started until it stopped. */
+  turns?: { at: number; ended?: number }[]
   asking: { kind: 'retry' | 'look' | 'rounds' | 'baseline' | 'command' | 'question'; role?: Role; text: string; output?: string } | null
   notes: string[]
   /** What you and the session have said to each other. */
@@ -88,6 +105,7 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   problem?: string
   clean?: boolean
   started: number
+  ended?: number
 }
 
 type State = { runs: Run[]; agents: Agent[] | null; code: Code | null; openers: { id: string; name: string }[] }
@@ -116,6 +134,8 @@ export async function attempt<T>(title: string, work: () => Promise<T>) {
 
 const place = (run: Run) => (list: Run[]) =>
   list.some((r) => r.id === run.id) ? list.map((r) => (r.id === run.id ? run : r)) : [...list, run]
+/** A run you've just started, in case its first news hasn't arrived yet. */
+export const knowRun = (run: Run) => state.runs.some((r) => r.id === run.id) || set({ runs: place(run)(state.runs) })
 /** Told whenever a session needs you, ends or is merged. */
 const watchers = new Set<(run: Run, before?: Run) => void>()
 export const onRunNews = (fn: (run: Run, before?: Run) => void) => void watchers.add(fn)

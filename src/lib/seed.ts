@@ -27,6 +27,7 @@ export function seed(): State {
     pageId: 'page-quiet-apps',
     planId: 'plan-composer',
     workId: 'page-composer',
+    sessionId: '',
     askOpen: true,
     navOpen: true,
     navWidth: 248,

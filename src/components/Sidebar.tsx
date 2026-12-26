@@ -26,7 +26,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { openAppearance } from '@/components/Appearance'
 import { pickIcon } from '@/components/IconPicker'
-import { BoardIcon, DecisionsIcon, DocIcon, JournalIcon, PageIcon, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
+import { BoardIcon, DecisionsIcon, DocIcon, JournalIcon, PageIcon, Side, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
 import { ProjectMenu } from '@/components/ProjectMenu'
 import { RulesDialog } from '@/components/run/dialogs'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
@@ -82,6 +82,7 @@ export function Sidebar({
   over,
   onPicked,
   onSearch,
+  onHide,
   onTheme,
   children,
 }: {
@@ -89,6 +90,7 @@ export function Sidebar({
   over: boolean
   onPicked: () => void
   onSearch: () => void
+  onHide: () => void
   onTheme: () => void
   children?: ReactNode
 }) {
@@ -108,12 +110,20 @@ export function Sidebar({
           <button className="nav-tool" aria-label="Search" title={`Search  ${keys('⌘K')}`} onClick={onSearch}>
             <Search />
           </button>
-          <button className="nav-tool" aria-label="New note" title={desktop ? `New note  ${keys('⌘N')}` : 'New note'} onClick={newPage}>
-            <WriteIcon />
-          </button>
+          {!over && (
+            <button className="nav-tool" aria-label="Hide sidebar" title={`Hide sidebar  ${keys('⌘\\')}`} onClick={onHide}>
+              <Side />
+            </button>
+          )}
         </div>
         <div className="nav-scroll">
           <ul className="views">
+            <li>
+              <button className="nav-item" onClick={newPage}>
+                <WriteIcon /> <span>New note</span>
+                {desktop && <kbd>{keys('⌘N')}</kbd>}
+              </button>
+            </li>
             {PLACES.map(({ id, label, Icon, tone }) => (
               <li key={id}>
                 <button

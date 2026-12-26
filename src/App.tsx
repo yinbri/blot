@@ -144,6 +144,7 @@ export function App() {
             shown={navOpenNow}
             over={!wide}
             onPicked={() => setPeek(false)}
+            onHide={toggleNav}
             onSearch={() => {
               setPeek(false)
               setCommand(true)

@@ -47,6 +47,14 @@ export const WriteIcon = createLucideIcon('write', [
   ['path', { d: 'M17.3 4.1a1.9 1.9 0 0 1 2.7 2.7l-6.4 6.4-3.4.7.7-3.4Z', key: 'b' }],
 ])
 
+/** A window with one side marked, for the two panels. */
+export const Side = ({ right }: { right?: boolean }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="14" rx="3.5" />
+    <path d={right ? 'M16.5 9v6' : 'M7.5 9v6'} />
+  </svg>
+)
+
 /** The emoji you gave it, or a plain icon for its kind. */
 export function DocIcon({ doc }: { doc?: Pick<Doc, 'kind' | 'icon'> }) {
   if (doc?.icon)

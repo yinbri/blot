@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Columns2, Copy, Download, Moon, Search, Share, Sun, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { DocIcon, FolderIcon, WorkIcon, WriteIcon } from '@/components/icons'
+import { DocIcon, FolderIcon, Side, WorkIcon, WriteIcon } from '@/components/icons'
 import { VIEWS } from '@/components/Sidebar'
 import { SIDES } from '@/components/WorkTabs'
 import { Button } from '@/components/ui/button'
@@ -13,14 +13,6 @@ import { newPage, ofWork, openDoc, update, useStore } from '@/lib/store'
 import { above } from '@/lib/tree'
 import { fromDayKey } from '@/lib/utils'
 import { besideWork, workHere } from '@/lib/work'
-
-/** A window with one side marked, for the two panels. */
-const Side = ({ right }: { right?: boolean }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3" y="5" width="18" height="14" rx="3.5" />
-    <path d={right ? 'M16.5 9v6' : 'M7.5 9v6'} />
-  </svg>
-)
 
 function Tool({
   label,
@@ -90,8 +82,9 @@ export function TopBar({
   return (
     <header className="topbar" data-open={navOpen || undefined} data-chat={askOpen || undefined}>
       <div className="top-left">
-        {!phone && (
-          <Tool label={navOpen ? 'Hide sidebar' : 'Show sidebar'} hint={keys('⌘\\')} onClick={onNav}>
+        {/* Open, the sidebar has this button beside the project's name. */}
+        {!phone && !navOpen && (
+          <Tool label="Show sidebar" hint={keys('⌘\\')} onClick={onNav}>
             <Side />
           </Tool>
         )}

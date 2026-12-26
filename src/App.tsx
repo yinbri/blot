@@ -14,7 +14,7 @@ import { WorkTabs } from '@/components/WorkTabs'
 import { Summary } from '@/components/Summary'
 import { FindBar } from '@/editor/FindBar'
 import { workHere } from '@/lib/work'
-import { TopBar } from '@/components/TopBar'
+import { PageBar, TopBar } from '@/components/TopBar'
 import { Resizer } from '@/components/Resizer'
 import { Tip, TooltipProvider } from '@/components/ui/tooltip'
 import { desktop, keys } from '@/lib/desktop'
@@ -84,7 +84,7 @@ export function App() {
   /** On smaller windows the sidebar slides over the page and goes once you've picked something. */
   const [peek, setPeek] = useState(false)
   const toggleNav = () => (matchMedia('(min-width: 1100px)').matches ? update((s) => ({ navOpen: !s.navOpen })) : setPeek((p) => !p))
-  const place = useStore((s) => [s.view, s.docId, s.pageId, s.planId, s.workId, s.boardFolder].join())
+  const place = useStore((s) => [s.tab, s.view, s.docId, s.pageId, s.planId, s.workId, s.boardFolder].join())
   useEffect(() => setPeek(false), [place, wide])
   useEffect(() => setFinding(false), [place])
   const askStart = useRef(askWidth)
@@ -129,6 +129,7 @@ export function App() {
         <div
           className="app"
           data-resizing={held || undefined}
+          data-nav={navRoom ? '' : undefined}
           style={
             {
               '--nav-w': `${navRoom}px`,
@@ -166,6 +167,7 @@ export function App() {
           </Sidebar>
 
           <main className="main">
+            {!phone && <PageBar />}
             <WorkTabs phone={phone} />
             <div className="panes" ref={panes} style={{ '--ratio': `${ratio}%` } as CSSProperties} data-split={second ? '' : undefined}>
               <div className="pane" key={view}>

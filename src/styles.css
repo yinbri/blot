@@ -309,8 +309,10 @@
   /* Nothing else clickable may sit under this, because in the desktop app it drags the window. */
   .topbar {
     position: absolute;
-    inset: 0 0 auto;
+    /* Beside the sidebar, whose own first row is the project's name. */
+    inset: 0 0 auto var(--nav-w);
     z-index: 45;
+    transition: left 220ms var(--ease-out);
     display: flex;
     align-items: center;
     height: var(--top);
@@ -323,18 +325,18 @@
   .topbar p.top-title {
     app-region: drag;
   }
-  .topbar button:not(.top-title, .project) {
+  :is(.topbar, .page-bar) button:not(.top-title, .project) {
     width: 34px;
     height: 34px;
     color: color-mix(in srgb, var(--foreground) 82%, transparent);
   }
-  .topbar button:not(.top-title, .project) svg {
+  :is(.topbar, .page-bar) button:not(.top-title, .project) svg {
     width: 18px;
     height: 18px;
     stroke-width: 1.6;
   }
-  .topbar button[aria-pressed='true'],
-  .topbar button[aria-expanded='true'] {
+  :is(.topbar, .page-bar) button[aria-pressed='true'],
+  :is(.topbar, .page-bar) button[aria-expanded='true'] {
     background: var(--raised);
     color: var(--foreground);
   }
@@ -343,19 +345,144 @@
     align-items: center;
     flex-shrink: 0;
     gap: 2px;
-    min-width: var(--nav-w);
-    padding: 0 10px;
-    transition: min-width 220ms var(--ease-out);
+    padding: 0 0 0 10px;
   }
-  /* Room for the red, yellow and green buttons. */
-  [data-desktop='darwin'] .top-left {
+  .top-left:empty {
+    display: none;
+  }
+  /* A Mac's red, yellow and green buttons sit over the sidebar, so there the bar still runs the whole way across. */
+  [data-desktop='darwin'] .topbar {
+    left: 0;
+  }
+  [data-desktop='darwin'] .top-left,
+  [data-desktop='darwin'] .top-left:empty {
+    display: flex;
+    min-width: var(--nav-w);
     padding-left: 82px;
+    transition: min-width 220ms var(--ease-out);
   }
   .top-arrows {
     display: flex;
   }
-  .topbar[data-open] .top-arrows {
+
+  /* ---- Tabs ---- */
+  .tabbar {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+    height: var(--top);
+    padding-left: 12px;
+  }
+  .tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 0 1 210px;
+    min-width: 0;
+    height: 32px;
+    margin-bottom: 5px;
+    border-radius: 9px;
+    color: var(--muted-foreground);
+  }
+  /* In front, it is the page's colour and sits on the page's top edge. */
+  .tab[data-on] {
+    height: 38px;
+    margin-bottom: -1px;
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    background: var(--background);
+    color: var(--foreground);
+  }
+  .tab:not([data-on]) + .tab:not([data-on])::before {
+    content: '';
+    position: absolute;
+    inset: 8px auto 8px -2px;
+    width: 1px;
+    background: var(--border);
+  }
+  .topbar .tabbar button.tab-go {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    height: 100%;
+    padding: 0 6px 0 12px;
+    border-radius: inherit;
+    font-size: 13.5px;
+    text-align: left;
+    color: inherit;
+  }
+  .tab[data-on] .tab-go {
+    font-weight: 600;
+  }
+  .tab-go span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .topbar .tabbar .tab-go > :first-child {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.7;
+    flex-shrink: 0;
+  }
+  .topbar .tabbar button.tab-x {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin-right: 6px;
+    border-radius: 7px;
+    color: var(--muted-foreground);
+    opacity: 0;
+  }
+  .tab:is(:hover, :focus-within, [data-on]) .tab-x {
+    opacity: 1;
+  }
+  .topbar .tabbar button.tab-x svg {
+    width: 13px;
+    height: 13px;
+    stroke-width: 2;
+  }
+  .topbar .tabbar button.tab-new {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    margin: 0 0 6px 2px;
+    border-radius: 9px;
+    color: var(--muted-foreground);
+  }
+  @media (hover: hover) {
+    .tab:not([data-on]):hover {
+      background: var(--accent);
+      color: var(--foreground);
+    }
+    .topbar .tabbar button:is(.tab-x, .tab-new):hover {
+      background: color-mix(in srgb, var(--foreground) 10%, transparent);
+      color: var(--foreground);
+    }
+  }
+
+  /* ---- The page's own row ---- */
+  .page-bar {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: 44px;
+    padding: 0 8px;
+  }
+  .page-bar .top-tools {
     margin-left: auto;
+    padding-left: 8px;
   }
   .top-title {
     display: flex;
@@ -381,7 +508,7 @@
     white-space: nowrap;
     border-radius: 10px;
   }
-  .topbar button.top-parent {
+  :is(.topbar, .page-bar) button.top-parent {
     width: auto;
     height: 32px;
     color: var(--muted-foreground);
@@ -394,7 +521,7 @@
     margin-left: 0;
   }
   @media (hover: hover) {
-    .topbar button.top-parent:hover {
+    :is(.topbar, .page-bar) button.top-parent:hover {
       background: var(--accent);
       color: var(--foreground);
     }
@@ -500,7 +627,7 @@
     background: var(--surface);
     transition: width 220ms var(--ease-out);
   }
-  .app[data-resizing] :is(.nav, .top-left) {
+  .app[data-resizing] :is(.nav, .top-left, .topbar) {
     transition: none;
   }
   .nav-in {
@@ -531,6 +658,22 @@
   }
   .nav[data-over] .nav-in > * {
     width: 100%;
+  }
+  /* Beside the page, the project's name is the window's top row, and you can drag the window by it. */
+  .nav:not([data-over]) .nav-in {
+    padding-top: 7px;
+  }
+  .nav:not([data-over]) .nav-head {
+    app-region: drag;
+  }
+  .nav-head button {
+    app-region: no-drag;
+  }
+  [data-desktop='darwin'] .nav .nav-in {
+    padding-top: var(--top);
+  }
+  [data-desktop='darwin'] .nav .nav-head {
+    app-region: no-drag;
   }
   .nav-behind {
     position: fixed;
@@ -874,6 +1017,23 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
+  }
+  /* The window as a frame: the sidebar and the top row share a colour, and the page is a panel set into it. */
+  @media (min-width: 721px) {
+    .app {
+      background: var(--surface);
+    }
+    .main {
+      margin: var(--top) 8px 8px 0;
+      padding-top: 0;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--background);
+    }
+    .app:not([data-nav]) .main {
+      margin-left: 8px;
+    }
   }
   /* ---- A piece of work ---- */
   .work-tabs {

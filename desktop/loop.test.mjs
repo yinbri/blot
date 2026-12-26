@@ -1,0 +1,484 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import path from 'node:path'
+import { describe, test } from 'node:test'
+import { runCommand } from './agents.mjs'
+import { isRisky, isTest } from './copies.mjs'
+import { isProven, secretsIn } from './loop.mjs'
+import { Runs } from './runs.mjs'
+
+const BUGGY = 'export const left = (used, all) => Math.floor(100 - (used / all) * 100)\n'
+const FIXED = 'export const left = (used, all) => (all ? Math.round(100 - (used / all) * 100) : 0)\n'
+const HALF = 'export const left = (used, all) => Math.round(100 - (used / all) * 100)\n'
+const TEST =
+  "import { left } from './usage.mjs'\nimport { test } from 'node:test'\nimport assert from 'node:assert/strict'\ntest('rounds', () => assert.equal(left(965, 1000), 4))\n"
+const job = (provider) => ({ provider, model: 'x', effort: 'low' })
+const wrote = (summary, set_aside = []) => ({ summary, set_aside })
+const found = (command, got, title = 'Wrong for zero') => ({ title, command, expected: '0', got })
+
+/** A real Git project, with pretend agents that edit real files. */
+function setup(t, agents, more = {}) {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'workspace-loop-')))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const repo = path.join(root, 'code')
+  const project = path.join(root, 'project')
+  mkdirSync(repo)
+  mkdirSync(project)
+  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim()
+  git('init', '-qb', 'main')
+  git('config', 'user.name', 'Test')
+  git('config', 'user.email', 'test@example.com')
+  writeFileSync(path.join(repo, 'usage.mjs'), BUGGY)
+  writeFileSync(path.join(repo, 'ok.test.mjs'), "import { test } from 'node:test'\ntest('ok', () => {})\n")
+  writeFileSync(path.join(repo, '.gitignore'), 'node_modules/\n')
+  mkdirSync(path.join(repo, 'node_modules', 'lib'), { recursive: true })
+  writeFileSync(path.join(repo, 'node_modules', 'lib', 'index.js'), 'original')
+  git('add', '.')
+  git('commit', '-qm', 'start')
+  const calls = []
+  const runs = new Runs({
+    home: path.join(root, 'home'),
+    onChange: () => {},
+    ...more,
+    ask: async (o) => {
+      const role = o.schema.properties.findings ? 'review' : o.schema.properties.body ? 'pull' : o.provider === 'tester' ? 'tests' : 'write'
+      calls.push({ role, ...o })
+      const next = agents[role][calls.filter((c) => c.role === role).length - 1]
+      if (!next) throw new Error(`Unexpected ${role} call`)
+      const put = (file, body) => writeFileSync(path.join(o.cwd, file), body)
+      return { data: await next({ put, ...o }), session: `${role}-1` }
+    },
+  })
+  const begin = (more = {}) =>
+    runs.start(project, repo, {
+      plan: 'plan-1',
+      step: 's1',
+      title: 'Fix usage',
+      goal: 'Rounds properly',
+      check: 'node --test',
+      kind: 'bug',
+      access: 'auto',
+      jobs: { write: job('claude'), review: job('gemini'), final: job('codex') },
+      ...more,
+    })
+  return { root, repo, project, git, runs, begin, calls }
+}
+const writeTest = ({ put }) => (put('usage.test.mjs', TEST), wrote('Shows it rounds down'))
+const until = async (check) => {
+  for (let i = 0; i < 240 && !check(); i++) await new Promise((r) => setTimeout(r, 25))
+  assert.ok(check(), 'took too long')
+}
+
+describe('the loop', { concurrency: 3 }, () => {
+  test('a full run: made-up findings are dropped, real ones go back, and the fix is proven', async (t) => {
+    const { git, repo, runs, begin, project, calls, root } = setup(t, {
+      write: [
+        writeTest,
+        ({ put }) => (put('usage.mjs', HALF), wrote('Rounds')),
+        ({ put, prompt }) => {
+          assert.match(prompt, /Wrong for zero/)
+          assert.doesNotMatch(prompt, /Made up/)
+          put('usage.mjs', FIXED)
+          return wrote('Handles zero')
+        },
+      ],
+      review: [
+        ({ put, cwd }) => {
+          // Doctoring the code under review mustn't make a finding stick.
+          put('usage.mjs', 'export const left = () => "doctored"\n')
+          put(
+            'zero.mjs',
+            "import { left } from './usage.mjs'\nconsole.log('left is ' + left(0, 0))\nprocess.exit(left(0, 0) === 0 ? 0 : 1)\n",
+          )
+          put(
+            'doctored.mjs',
+            "import { left } from './usage.mjs'\nconsole.log(left(1, 2))\nprocess.exit(left(1, 2) === 'doctored' ? 1 : 0)\n",
+          )
+          assert.ok(existsSync(path.join(cwd, 'usage.test.mjs')))
+          return {
+            rule: 'Handle zero.',
+            findings: [
+              found('node zero.mjs', 'left is NaN'),
+              found('node doctored.mjs', 'doctored', 'Made up: doctored'),
+              found('nope-not-a-command', 'command not found', 'Made up: no such command'),
+              found('node zero.mjs', 'left is 77', 'Made up: wrong output'),
+              found('true', 'fine', 'Made up: passes'),
+            ],
+          }
+        },
+        () => ({ rule: '', findings: [] }),
+      ],
+    })
+    const { state, done } = begin()
+    await done
+    assert.equal(state.status, 'ready', state.problem)
+    assert.deepEqual(
+      state.findings.map((f) => f.state),
+      ['fixed', 'unproven', 'unproven', 'unproven', 'unproven'],
+    )
+    assert.deepEqual([state.round, state.clean, state.rule], [2, true, 'Handle zero.'])
+    assert.equal(state.stages.prove.note, 'Fails without the change, passes with it')
+    assert.deepEqual(
+      state.files.map((f) => f.path),
+      ['usage.mjs', 'usage.test.mjs'],
+    )
+    // The reviewer never sees the writer's chat, and works somewhere else.
+    assert.notEqual(calls[0].cwd, calls.find((c) => c.role === 'review').cwd)
+    // Nothing touched the real code until it was merged.
+    assert.equal(readFileSync(path.join(repo, 'usage.mjs'), 'utf8'), BUGGY)
+    assert.match(await runs.diff(project, state.id), /Math\.round/)
+    await runs.merge(project, state.id)
+    assert.equal(readFileSync(path.join(repo, 'usage.mjs'), 'utf8'), FIXED)
+    assert.equal(git('branch', '--list', 'workspace/*'), '')
+    assert.equal(git('worktree', 'list').split('\n').length, 1)
+    assert.ok(!existsSync(path.join(root, 'home', 'copies', state.id)))
+    assert.equal(readFileSync(path.join(repo, 'node_modules/lib/index.js'), 'utf8'), 'original')
+  })
+
+  test('a test that passes without the fix is sent back', async (t) => {
+    const { begin } = setup(t, {
+      write: [
+        ({ put }) => (put('usage.test.mjs', TEST.replace(', 4)', ', 3)')), wrote('Weak')),
+        ({ prompt, ...o }) => (assert.match(prompt, /proves nothing/), writeTest(o)),
+        ({ put }) => (put('usage.mjs', FIXED), wrote('Done')),
+      ],
+      review: [() => ({ rule: '', findings: [] })],
+    })
+    const { state, done } = begin()
+    await done
+    assert.equal(state.status, 'ready', state.problem)
+  })
+
+  test('stops asking after three rounds and leaves the rest to you', async (t) => {
+    const always = () => ({ rule: '', findings: [found('node -e "console.log(\'still bad\');process.exit(1)"', 'still bad')] })
+    const { begin, runs } = setup(t, {
+      write: [writeTest, ({ put }) => (put('usage.mjs', FIXED), wrote('a')), () => wrote('b'), () => wrote('c')],
+      review: [always, always, always],
+    })
+    const { state, done } = begin()
+    await until(() => state.asking)
+    assert.deepEqual([state.asking.kind, state.round], ['rounds', 3])
+    runs.answer(state.id, 'enough')
+    await done
+    assert.deepEqual([state.status, state.clean], ['ready', false])
+  })
+
+  test('risky files get a final check, and a reason can set a finding aside', async (t) => {
+    const { begin, calls } = setup(t, {
+      write: [
+        writeTest,
+        ({ put }) => (put('usage.mjs', FIXED), put('login.mjs', 'export {}\n'), wrote('a')),
+        () => wrote('b', [{ number: 1, why: 'Nobody can do that' }]),
+      ],
+      review: [
+        () => ({ rule: '', findings: [] }),
+        () => ({ rule: '', findings: [found('node -e "console.log(\'bad\');process.exit(1)"', 'bad')] }),
+        ({ session }) => (assert.equal(session, 'review-1'), { rule: '', findings: [] }),
+      ],
+    })
+    const { state, done } = begin()
+    await done
+    assert.equal(state.status, 'ready', state.problem)
+    assert.deepEqual(
+      [calls.filter((c) => c.role === 'review').map((c) => c.provider), state.findings[0].state, state.findings[0].why],
+      [['gemini', 'codex', 'gemini'], 'aside', 'Nobody can do that'],
+    )
+    assert.match(state.notes.join(), /login\.mjs/)
+  })
+
+  test('a broken agent can be swapped, and stopping leaves your code alone', async (t) => {
+    const { begin, runs, project, repo, git, calls } = setup(t, {
+      write: [
+        () => {
+          throw new Error('Usage limit reached')
+        },
+        writeTest,
+        ({ signal }) => new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('x')))),
+      ],
+      review: [],
+    })
+    const { state, done } = begin()
+    await until(() => state.asking)
+    assert.match(state.asking.text, /limit/)
+    assert.throws(() => begin(), /still running/)
+    runs.answer(state.id, 'continue', job('codex'))
+    await until(() => calls.length === 3)
+    assert.equal(calls[1].provider, 'codex')
+    runs.answer(state.id, 'stop')
+    await done
+    assert.equal(state.status, 'stopped')
+    await assert.rejects(runs.merge(project, state.id), /finished/)
+    await runs.discard(project, state.id)
+    assert.equal(readFileSync(path.join(repo, 'usage.mjs'), 'utf8'), BUGGY)
+    assert.equal(git('branch', '--list', 'workspace/*'), '')
+  })
+
+  test('a tampered copy can’t make Git run anything', async (t) => {
+    const { begin, repo, root, git } = setup(t, {
+      write: [
+        writeTest,
+        ({ put, cwd }) => {
+          const bad = path.join(root, 'bad')
+          execFileSync('git', ['init', '-q', bad])
+          execFileSync('git', ['-C', bad, 'config', 'core.fsmonitor', `touch ${root}/ran-fsmonitor`])
+          put('.git', `gitdir: ${bad}/.git\n`)
+          mkdirSync(path.join(cwd, '.husky'))
+          put('.husky/pre-commit', `#!/bin/sh\ntouch ${root}/ran-hook\n`)
+          execFileSync('chmod', ['+x', path.join(cwd, '.husky/pre-commit')])
+          put('usage.mjs', FIXED)
+          return wrote('a')
+        },
+      ],
+      review: [() => ({ rule: '', findings: [] })],
+    })
+    git('config', 'core.hooksPath', '.husky')
+    const { state, done } = begin()
+    await done
+    assert.equal(state.status, 'ready', state.problem)
+    assert.ok(!existsSync(path.join(root, 'ran-fsmonitor')) && !existsSync(path.join(root, 'ran-hook')))
+    assert.equal(readFileSync(path.join(repo, 'usage.mjs'), 'utf8'), BUGGY)
+  })
+
+  test('a run cut off by a crash comes back as stopped', (t) => {
+    const { project, runs } = setup(t, { write: [], review: [] })
+    mkdirSync(path.join(project, 'Runs'))
+    writeFileSync(
+      path.join(project, 'Runs', 'a-1.json'),
+      JSON.stringify({ id: 'a-1', branch: 'workspace/a-1', status: 'running', stages: { write: { state: 'working', note: '' } } }),
+    )
+    writeFileSync(path.join(project, 'Runs', 'b-1.json'), JSON.stringify({ id: 'b-1', branch: 'main', status: 'ready', stages: {} }))
+    const list = runs.list(project)
+    assert.deepEqual(
+      list.map((r) => [r.id, r.status, r.stages.write.state]),
+      [['a-1', 'stopped', 'stopped']],
+    )
+  })
+
+  test('a session asks, hears you, and can be written to after it ends', async (t) => {
+    const clean = () => ({ rule: '', findings: [] })
+    const { begin, runs, project, calls } = setup(t, {
+      write: [
+        () => ({ ...wrote(''), questions: ['Round up or down?'] }),
+        ({ prompt, ...o }) => (assert.match(prompt, /<answer>\nUp, please/), writeTest(o)),
+        ({ put, prompt }) => (
+          assert.match(prompt, /<message>\nBe quick/),
+          put('usage.mjs', HALF),
+          { ...wrote('Rounds'), heads_up: 'left() rounds now' }
+        ),
+        ({ prompt, session }) => (assert.match(prompt, /Why round/), assert.equal(session, 'write-1'), wrote('Because it reads better')),
+        ({ put, prompt }) => (assert.match(prompt, /Handle zero/), put('usage.mjs', FIXED), wrote('Handles zero')),
+      ],
+      review: [clean, clean],
+    })
+    const { state, done } = begin()
+    await until(() => state.asking)
+    assert.deepEqual([state.asking.kind, state.asking.text], ['question', 'Round up or down?'])
+    runs.tell(project, state.id, 'Up, please')
+    runs.tell(project, state.id, 'Be quick')
+    await done
+    assert.equal(state.status, 'ready', state.problem)
+    assert.equal(state.heads_up, 'left() rounds now')
+    const now = () => runs.list(project).find((r) => r.id === state.id)
+    // A question gets an answer and nothing is reviewed again.
+    runs.tell(project, state.id, 'Why round?')
+    await until(() => now().status === 'ready' && now().talk.at(-1).text === 'Because it reads better')
+    assert.deepEqual([now().round, now().clean], [1, true])
+    // A fresh start of the app remembers enough to carry on.
+    const later = new Runs({ home: path.dirname(path.dirname(path.dirname(calls[0].cwd))), onChange: () => {}, ask: runs.ask })
+    later.tell(project, state.id, 'Handle zero too')
+    const then = () => later.list(project).find((r) => r.id === state.id)
+    await until(() => then().status === 'ready')
+    assert.deepEqual([then().round, then().did], [2, ['Rounds', 'Handles zero']])
+    await later.merge(project, state.id)
+    assert.throws(() => later.tell(project, state.id, 'More'), /finished/)
+  })
+
+  test('the next step hears what the last one did', async (t) => {
+    const { begin, runs, project, calls } = setup(t, {
+      write: [
+        ({ put }) => (put('usage.mjs', FIXED), { ...wrote('Rounds'), heads_up: 'Zero gives 0' }),
+        ({ put }) => (put('b.mjs', 'export {}\n'), wrote('b')),
+      ],
+      review: [],
+    })
+    const one = begin({ kind: 'small' })
+    await one.done
+    await runs.merge(project, one.state.id)
+    const two = begin({ kind: 'small', step: 's2', title: 'Next' })
+    await two.done
+    assert.equal(two.state.status, 'ready', two.state.problem)
+    assert.match(calls[1].prompt, /<earlier_steps>\nStep: Fix usage\nDid: Rounds[\s\S]*For later steps: Zero gives 0/)
+  })
+
+  test('bad input never reaches an agent', (t) => {
+    const { begin } = setup(t, { write: [], review: [] })
+    assert.throws(
+      () => begin({ jobs: { write: { provider: 'claude', model: '--dangerously-skip-permissions x', effort: 'low' } } }),
+      /Pick a model/,
+    )
+    assert.throws(() => begin({ goal: ' ' }), /what should be true/)
+    assert.throws(() => begin({ step: '../x' }), /can’t be found/)
+  })
+
+  test('checks can’t reach the internet, your keys or other folders', { skip: process.platform !== 'darwin' }, async (t) => {
+    const home = mkdtempSync(path.join(homedir(), '.workspace-test-'))
+    t.after(() => rmSync(home, { recursive: true, force: true }))
+    const cwd = path.join(home, 'in')
+    mkdirSync(cwd)
+    process.env.SOME_API_KEY = 'secret'
+    const run = (c) => runCommand(c, { cwd, temp: path.join(home, 'temp'), shell: 'zsh' })
+    const [inside, outside, web, keys, env, opens, local] = await Promise.all([
+      run('echo hi > a && cat a'),
+      run('echo hi > ../b'),
+      run('curl -m 4 -sI https://example.com'),
+      run('ls ~/.ssh ~/.claude'),
+      run('env'),
+      run('open -a Calculator'),
+      run(
+        "node -e \"const s=require('http').createServer((q,r)=>r.end('ok')).listen(0,async()=>{console.log(await(await fetch('http://localhost:'+s.address().port)).text());s.close()})\"",
+      ),
+    ])
+    assert.equal(inside.out, 'hi')
+    for (const r of [outside, web, keys, opens]) assert.notEqual(r.code, 0)
+    assert.ok(!existsSync(path.join(home, 'b')))
+    assert.doesNotMatch(env.out, /secret|SOME_API_KEY/)
+    assert.equal(local.out, 'ok')
+  })
+
+  test('telling files and proof apart', () => {
+    assert.deepEqual(['a.test.ts', 'src/__tests__/x.js', 'tests/a.py', 'test_a.py', 'src/latest.ts', 'contest.js'].map(isTest), [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ])
+    assert.deepEqual(['src/auth.ts', 'db/migrations/1.sql', 'src/button.tsx', 'src/login.test.ts'].map(isRisky), [true, true, false, false])
+    assert.equal(isProven({ code: 1, out: '\u001b[31mgot   3%\u001b[0m' }, 'got 3%'), true)
+    assert.equal(isProven({ code: 1, out: 'got 3%' }, '3'), false)
+  })
+
+  test('a separate tester writes the tests and nothing else, and what they catch goes to the writer', async (t) => {
+    const EDGE = TEST.replace("test('rounds'", "test('zero', () => assert.equal(left(0, 0), 0))\ntest('rounds'")
+    const { begin, calls, repo, project, runs, git } = setup(t, {
+      tests: [
+        ({ put }) => (put('usage.test.mjs', TEST), put('usage.mjs', FIXED), wrote('Shows it rounds down')),
+        ({ put, prompt }) => {
+          assert.match(prompt, /You write the unit tests/)
+          put('usage.test.mjs', EDGE)
+          put('usage.mjs', 'export const left = () => 4\n')
+          put('sneaky.mjs', 'x')
+          return wrote('Covers zero')
+        },
+      ],
+      write: [
+        ({ put, prompt }) => (assert.match(prompt, /Another agent has already written a test/), put('usage.mjs', HALF), wrote('Rounds')),
+        ({ put, prompt, cwd }) => {
+          assert.match(prompt, /Another agent added unit tests/)
+          assert.equal(readFileSync(path.join(cwd, 'usage.mjs'), 'utf8'), HALF)
+          assert.equal(existsSync(path.join(cwd, 'sneaky.mjs')), false)
+          put('usage.mjs', FIXED)
+          return wrote('Handles zero')
+        },
+      ],
+      review: [() => ({ rule: '', findings: [] })],
+    })
+    const { state, done } = begin({ jobs: { write: job('claude'), tests: job('tester'), review: job('gemini'), final: job('codex') } })
+    await done
+    assert.equal(state.status, 'ready', state.problem)
+    assert.deepEqual(
+      [state.stages.tests.state, state.clean, calls.map((c) => c.role).join()],
+      ['done', true, 'tests,write,tests,write,review'],
+    )
+    await runs.merge(project, state.id)
+    assert.equal(readFileSync(path.join(repo, 'usage.mjs'), 'utf8'), FIXED)
+    assert.ok(!git('ls-files').includes('sneaky'))
+  })
+
+  test('a pull request is only drafted until you open it, and only you can merge it', async (t) => {
+    const made = []
+    let now = 'OPEN'
+    const s = setup(
+      t,
+      {
+        write: [writeTest, ({ put }) => (put('usage.mjs', FIXED), put('server.pem', 'KEY=1\n'), wrote('Rounds'))],
+        review: [() => ({ rule: '', findings: [] })],
+        pull: [
+          ({ prompt }) => (
+            assert.match(prompt, /passes together with the latest main/),
+            { title: '--web\nRound usage', body: 'Rounds.', concerns: ['server.pem is in there'] }
+          ),
+        ],
+      },
+      { github: { createPull: async (o) => (made.push(o), 'https://github.com/me/app/pull/7'), pullState: async () => now } },
+    )
+    // A pretend GitHub: the same address, answered by a folder on this computer.
+    const far = path.join(s.root, 'far.git')
+    execFileSync('git', ['clone', '-q', '--bare', s.repo, far])
+    const ssh = path.join(s.root, 'ssh.sh')
+    writeFileSync(ssh, `#!/bin/sh\nfor last; do :; done\nexec \${last%% *} '${far}'\n`, { mode: 0o755 })
+    s.git('config', 'core.sshCommand', ssh)
+    s.git('config', 'ssh.variant', 'simple')
+    s.git('remote', 'add', 'origin', 'git@github.com:me/app.git')
+    const branches = () => execFileSync('git', ['-C', far, 'branch', '--format=%(refname:short)'], { encoding: 'utf8' }).trim().split('\n')
+
+    const { state, done } = s.begin()
+    await done
+    assert.equal(state.status, 'ready', state.problem)
+    await assert.rejects(s.runs.openPull(s.project, state.id, { title: 'x', body: '' }), /Prepare/)
+    const { state: after, done: drafted } = s.runs.draft(s.project, state.id, job('codex'))
+    await drafted
+    assert.equal(after.problem ?? '', '')
+    assert.deepEqual(
+      [after.status, after.pull.repo, after.pull.fits, after.pull.check, after.pull.title],
+      ['ready', 'me/app', true, 'passes', '--web Round usage'],
+    )
+    assert.deepEqual([after.pull.secrets, after.pull.extra], [['server.pem'], []])
+    assert.deepEqual([branches(), made.length], [['main'], 0])
+
+    await s.runs.openPull(s.project, state.id, { title: 'My title', body: 'My words' })
+    assert.deepEqual(branches().sort(), [after.branch, 'main'].sort())
+    assert.deepEqual(
+      [made[0].repo, made[0].base, made[0].head, made[0].title, made[0].body],
+      ['me/app', 'main', after.branch, 'My title', 'My words'],
+    )
+    await assert.rejects(s.runs.openPull(s.project, state.id, { title: 'x', body: '' }), /already has/)
+    await assert.rejects(s.runs.merge(s.project, state.id), /Merge it on GitHub/)
+
+    await s.runs.pullNews(s.project, state.id)
+    const get = () => s.runs.list(s.project).find((r) => r.id === state.id)
+    assert.equal(get().status, 'ready')
+    execFileSync('git', ['-C', far, 'update-ref', 'refs/heads/main', `refs/heads/${after.branch}`])
+    now = 'MERGED'
+    await s.runs.pullNews(s.project, state.id)
+    assert.equal(get().status, 'merged')
+    assert.equal(readFileSync(path.join(s.repo, 'usage.mjs'), 'utf8'), BUGGY)
+    await s.runs.bring(s.project, state.id)
+    assert.equal(readFileSync(path.join(s.repo, 'usage.mjs'), 'utf8'), FIXED)
+  })
+
+  test('a draft that can’t be made leaves the finished work as it was', async (t) => {
+    const s = setup(t, {
+      write: [writeTest, ({ put }) => (put('usage.mjs', FIXED), wrote('Rounds'))],
+      review: [() => ({ rule: '', findings: [] })],
+    })
+    const { state, done } = s.begin()
+    await done
+    const { state: after, done: drafted } = s.runs.draft(s.project, state.id, job('codex'))
+    await drafted
+    assert.equal(after.status, 'ready')
+    assert.match(after.problem, /isn’t on GitHub yet/)
+    await s.runs.merge(s.project, state.id)
+  })
+
+  test('keys are spotted by file, without repeating them', () => {
+    const found = secretsIn('+++ b/a.js\n+const k = "ghp_' + 'a'.repeat(36) + '"\n+++ b/b.js\n+fine\n', [
+      { path: '.env.example' },
+      { path: 'x/.env.local' },
+    ])
+    assert.deepEqual(found, ['x/.env.local', 'a.js'])
+  })
+})

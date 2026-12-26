@@ -1,0 +1,436 @@
+import {
+  ChevronRight,
+  CircleAlert,
+  CircleCheckBig,
+  CopyPlus,
+  CornerLeftUp,
+  Download,
+  Ellipsis,
+  FolderInput,
+  LoaderCircle,
+  Moon,
+  Palette,
+  Pencil,
+  Plus,
+  RotateCcw,
+  ScrollText,
+  Search,
+  Settings,
+  Smile,
+  Sun,
+  Target,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { openAppearance } from '@/components/Appearance'
+import { pickIcon } from '@/components/IconPicker'
+import { BoardIcon, DecisionsIcon, DocIcon, JournalIcon, PageIcon, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
+import { ProjectMenu } from '@/components/ProjectMenu'
+import { RulesDialog } from '@/components/run/dialogs'
+import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
+import { saveCopy } from '@/lib/copy'
+import { desktop, keys } from '@/lib/desktop'
+import { glide, leave, swap } from '@/lib/motion'
+import { newPlanInside } from '@/lib/plan'
+import { useRuns } from '@/lib/runs'
+import {
+  CARDS,
+  deletePage,
+  duplicatePage,
+  getState,
+  go,
+  newInside,
+  newPage,
+  openDoc,
+  openFolder,
+  useStore,
+  type Doc,
+  type State,
+  type View,
+  ofWork,
+} from '@/lib/store'
+import { above, branches, canMove, fold, isWork, moveDoc, parentOf, plansOf, rename, unfold } from '@/lib/tree'
+import { dayKey } from '@/lib/utils'
+import { finishWork, makeWork, newWork, openSide, plainNote, putOn, workHere } from '@/lib/work'
+
+export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }[] = [
+  { id: 'today', label: 'Today', Icon: JournalIcon, tone: 'journal' },
+  { id: 'board', label: 'Inspiration', Icon: BoardIcon, tone: 'board' },
+  { id: 'pages', label: 'Notes', Icon: PageIcon },
+  { id: 'plans', label: 'Plans', Icon: Target, tone: 'plan' },
+  { id: 'tasks', label: 'Tasks', Icon: TasksIcon, tone: 'tasks' },
+  { id: 'decisions', label: 'Decisions', Icon: DecisionsIcon, tone: 'decisions' },
+]
+const PLACES = VIEWS.slice(0, 2)
+const DOC = 'application/x-page'
+/** The row that's lit. A piece of work stays lit on its plan, board and sessions. */
+const openRow = (s: State) => {
+  const here = workHere(s)
+  if (here && here.side !== 'note') {
+    // A plan further down has its own row.
+    const deep = here.side === 'plan' && s.planId && parentOf(s.docs, s.planId) !== here.id
+    return deep ? s.planId : here.id
+  }
+  return s.view === 'pages' ? s.pageId : s.view === 'plans' ? s.planId : ''
+}
+
+/** Two places you always have, then your work, then loose notes. Shut, it takes no room at all. */
+export function Sidebar({
+  shown,
+  over,
+  onPicked,
+  onSearch,
+  onTheme,
+  children,
+}: {
+  shown: boolean
+  over: boolean
+  onPicked: () => void
+  onSearch: () => void
+  onTheme: () => void
+  children?: ReactNode
+}) {
+  const view = useStore((s) => s.view)
+  return (
+    <nav
+      className="nav"
+      aria-label="Main"
+      data-over={over || undefined}
+      data-shut={!shown || undefined}
+      inert={!shown}
+      onClick={(e) => (e.target as Element).closest('.nav-scroll .nav-item:not([aria-expanded])') && onPicked()}
+    >
+      <div className="nav-in">
+        <div className="nav-head">
+          <ProjectMenu />
+          <button className="nav-tool" aria-label="Search" title={`Search  ${keys('⌘K')}`} onClick={onSearch}>
+            <Search />
+          </button>
+          <button className="nav-tool" aria-label="New note" title={desktop ? `New note  ${keys('⌘N')}` : 'New note'} onClick={newPage}>
+            <WriteIcon />
+          </button>
+        </div>
+        <div className="nav-scroll">
+          <ul className="views">
+            {PLACES.map(({ id, label, Icon, tone }) => (
+              <li key={id}>
+                <button
+                  className="nav-item"
+                  aria-current={view === id ? 'page' : undefined}
+                  onClick={() => (id === 'board' ? openFolder('') : openDoc(dayKey()))}
+                >
+                  {view === id && <motion.span layoutId="nav" className="nav-pill" transition={glide} />}
+                  <Icon data-tone={tone} /> <span>{label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Lists />
+        </div>
+        <div className="nav-foot">
+          <SettingsMenu onTheme={onTheme} />
+        </div>
+      </div>
+      {children}
+    </nav>
+  )
+}
+
+/** Along the bottom of a phone. Work opens the same list the sidebar holds. */
+export function PhoneTabs({ onWork }: { onWork: () => void }) {
+  const view = useStore((s) => s.view)
+  return (
+    <nav className="tabs" aria-label="Main">
+      {PLACES.map(({ id, label, Icon, tone }) => (
+        <button key={id} aria-current={view === id ? 'page' : undefined} onClick={() => go(id)}>
+          <Icon data-tone={tone} /> {label}
+        </button>
+      ))}
+      <button aria-current={view === 'pages' || view === 'plans' || ofWork(view) ? 'page' : undefined} onClick={onWork}>
+        <WorkIcon /> Work
+      </button>
+    </nav>
+  )
+}
+
+function Fold({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          className="branch"
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1, transition: swap }}
+          exit={{ height: 0, opacity: 0, transition: leave }}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/** Lets a page be dropped on a row or a heading, and pictures on a piece of work. */
+function useDrop(onPage: (id: string) => void, onCards?: (ids: string[]) => void) {
+  const [over, setOver] = useState(false)
+  return {
+    over,
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(DOC) && !(onCards && e.dataTransfer.types.includes(CARDS))) return
+      e.preventDefault()
+      e.stopPropagation()
+      setOver(true)
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: DragEvent) => {
+      setOver(false)
+      const page = e.dataTransfer.getData(DOC)
+      const cards = e.dataTransfer.getData(CARDS)
+      if (!page && !(onCards && cards)) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (page) onPage(page)
+      else onCards!(JSON.parse(cards) as string[])
+    },
+  }
+}
+
+function Lists() {
+  const docs = useStore((s) => s.docs)
+  const current = useStore(openRow)
+  const finishedOpen = useStore((s) => s.treeOpen.includes('finished'))
+  const tree = useMemo(() => branches(docs), [docs])
+  const toWork = useDrop(makeWork)
+  const toNotes = useDrop((id) => (isWork(getState().docs, id) ? plainNote(id) : moveDoc(id, '')))
+  // However you reached a page, its place in the list is showing.
+  useEffect(() => {
+    const trail = above(getState().docs, current).map((d) => d.id)
+    if (trail.length) unfold(...trail)
+    if (current && getState().docs[trail[0] ?? current]?.finished) unfold('finished')
+  }, [current])
+  const top = tree.get('') ?? []
+  const work = top.filter((d) => isWork(docs, d.id))
+  const open = work.filter((d) => !d.finished)
+  const finished = work.filter((d) => d.finished)
+  const notes = top.filter((d) => !work.includes(d))
+  const rows = (list: Doc[]) => (
+    <ul>
+      {list.map((d) => (
+        <Row key={d.id} doc={d} tree={tree} depth={0} current={current} />
+      ))}
+    </ul>
+  )
+  const { over: overWork, ...dropWork } = toWork
+  const { over: overNotes, ...dropNotes } = toNotes
+  return (
+    <>
+      <section className="nav-pages" aria-label="Work">
+        <div className="nav-line nav-title" data-over={overWork || undefined} {...dropWork}>
+          <h2>Work</h2>
+          <button className="nav-tool line-tool" aria-label="New piece of work" title="New piece of work" onClick={newWork}>
+            <Plus />
+          </button>
+        </div>
+        {open.length ? rows(open) : <p className="nav-empty">Something you want to get done, with its own note, board and plan.</p>}
+        {finished.length > 0 && (
+          <>
+            <button
+              className="nav-item quiet"
+              aria-expanded={finishedOpen}
+              onClick={() => (finishedOpen ? fold('finished') : unfold('finished'))}
+            >
+              <ChevronRight className="twist" /> <span>Finished</span> <em>{finished.length}</em>
+            </button>
+            <Fold open={finishedOpen}>{rows(finished)}</Fold>
+          </>
+        )}
+      </section>
+      <section className="nav-pages" aria-label="Notes">
+        <div className="nav-line nav-title" data-over={overNotes || undefined} {...dropNotes}>
+          <h2>Notes</h2>
+          <button className="nav-tool line-tool" aria-label="Add a note" title="New note" onClick={newPage}>
+            <Plus />
+          </button>
+        </div>
+        {notes.length ? rows(notes) : <p className="nav-empty">Loose ideas that aren’t work yet.</p>}
+      </section>
+    </>
+  )
+}
+
+function Row({ doc, tree, depth, current }: { doc: Doc; tree: Map<string, Doc[]>; depth: number; current: string }) {
+  const open = useStore((s) => s.treeOpen.includes(doc.id))
+  const docs = useStore((s) => s.docs)
+  const work = isWork(docs, doc.id)
+  const plans = work ? plansOf(docs, doc.id).map((p) => p.id) : [doc.id]
+  const run = useRuns((s) => s.runs.findLast((r) => plans.includes(r.plan) && (r.status === 'running' || r.status === 'asking')))
+  // A piece of work shows its plans in a tab, so they aren't listed twice.
+  const inside = (tree.get(doc.id) ?? []).filter((d) => !work || d.kind !== 'plan')
+  const { over, ...drop } = useDrop((id) => moveDoc(id, doc.id), work ? (ids) => putOn(ids, doc.id) : undefined)
+  const name = doc.title || 'Untitled'
+  return (
+    <li>
+      <div
+        className="nav-line row"
+        style={{ '--in': `${Math.min(depth, 4) * 16}px` } as CSSProperties}
+        data-over={over || undefined}
+        {...drop}
+      >
+        {inside.length > 0 && (
+          <button
+            className="row-twist"
+            aria-expanded={open}
+            aria-label={`Pages inside ${name}`}
+            onClick={() => (open ? fold(doc.id) : unfold(doc.id))}
+          >
+            <ChevronRight className="twist" />
+          </button>
+        )}
+        <button
+          className="nav-item"
+          title={name}
+          aria-current={doc.id === current ? 'page' : undefined}
+          onClick={() => (work ? openSide(doc.id, 'note') : openDoc(doc.id))}
+          draggable
+          onDragStart={(e) => {
+            e.dataTransfer.setData(DOC, doc.id)
+            e.dataTransfer.effectAllowed = 'move'
+          }}
+        >
+          {work && !doc.icon ? <WorkIcon /> : <DocIcon doc={doc} />} <span>{name}</span>
+          {run?.status === 'running' && <LoaderCircle className="is-running" aria-label="Working" />}
+          {run?.status === 'asking' && <CircleAlert aria-label="Waiting for you" />}
+        </button>
+        <div className="row-tools">
+          <RowMenu doc={doc} />
+          <button className="nav-tool" aria-label={`New page inside ${name}`} title="New page inside" onClick={() => newInside(doc.id)}>
+            <Plus />
+          </button>
+        </div>
+      </div>
+      {inside.length > 0 && (
+        <Fold open={open}>
+          <ul>
+            {inside.map((d) => (
+              <Row key={d.id} doc={d} tree={tree} depth={depth + 1} current={current} />
+            ))}
+          </ul>
+        </Fold>
+      )}
+    </li>
+  )
+}
+
+function RowMenu({ doc }: { doc: Doc }) {
+  return (
+    <Menu>
+      <MenuTrigger className="nav-tool" aria-label={`Options for ${doc.title || 'Untitled'}`} title="Options">
+        <Ellipsis />
+      </MenuTrigger>
+      <MenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
+        <MenuItem onSelect={() => rename(doc.id)}>
+          <Pencil /> Rename
+        </MenuItem>
+        <MenuItem onSelect={() => pickIcon(doc.id)}>
+          <Smile /> {doc.icon ? 'Change icon' : 'Add icon'}
+        </MenuItem>
+        <WorkItems doc={doc} />
+        <MenuItem onSelect={() => newPlanInside(doc.id)}>
+          <Target /> New plan inside
+        </MenuItem>
+        <MoveMenu doc={doc} />
+        <MenuItem onSelect={() => duplicatePage(doc.id)}>
+          <CopyPlus /> Duplicate
+        </MenuItem>
+        <hr />
+        <MenuItem onSelect={() => deletePage(doc.id)}>
+          <Trash2 /> Delete {doc.kind}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  )
+}
+
+/** Turning notes into work and back, and putting finished work away. */
+export function WorkItems({ doc }: { doc: Doc }) {
+  const work = useStore((s) => isWork(s.docs, doc.id))
+  if (!work)
+    return (
+      <MenuItem onSelect={() => makeWork(doc.id)}>
+        <WorkIcon /> Make it a piece of work
+      </MenuItem>
+    )
+  return (
+    <>
+      <MenuItem onSelect={() => finishWork(doc.id, !doc.finished)}>
+        {doc.finished ? <RotateCcw /> : <CircleCheckBig />} {doc.finished ? 'Open it again' : 'Mark as finished'}
+      </MenuItem>
+      <MenuItem onSelect={() => plainNote(doc.id)}>
+        <PageIcon /> Make it a plain note
+      </MenuItem>
+    </>
+  )
+}
+
+/** Everywhere a page could go, in the same order as the sidebar. */
+export function MoveMenu({ doc }: { doc: Doc }) {
+  const docs = useStore((s) => s.docs)
+  const spots = useMemo(() => {
+    const tree = branches(docs)
+    const walk = (id: string, depth: number): { doc: Doc; depth: number }[] =>
+      (tree.get(id) ?? []).flatMap((d) => [{ doc: d, depth }, ...walk(d.id, depth + 1)])
+    return walk('', 0).filter((x) => canMove(docs, doc.id, x.doc.id))
+  }, [docs, doc.id])
+  const up = canMove(docs, doc.id, '')
+  if (!up && !spots.length) return null
+  return (
+    <MenuSub label="Move to" Icon={FolderInput}>
+      <div role="group">
+        {up && (
+          <MenuItem onSelect={() => moveDoc(doc.id, '')}>
+            <CornerLeftUp /> Top of the list
+          </MenuItem>
+        )}
+        {spots.map(({ doc: d, depth }) => (
+          <MenuItem key={d.id} style={{ paddingLeft: 10 + Math.min(depth, 4) * 14 }} onSelect={() => moveDoc(doc.id, d.id)}>
+            <DocIcon doc={d} /> <span className="menu-name">{d.title || 'Untitled'}</span>
+          </MenuItem>
+        ))}
+      </div>
+    </MenuSub>
+  )
+}
+
+function SettingsMenu({ onTheme }: { onTheme: () => void }) {
+  const dark = useStore((s) => s.theme === 'dark')
+  const [rules, setRules] = useState(false)
+  return (
+    <>
+      <Menu>
+        <MenuTrigger className="nav-item theme-button">
+          <Settings /> <span>Settings</span>
+        </MenuTrigger>
+        <MenuContent align="start" side="top">
+          <MenuItem onSelect={openAppearance}>
+            <Palette /> Appearance
+          </MenuItem>
+          <MenuItem onSelect={onTheme}>
+            {dark ? <Sun /> : <Moon />} {dark ? 'Light mode' : 'Dark mode'}
+          </MenuItem>
+          {desktop ? (
+            <MenuItem onSelect={() => setRules(true)}>
+              <ScrollText /> House rules
+            </MenuItem>
+          ) : (
+            <MenuItem onSelect={() => void saveCopy()}>
+              <Download /> Save a copy for the desktop app
+            </MenuItem>
+          )}
+        </MenuContent>
+      </Menu>
+      {desktop && <RulesDialog open={rules} onOpenChange={setRules} />}
+    </>
+  )
+}

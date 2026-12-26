@@ -1,0 +1,256 @@
+import { useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
+import { desktop } from './desktop'
+
+export type Role = 'write' | 'tests' | 'review' | 'final' | 'pull'
+/** A tester of its own is a choice, and the pull request is picked when you ask for one. */
+export type Jobs = Record<'write' | 'review' | 'final', Job> & { tests?: Job; pull?: Job }
+export type Pull = {
+  repo: string
+  base: string
+  commit: string
+  title: string
+  body: string
+  concerns: string[]
+  fits: boolean
+  check: 'none' | 'passes' | 'fails'
+  extra: string[]
+  secrets: string[]
+  url: string
+  closed?: boolean
+  here?: boolean
+}
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+export type Job = { provider: string; model: string; effort: Effort }
+export type Kind = 'bug' | 'feature' | 'small'
+export type Access = 'ask' | 'auto' | 'full'
+export type Agent = { id: string; name: string; state: 'ready' | 'signed-out' | 'missing'; models: [string, string][] }
+export type Code = {
+  dir?: string
+  name?: string
+  branch?: string
+  here?: boolean
+  check: string
+  shells: { id: string; name: string }[]
+  boxed: boolean
+}
+export type Finding = {
+  id: number
+  round: number
+  by: Role
+  state: 'open' | 'fixed' | 'aside' | 'unproven'
+  title: string
+  command: string
+  expected: string
+  got: string
+  output: string
+  why?: string
+}
+export type StageName = 'reproduce' | 'write' | 'tests' | 'review' | 'final' | 'prove' | 'pull'
+export type RunAsk = {
+  plan: string
+  step: string
+  title: string
+  goal: string
+  notes: string
+  pictures: string[]
+  check: string
+  shell: string
+  kind: Kind
+  risky: boolean
+  access: Access
+  jobs: Jobs
+}
+export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'risky' | 'access' | 'jobs'> & {
+  id: string
+  status: 'running' | 'asking' | 'ready' | 'stopped' | 'failed' | 'merged' | 'discarded'
+  round: number
+  stages: Partial<Record<StageName, { state: 'working' | 'done' | 'failed' | 'skipped' | 'stopped'; note: string }>>
+  findings: Finding[]
+  files: { path: string; added: number; removed: number }[]
+  doing: { kind: 'command' | 'edit' | 'read' | 'look' | 'note'; text: string } | null
+  asking: { kind: 'retry' | 'look' | 'rounds' | 'baseline' | 'command' | 'question'; role?: Role; text: string; output?: string } | null
+  notes: string[]
+  /** What you and the session have said to each other. */
+  talk?: { from: 'me' | 'session'; text: string; at: number }[]
+  /** What it did, in its own words, and anything later steps should know. */
+  did?: string[]
+  heads_up?: string
+  shots?: { n: number; by: Role; url: string }[]
+  pull?: Pull | null
+  /** The last commit of the finished work. */
+  head?: string
+  /** Kept so it can be picked up again. */
+  saved?: object
+  rule: string
+  branch: string
+  on?: string
+  problem?: string
+  clean?: boolean
+  started: number
+}
+
+type State = { runs: Run[]; agents: Agent[] | null; code: Code | null; openers: { id: string; name: string }[] }
+let state: State = { runs: [], agents: null, code: null, openers: [] }
+const listeners = new Set<() => void>()
+const set = (patch: Partial<State>) => {
+  state = { ...state, ...patch }
+  listeners.forEach((l) => l())
+}
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => void listeners.delete(l)
+}
+export const useRuns = <T>(pick: (s: State) => T) => useSyncExternalStore(subscribe, () => pick(state))
+export const getRuns = () => state
+
+/** Shows what went wrong without Electron's own words in front. */
+export const why = (e: unknown) => String((e as Error)?.message ?? e).replace(/^.*?Error: /, '')
+export async function attempt<T>(title: string, work: () => Promise<T>) {
+  try {
+    return await work()
+  } catch (e) {
+    toast.error(title, { description: why(e) })
+  }
+}
+
+const place = (run: Run) => (list: Run[]) =>
+  list.some((r) => r.id === run.id) ? list.map((r) => (r.id === run.id ? run : r)) : [...list, run]
+/** Told whenever a session needs you, ends or is merged. */
+const watchers = new Set<(run: Run, before?: Run) => void>()
+export const onRunNews = (fn: (run: Run, before?: Run) => void) => void watchers.add(fn)
+if (desktop) {
+  void desktop.runs().then(
+    (runs) => set({ runs }),
+    () => {},
+  )
+  void desktop.code().then(
+    (code) => set({ code }),
+    () => {},
+  )
+  void desktop.openers().then(
+    (openers) => set({ openers }),
+    () => {},
+  )
+  desktop.onRun((run) => {
+    const before = state.runs.find((r) => r.id === run.id)
+    set({ runs: place(run)(state.runs) })
+    if (before?.status !== run.status || before.asking?.text !== run.asking?.text) watchers.forEach((w) => w(run, before))
+  })
+}
+
+/** Model names from last time, so old runs read well before the agents are asked for. */
+const NAMES = 'workspace/model-names'
+const names = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(NAMES) ?? '{}') as Record<string, string>
+  } catch {
+    return {}
+  }
+})()
+
+let looking: Promise<void> | null = null
+/** Asked for only when someone is about to use an agent, because it starts each tool. */
+export const findAgents = (again = false) => {
+  if (!desktop || (state.agents && !again)) return Promise.resolve()
+  return (looking ??= desktop
+    .agents()
+    .then(
+      (agents) => {
+        set({ agents })
+        localStorage.setItem(NAMES, JSON.stringify(Object.fromEntries(agents.flatMap((a) => a.models))))
+      },
+      () => set({ agents: [] }),
+    )
+    .finally(() => (looking = null)))
+}
+/** The branch can change in a terminal while this is open. */
+export const refreshCode = () =>
+  void desktop?.code().then(
+    (code) => set({ code }),
+    () => {},
+  )
+export const pickCode = () => attempt('That folder can’t be used', async () => set({ code: await desktop!.code(true) }))
+
+/** Starts with each company's model in the job it suits, skipping any you don't have. */
+const WISH: Record<Role, [string, string | null, Effort][]> = {
+  write: [
+    ['claude', 'opus', 'medium'],
+    ['codex', null, 'medium'],
+    ['gemini', null, 'medium'],
+  ],
+  review: [
+    ['gemini', null, 'medium'],
+    ['codex', null, 'low'],
+    ['claude', 'sonnet', 'medium'],
+  ],
+  tests: [
+    ['codex', null, 'medium'],
+    ['gemini', null, 'medium'],
+    ['claude', 'sonnet', 'medium'],
+  ],
+  pull: [
+    ['codex', null, 'medium'],
+    ['claude', 'sonnet', 'medium'],
+    ['gemini', null, 'medium'],
+  ],
+  final: [
+    ['codex', null, 'high'],
+    ['gemini', null, 'high'],
+    ['claude', 'opus', 'high'],
+  ],
+}
+export function usualJobs(agents: Agent[]): Record<Role, Job> {
+  const pick = (role: Role): Job => {
+    for (const [provider, model, effort] of WISH[role]) {
+      const agent = agents.find((a) => a.id === provider && a.state === 'ready')
+      const chosen = model ?? agent?.models[0]?.[0]
+      if (agent && chosen) return { provider, model: chosen, effort }
+    }
+    return { provider: 'claude', model: 'opus', effort: 'medium' }
+  }
+  return { write: pick('write'), tests: pick('tests'), review: pick('review'), final: pick('final'), pull: pick('pull') }
+}
+/** Notes need a good reader more than a deep thinker, and it answers sooner. Only tools that can be kept away from your files. */
+export const NOTE_AGENTS = ['claude', 'codex']
+export function noteJob(agents: Agent[] | null, wanted?: Job): Job | null {
+  const ready = agents?.filter((a) => a.state === 'ready' && NOTE_AGENTS.includes(a.id))
+  if (!ready) return wanted ?? { provider: 'claude', model: 'sonnet', effort: 'medium' }
+  if (wanted && ready.some((a) => a.id === wanted.provider && a.models.some(([m]) => m === wanted.model))) return wanted
+  const agent = ready.find((a) => a.id === 'claude') ?? ready[0]
+  const model = agent?.id === 'claude' ? 'sonnet' : agent?.models[0]?.[0]
+  return agent && model ? { provider: agent.id, model, effort: agent.id === 'claude' ? 'medium' : 'low' } : null
+}
+export const modelName = (agents: Agent[] | null, job: Job) =>
+  agents?.find((a) => a.id === job.provider)?.models.find(([id]) => id === job.model)?.[1] ??
+  names[job.model] ??
+  (job.provider === 'claude' ? `Claude ${job.model[0].toUpperCase()}${job.model.slice(1)}` : job.model)
+export const EFFORTS: [Effort, string][] = [
+  ['low', 'Low'],
+  ['medium', 'Medium'],
+  ['high', 'High'],
+  ['xhigh', 'Extra high'],
+  ['max', 'Max'],
+]
+export const effortName = (e: Effort) => EFFORTS.find(([id]) => id === e)![1]
+
+/** How you last set things up, for the next step. */
+const LAST = 'workspace/run-setup'
+type Setup = {
+  /** The command that checks each code folder. */ checks?: Record<string, string>
+  note?: Job
+  pull?: Job
+  jobs?: Jobs
+  access?: Access
+  shell?: string
+}
+export const lastSetup = (): Setup => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST) ?? '{}') as Setup
+    // Full access is a choice for one step, never a habit.
+    return { ...saved, access: saved.access === 'full' ? 'auto' : saved.access }
+  } catch {
+    return {}
+  }
+}
+export const keepSetup = (s: Setup) => localStorage.setItem(LAST, JSON.stringify({ ...lastSetup(), ...s }))

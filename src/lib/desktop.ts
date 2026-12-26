@@ -1,0 +1,125 @@
+import type { Doc, State } from './store'
+import type { Agent, Code, Job, Role, Run, RunAsk } from './runs'
+
+import type { Draw } from './drawing'
+import type { Tidied } from './tidy'
+
+export type LinkInfo = {
+  site: string
+  title: string
+  said: string
+  by: string
+  picture?: Uint8Array
+  issue?: { title: string; body: string; closed: boolean; labels: string[] }
+}
+export type Screen = { id: string; app: string; url: string; image: string; small: string }
+type NoteAsk = { job: Job; title: string; text: string; board?: string; again?: boolean }
+type Lists = Pick<State, 'board' | 'folders' | 'drawings' | 'tasks' | 'decisions' | 'messages'>
+export type Content = Lists & { docs: Record<string, Doc> }
+export type Changes = Partial<Lists> & { docs: Doc[]; gone: string[]; view: Partial<State> }
+export type ProjectAction = 'open' | 'import' | 'show' | 'switch'
+export type Loaded = {
+  /** Which project this window opened, so its saves can't land in another. */
+  token: string
+  name: string
+  recent: { dir: string; name: string }[]
+  content: Content | null
+  missing: number
+  /** Why it couldn't be opened. */
+  problem: string
+  view: Partial<State>
+  examples: boolean
+}
+type Desktop = {
+  platform: string
+  load: () => Promise<Loaded>
+  save: (token: string, changes: Changes) => Promise<void>
+  /** Waits for the disk, for the moment a window closes. Returns what went wrong, if anything. */
+  saveNow: (token: string, changes: Changes) => string
+  project: (action: ProjectAction, dir?: string) => Promise<void>
+  paint: (theme: State['theme']) => void
+  /** Which agents are installed and signed in. Takes a few seconds. */
+  agents: () => Promise<Agent[]>
+  code: (pick?: boolean) => Promise<Code>
+  openers: () => Promise<{ id: string; name: string }[]>
+  /** Opens the code folder itself in one of `openers`. */
+  openCode: (id: string) => Promise<void>
+  dictate: () => Promise<void>
+  rules: (next?: string) => Promise<string>
+  runs: () => Promise<Run[]>
+  run: {
+    (action: 'start', id: null, ask: RunAsk): Promise<Run>
+    (action: 'answer', id: string, more: { value: 'continue' | 'enough' | 'stop'; job?: Job; role?: Role }): Promise<void>
+    (action: 'tell', id: string, text: string): Promise<void>
+    (action: 'diff', id: string): Promise<string>
+    (action: 'merge' | 'discard' | 'push' | 'pull-news' | 'bring', id: string): Promise<void>
+    (action: 'shot', id: string, n: number): Promise<Uint8Array | null>
+    (action: 'draft', id: string, job: Job): Promise<void>
+    (action: 'open-pull', id: string, words: { title: string; body: string }): Promise<void>
+    (action: 'open', id: string, where: string): Promise<void>
+  }
+  /** A link's title, words and picture. Pages open in a window of their own that isn't signed in to anything. */
+  link: (url: string, more?: { phone?: boolean }) => Promise<LinkInfo>
+  mobbin: {
+    (action: 'state' | 'connect' | 'cancel' | 'forget'): Promise<boolean>
+    (action: 'search', ask: { query: string; platform: 'web' | 'ios' }): Promise<{ screens: Screen[]; notice: string }>
+    (action: 'picture', url: string): Promise<Uint8Array>
+  }
+  note: {
+    (action: 'ask', ask: NoteAsk & { what: 'tidy' }): Promise<{ blocks: Tidied[] }>
+    (
+      action: 'ask',
+      ask: NoteAsk & { what: 'feedback' },
+    ): Promise<{ summary: string; items: { kind: 'question' | 'gap' | 'risk' | 'idea'; text: string; quote: string }[] }>
+    (
+      action: 'ask',
+      ask: NoteAsk & { what: 'plan' },
+    ): Promise<{
+      title: string
+      summary: string
+      steps: { title: string; checks: string[] }[]
+      goal: string[]
+      testing: string[]
+      questions: string[]
+    }>
+    (
+      action: 'lead',
+      ask: NoteAsk & {
+        what: 'lead'
+        plan: string
+        sessions: string
+        kept: string
+        chat: string
+        message: string
+        pictures: string[]
+        drawing: string
+        files: string
+      },
+    ): Promise<{
+      reply: string
+      start: number
+      tell: { step: number; message: string }[]
+      changes: { kind: 'add' | 'change' | 'remove'; step: number; title: string; checks: string[]; why: string }[]
+      keep: string[]
+      find: { query: string; platform: 'web' | 'ios' }
+      draw: Draw
+    }>
+    /** A second look at what it drew, with a picture of how it came out. */
+    (action: 'lead', ask: NoteAsk & { what: 'draw'; message: string; drawing: string; pictures: string[] }): Promise<Draw>
+    (action: 'stop' | 'stop-lead'): Promise<void>
+  }
+  onRun: (fn: (run: Run) => void) => void
+  onMenu: (fn: (action: ProjectAction) => void) => void
+}
+declare global {
+  interface Window {
+    desktop?: Desktop
+  }
+}
+
+/** The desktop app, or undefined in a browser. */
+export const desktop = window.desktop
+const apple = desktop ? desktop.platform === 'darwin' : /Mac|iP(hone|ad)/.test(navigator.userAgent)
+
+/** Shortcut names for this computer: ⇧⌘S on a Mac, Ctrl+Shift+S elsewhere. */
+export const keys = (mac: string) => (apple ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+'))

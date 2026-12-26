@@ -1,0 +1,128 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="96" height="96" alt="Blot, a small pixel ink blot with legs">
+
+# Blot
+
+**From a messy note to a plan to finished code, with the AI agents you already pay for.**
+
+A desktop workspace for solo developers. Your notes stay in a folder on your computer.
+
+[Get started](#get-started) · [How it works](#how-it-works) · [Guide](docs/guide.md) · [Privacy](#privacy)
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/note-dark.webp">
+  <img src="docs/images/note-light.webp" alt="A note about a chat box, with highlights and checkboxes. Beside it, a chat where Blot has drawn a diagram.">
+</picture>
+
+## Why
+
+Working with an AI mostly means one long chat. Thinking isn't that shape. It jumps between a half-formed note, a screenshot, a question and a task, then comes back a week later.
+
+Blot keeps those together. Each piece of work has a note, a board, a drawing, a plan and its agent sessions, and one chat that has read them all.
+
+## How it works
+
+1. **Write.** Start with a rough note. Blot can tidy it in your own words, ask what's missing, or leave it alone.
+2. **Collect.** Keep pictures, links and posts on a board, and drag them into your writing.
+3. **Draw.** Sketch a flow or layout, or ask Blot to draw it.
+4. **Plan.** Turn the note into steps, with an end goal and tests.
+5. **Build.** Start a step. One agent writes, a different one reviews, and your tests have to pass with the change and fail without it.
+6. **Merge.** Nothing touches your code until you press the button.
+
+### Plans you can hand over
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/plan-dark.webp">
+  <img src="docs/images/plan-light.webp" alt="A plan with three steps, checkboxes and progress bars.">
+</picture>
+
+### Agents that check each other
+
+Each step runs in its own copy of your code. A problem raised in review only counts if there's a command that proves it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/session-dark.webp">
+  <img src="docs/images/session-light.webp" alt="A finished session: a test, the change, unit tests, a review and proof, ready to merge.">
+</picture>
+
+### A board for what inspires you
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/board-dark.webp">
+  <img src="docs/images/board-light.webp" alt="A grid of saved pictures, notes and links, sorted into folders.">
+</picture>
+
+### Drawings you and Blot share
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/drawing-dark.webp">
+  <img src="docs/images/drawing-light.webp" alt="A flowchart that Blot drew from a request in the chat.">
+</picture>
+
+<sub>Screenshots use the sample project that comes with the app. The session shows sample results.</sub>
+
+## Get started
+
+You need a Mac or Windows computer, [Node.js](https://nodejs.org) 22.12 or newer, and Git.
+
+```bash
+git clone https://github.com/yinbri/blot.git
+cd blot
+npm install
+npm run desktop
+```
+
+Notes, boards, drawings and plans work straight away. To chat with Blot or run steps, install at least one of these and sign in:
+
+| Agent  | Tool                                                   | Sign in with        |
+| ------ | ------------------------------------------------------ | ------------------- |
+| Claude | [Claude Code](https://code.claude.com/docs)            | `claude auth login` |
+| Codex  | [Codex CLI](https://developers.openai.com/codex/cli)   | `codex login`       |
+| Gemini | [Antigravity CLI](https://antigravity.google/docs/cli) | `agy login`         |
+
+Blot starts these tools as they are, on your own plan. It never sees your password or sign-in keys.
+
+<details>
+<summary>Other ways to run it</summary>
+
+- `npm run dev` opens it in a browser at http://localhost:5199. Notes are saved in that browser, and Blot can only search them.
+- `npm run package:mac` or `npm run package:windows` makes an installer in `release/`. It isn't signed, so your computer will warn you the first time you open it.
+
+</details>
+
+## Privacy
+
+- No account, no server and no tracking.
+- Notes are HTML files in `Documents/Blot`. Any browser can open them.
+- What you ask an agent goes to that agent's company: your message, plus the note, plan or code it needs.
+- Adding a link to the board opens that page to get its picture and words.
+- Text from links, issues and pages is treated as something to read, never as instructions.
+
+What agents can and can't reach is in the [guide](docs/guide.md#what-agents-can-reach).
+
+## Where it stands
+
+This is an early personal project. So far it has been used on a Mac, with Claude and Codex. These parts are built but haven't been tried for real yet:
+
+- the Windows app
+- Gemini
+- opening a pull request on GitHub from the app
+- signing in to Mobbin
+
+## Working on it
+
+```bash
+npm test          # unit tests
+npm run lint
+npm run format
+npm run build
+```
+
+| Folder     | What's in it                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------- |
+| `src/`     | The interface: React, TypeScript, Tailwind, Tiptap and Excalidraw                         |
+| `desktop/` | The Electron app: files, agents, reviews and pull requests                                |
+| `docs/`    | The [guide](docs/guide.md), [design notes](docs/design.md) and [credits](docs/credits.md) |

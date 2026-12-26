@@ -1,0 +1,110 @@
+{
+  "name": "blot",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "node --test --test-timeout=30000 \"desktop/*.test.mjs\"",
+    "desktop": "npm run build && electron .",
+    "package:mac": "npm run build && electron-builder --mac --arm64 --x64",
+    "package:windows": "npm run build && electron-builder --win --x64",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@floating-ui/dom": "^1.8.1",
+    "@fontsource-variable/geist-mono": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/noto-sans": "^6.0.0",
+    "@fontsource-variable/source-serif-4": "^6.0.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tiptap/extension-blockquote": "^3.35.3",
+    "@tiptap/extension-bubble-menu": "^3.35.3",
+    "@tiptap/extension-details": "^3.35.3",
+    "@tiptap/extension-highlight": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-list": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "oxlint": "^1.98.0",
+    "prettier": "^3.10.3",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5"
+  },
+  "description": "A local desktop workspace for solo developers: messy note to plan to finished code, with the AI agents you already pay for.",
+  "author": "yinbri",
+  "homepage": "https://github.com/yinbri/blot",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yinbri/blot.git"
+  },
+  "main": "desktop/main.mjs",
+  "build": {
+    "appId": "app.blot.journal",
+    "productName": "Blot",
+    "files": [
+      "dist",
+      "desktop/*.mjs",
+      "desktop/preload.cjs",
+      "desktop/icon.png",
+      "!desktop/*.test.mjs"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop"
+    },
+    "icon": "desktop/icon.png",
+    "publish": null,
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en",
+      "en-US"
+    ],
+    "artifactName": "Blot-${version}-${os}-${arch}.${ext}",
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "target": "dmg"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    }
+  }
+}

@@ -1,0 +1,150 @@
+# Using Blot
+
+How each part works. For what it is and how to install it, see the [README](../README.md). The look is described in [design.md](design.md).
+
+## Where your notes are
+
+The desktop app keeps each project in its own folder, starting with `Documents/Blot/First project`. Click the project's name at the top of the window to switch, start another or show the files.
+
+```text
+First project/
+  Journal/2026-12-25.html
+  Pages/a-title--page-1a2b.html
+  Plans/a-calmer-composer--plan-3c4d.html
+  Pictures/
+  Drawings/
+  Runs/
+  board.json  tasks.json  decisions.json  chat.json  rules.md
+```
+
+Notes are HTML files, so any browser can open them. Close the app before you edit them somewhere else. Deleted notes go to the Trash or Recycle Bin. Pictures you remove stay in `Pictures`.
+
+In a browser, everything is saved in that browser instead (IndexedDB). To move it to the desktop app, press ⌘K, choose **Save a copy for the desktop app**, then pick **Bring in notes from the browser** in the app's project menu.
+
+Your notes stay on your computer until you start a step. Then the step, the notes and pictures listed in its box, your house rules and the code go to the agents you picked.
+
+## Plans
+
+A plan is a note with three extra blocks: **Step**, **End goal** and **Testing**. Progress bars come from the checkboxes. Type `/step` on any page to add one, or use a task's menu to move it into a plan. The end goal can show pictures from the board.
+
+## Starting a step
+
+In the desktop app, press **Start** under a step. You need a code folder that uses Git and has at least one commit, and at least one agent installed and signed in:
+
+| Agent  | Tool            | Sign in with        |
+| ------ | --------------- | ------------------- |
+| Claude | Claude Code     | `claude auth login` |
+| Codex  | Codex CLI       | `codex login`       |
+| Gemini | Antigravity CLI | `agy login`         |
+
+Blot starts these tools as they are. It never sees your passwords or sign-in keys.
+
+What happens next:
+
+1. **Show the bug**, or write a test for something new. Blot checks that the test really fails.
+2. **Write** the smallest change, in a separate copy of your code.
+3. **Unit tests**, if you turned on **A separate tester**. Another model writes tests for the change. It can only add or change test files: anything else it touches is taken back out.
+4. **Review** by a different model, up to three rounds. Every problem it reports needs a command that fails. Blot runs that command again and ignores the problem if it doesn't.
+5. **Prove.** Your tests must pass with the change and fail without it.
+
+Steps marked risky, or that touch things like logins, payments or stored data, get a final check by another model. Your code doesn't change until you press **Merge**.
+
+By default you get Claude to write, Gemini to review and Codex for the final check. If one is missing, the next one you have takes its place. **House rules** are kept in `rules.md` in the project folder, and every agent reads them. Reviewers can suggest one, but only you can add it.
+
+### Pull requests
+
+If your code is on GitHub, a finished step also has a **Pull request** button. An agent reads the change, writes the title and description, and lists anything worth putting right first. You can edit all of it. Nothing is sent until you press **Open pull request**. Then Blot pushes one branch and opens the pull request with your own GitHub tool, `gh` (sign in with `gh auth login`). You merge it on GitHub, and Blot brings the result into your folder when you ask.
+
+### What agents can reach
+
+- Agents can only write in their copy, with no internet. On a Mac they also can't read places like `~/.ssh`, your Chrome data or your keychain. They can still read other files on your computer.
+- Every agent has one tool from Blot: a screenshot of a web page. It can open the agent's own page on your computer, or a link that's written in the step, and nothing else. What it saw is shown in the session.
+- Your own Claude and Codex settings, plugins, skills and tools aren't loaded for these jobs.
+- **Full access** lifts those limits for the writer. It's never remembered from one step to the next.
+- Copies are kept in `~/.blot/copies` and removed when you merge or discard.
+- On Windows, your check runs without these limits, and you're asked before anything a reviewer wrote is run.
+
+Gemini and the Windows version of this are built from the documentation and haven't been run yet.
+
+## Writing
+
+Press `/` on a page for headings, lists, to-dos, toggles, callouts, quotes, code, tables, images and links to other pages. Hover a block for its handle: `+` adds one below, drag to move it, click for Turn into, Duplicate and Delete. Select words for formatting, text colours and highlights, or to ask Blot, make a task, record a decision or pin them to the board.
+
+These also work as you type: `#` heading, `-` bullet, `1.` numbers, `[]` to-do, `>` toggle, `"` quote.
+
+## Work
+
+A piece of work is one thing you want to get done. It has a **Note**, a **Board**, a **Drawing**, a **Plan** and its agent **Sessions**. Press + beside Work to start one, or drag a note onto the Work heading. A note with a plan inside it counts as work already. **Board beside** opens its board next to the note, and you can drag things from it into your writing.
+
+**Inspiration** holds everything you've kept. A board points at things in there, so one picture can be on several boards, and taking it off one doesn't delete it.
+
+### The chat box
+
+`+` adds a picture, a text file or something from the board, and has the note actions. You can also paste or drop files in. The microphone starts your computer's own dictation on a Mac; on Windows press Windows and H. Under the box are the code folder, its branch, and the model and effort.
+
+Under each message you can copy it, paste an answer into the note, ask again, or edit what you wrote. Editing replaces what came after it, except for sessions.
+
+### The lead chat
+
+In the desktop app, each piece of work has its own chat with Blot, who has read its note, plan and session reports. Ask where things stand, or say what you've changed your mind about. Blot can suggest changing the plan, starting a step or passing a message to a session. Nothing happens until you press the button.
+
+Every step gets a fresh session that reports back to this chat: what it did, what was checked, and anything it needs to ask. Answer there, or open **Sessions** to talk to one directly. You can keep writing to a session until you merge it. If you'd rather collect feedback than send it, choose **Keep in a note** beside the message box.
+
+Steps run one at a time, in order. The first one asks who does what, and the ones after it use the same choices. Turn on **Start the next step after each merge** to keep going. You always do the merging.
+
+## Help with a note
+
+In the desktop app, Blot can do three things with the open note, using Claude or Codex on your own plan:
+
+- **Clean up** fixes spelling and grammar and gives the note some structure, in your own words. You see what changed first, and nothing is saved until you press **Use this**. Your version can always be put back.
+- **Feedback** lists questions, gaps, risks and ideas beside the note. None of it goes into the note. You can save it as a note of its own.
+- **Make a plan** writes a separate plan with steps, an end goal and testing. The note stays as it is.
+
+Pick the model under the message box. It's given the note's text and, for feedback and plans, the names of what's on that work's board. Pictures are only sent when you attach them in the chat. It has no access to your files, your code or the internet.
+
+## Board
+
+Drop, paste or add pictures, links and notes. Drag a card onto a folder to file it. Search looks at titles, notes, tags, folders and colours.
+
+In the desktop app, a link you add gets its picture and words:
+
+| Link           | What you get                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| X post         | A picture of the post, its words and who wrote it                                                                                   |
+| Pinterest pin  | The full picture and its title                                                                                                      |
+| GitHub issue   | Its title and text. Paste one into a note to fill the note in                                                                       |
+| Any other page | A picture of the page                                                                                                               |
+| Mobbin         | Search it from the board's Add window, or ask Blot. You sign in to Mobbin in your own browser, and it needs one of their paid plans |
+
+Pages are opened in a hidden window that isn't signed in to anything and is thrown away afterwards, so pages that need a login won't show. Blot never asks for your X, Pinterest or Mobbin password.
+
+## Drawing
+
+Each piece of work has one drawing, for flowcharts and rough layouts, made with [Excalidraw](https://github.com/excalidraw/excalidraw). It can sit beside the board, note or chat. Blot reads the boxes, arrows and words in it, and in the desktop app can draw in it too: ask, or choose **Draw how it fits together** from the + menu. It looks at the result once and fixes what came out wrong. **Undo** under its message takes the whole change back. Shapes are only removed if your message asks for it. In the desktop app it's saved as an ordinary `.excalidraw` file in `Drawings/`.
+
+## Shortcuts
+
+On Windows, use Ctrl for ⌘ and Shift for ⇧.
+
+| Keys        | Does                                  |
+| ----------- | ------------------------------------- |
+| ⌘K          | Search and commands                   |
+| ⌘F          | Find in the page                      |
+| ⌘J          | Open or minimise Blot                 |
+| ⌘\          | Hide or show the sidebar              |
+| ⌘N          | New page (desktop app)                |
+| ⌘[ and ⌘]   | Back and forward (desktop app)        |
+| ⌘D          | Duplicate a block                     |
+| ⇧⌘↑ ⇧⌘↓     | Move a block                          |
+| /           | Search the board                      |
+| Shift-click | Select several board items            |
+| ← →         | Next and previous in the board viewer |
+| Arrow keys  | Move an item on the free canvas       |
+
+Pages can sit inside other pages. Press + on a page in the sidebar to add one inside it, or drag a page onto another. Deleting a page moves what was inside it up a level.
+
+To change how notes look, open settings at the foot of the sidebar and choose **Appearance**.
+
+Drag the edge of the sidebar or Blot to resize it. Drag it nearly shut to fold it, double-click to reset, Esc to cancel.
+
+If you used this app when it was called Workspace, your notes stay in `Documents/Workspace`, and Blot keeps using that folder, your settings and `~/.workspace`.

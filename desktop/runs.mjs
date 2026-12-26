@@ -1,0 +1,300 @@
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { askAgent, runCommand, SHELLS } from './agents.mjs'
+import { Copies } from './copies.mjs'
+import { reportOf, Run, savePictures, shotFile } from './loop.mjs'
+import { createPull, pullState } from './pulls.mjs'
+
+const KINDS = ['bug', 'feature', 'small']
+const ACCESS = ['ask', 'auto', 'full']
+const OVER = ['ready', 'stopped', 'failed', 'merged', 'discarded']
+const words = (x, most) => (typeof x === 'string' ? x : '').replaceAll('\0', '').trim().slice(0, most)
+
+const save = (file, text) => {
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(`${file}.tmp`, text)
+  renameSync(`${file}.tmp`, file)
+}
+
+function asJob(j) {
+  if (!/^[a-z]+$/.test(j?.provider) || !/^[\w.-]{1,80}$/.test(j?.model) || !/^[a-z]+$/.test(j?.effort))
+    throw new Error('Pick a model for each job')
+  return { provider: j.provider, model: j.model, effort: j.effort }
+}
+/** Checks everything the page sends before any of it reaches an agent or a shell. */
+function toSpec(from) {
+  const job = asJob
+  const spec = {
+    plan: words(from.plan, 80),
+    step: words(from.step, 80),
+    title: words(from.title, 120).replace(/\s+/g, ' ') || 'Untitled step',
+    goal: words(from.goal, 20_000),
+    notes: words(from.notes, 60_000),
+    check: words(from.check, 500).replace(/\s*\n\s*/g, ' '),
+    kind: KINDS.includes(from.kind) ? from.kind : 'feature',
+    access: ACCESS.includes(from.access) ? from.access : 'auto',
+    shell: SHELLS[from.shell] ? from.shell : Object.keys(SHELLS)[0],
+    risky: from.risky === true,
+    jobs: {
+      write: job(from.jobs?.write),
+      review: job(from.jobs?.review),
+      final: job(from.jobs?.final),
+      ...(from.jobs?.tests && { tests: job(from.jobs.tests) }),
+    },
+  }
+  if (!/^[\w-]+$/.test(spec.step) || !/^[\w-]+$/.test(spec.plan)) throw new Error('That step can’t be found')
+  if (!spec.goal) throw new Error('Say what should be true when it’s done')
+  return spec
+}
+
+/** Every run in every open project. One works at a time, to be kind to your computer and your limits. */
+export class Runs {
+  #live = null
+  #known = new Map()
+
+  constructor({ home, onChange, ask = askAgent, command = runCommand, eyes = null, github = { createPull, pullState } }) {
+    Object.assign(this, { home, onChange, ask, command, eyes, github })
+  }
+  get busy() {
+    return !!this.#live
+  }
+  rules(project, next) {
+    const file = path.join(project, 'rules.md')
+    if (next !== undefined) save(file, `${words(next, 20_000)}\n`)
+    return existsSync(file) ? readFileSync(file, 'utf8').trim() : ''
+  }
+
+  #file = (project, id) => path.join(project, 'Runs', `${id}.json`)
+  /** The latest run of each step. */
+  list(project) {
+    if (!this.#known.has(project)) {
+      const known = new Map()
+      const folder = path.join(project, 'Runs')
+      for (const name of existsSync(folder) ? readdirSync(folder) : []) {
+        try {
+          const state = JSON.parse(readFileSync(path.join(folder, name), 'utf8'))
+          if (
+            !name.endsWith('.json') ||
+            `${state.id}.json` !== name ||
+            !/^[\w-]+$/.test(state.id) ||
+            state.branch !== `workspace/${state.id}`
+          )
+            continue
+          // Cut off while drafting a pull request: the work itself was finished.
+          if (state.status === 'running' && state.stages.pull?.state === 'working')
+            Object.assign(state, { status: 'ready', asking: null, doing: null })
+          if (!OVER.includes(state.status))
+            Object.assign(state, { status: 'stopped', asking: null, doing: null, problem: 'Blot was closed while this was running' })
+          for (const s of Object.values(state.stages)) if (s.state === 'working') s.state = 'stopped'
+          known.set(state.id, state)
+        } catch {
+          // One unreadable record shouldn't hide the others.
+        }
+      }
+      this.#known.set(project, known)
+    }
+    return [...this.#known.get(project).values()].sort((a, b) => a.started - b.started)
+  }
+  #get(project, id) {
+    this.list(project)
+    const state = this.#known.get(project).get(id)
+    if (!state) throw new Error('That run can’t be found')
+    return state
+  }
+  #keep(project, state) {
+    this.#known.get(project).set(state.id, state)
+    save(this.#file(project, state.id), JSON.stringify(state, null, 2))
+    this.onChange(project, state)
+  }
+  #folder = (id) => path.join(this.home, 'copies', id)
+  #copies = (state) => new Copies({ repo: state.repo, folder: this.#folder(state.id), branch: state.branch })
+
+  /** Runs one session to its end, saving it as it goes. */
+  #begin(project, make, go) {
+    let timer = 0
+    const run = make({
+      rules: this.rules(project),
+      ask: this.ask,
+      command: this.command,
+      eyes: this.eyes,
+      // Agents report many times a second; the disk and the page don't need every one.
+      onChange: (state) => {
+        this.#known.get(project).set(state.id, state)
+        clearTimeout(timer)
+        timer = setTimeout(() => this.#keep(project, state), 120)
+      },
+    })
+    this.#live = { run, project }
+    this.#keep(project, run.state)
+    run.done = go(run).finally(() => {
+      clearTimeout(timer)
+      this.#live = null
+      this.#keep(project, run.state)
+    })
+    return { state: run.state, done: run.done }
+  }
+
+  start(project, repo, from) {
+    if (this.#live) throw new Error('Another step is still running. Stop it or let it finish first')
+    if (!repo || !existsSync(repo)) throw new Error('Pick your code folder first')
+    const spec = {
+      ...toSpec(from),
+      id: `${
+        words(from.title, 40)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'step'
+      }-${randomBytes(3).toString('hex')}`,
+    }
+    const folder = this.#folder(spec.id)
+    mkdirSync(folder, { recursive: true })
+    spec.pictures = savePictures(
+      folder,
+      (Array.isArray(from.pictures) ? from.pictures : []).filter((p) => typeof p === 'string'),
+    )
+    spec.earlier = this.list(project)
+      .filter((r) => r.plan === spec.plan && r.step !== spec.step && r.status === 'merged')
+      .slice(-12)
+      .map(reportOf)
+      .join('\n\n')
+    return this.#begin(
+      project,
+      (more) => new Run({ ...more, spec, repo, folder }),
+      (run) => run.go(),
+    )
+  }
+
+  /** Says something to a session. One that had ended picks up where it left off. */
+  tell(project, id, from) {
+    const text = words(from, 20_000)
+    if (!text) throw new Error('Write a message first')
+    if (this.#live?.run.state.id === id) return this.#live.run.tell(text)
+    const state = this.#get(project, id)
+    if (['merged', 'discarded'].includes(state.status)) throw new Error('This step is finished. Start it again, or add a new step for this')
+    this.#again(project, state, (run) => run.resume(text))
+  }
+  /** Picks up a session that had ended, for one more thing. */
+  #again(project, state, go) {
+    if (this.#live) throw new Error('Another step is still running. Try again when it’s done')
+    const { copies } = state.saved ?? {}
+    if (!copies?.write || !state.base || !Object.values(copies).every((c) => existsSync(c.dir)))
+      throw new Error('This session can’t be picked up again. Start the step again instead')
+    return this.#begin(project, (more) => new Run({ ...more, state, folder: this.#folder(state.id) }), go)
+  }
+
+  /* ---- Pull requests. Drafting stays here; only `open` and `push` send anything, and only you can ask for them. ---- */
+  #finished(project, id) {
+    const state = this.#get(project, id)
+    if (state.status !== 'ready' || this.#live?.run.state.id === id) throw new Error('Only finished work can go in a pull request')
+    return state
+  }
+  draft(project, id, job) {
+    const state = this.#finished(project, id)
+    if (state.pull?.url) throw new Error('This already has a pull request')
+    const by = asJob(job)
+    return this.#again(project, state, (run) => run.draft(by))
+  }
+  async openPull(project, id, from) {
+    const state = this.#finished(project, id)
+    const { pull } = state
+    if (!pull || pull.url) throw new Error(pull ? 'This already has a pull request' : 'Prepare the pull request first')
+    const title = words(from?.title, 200).replace(/\s+/g, ' ')
+    const body = words(from?.body, 60_000)
+    if (!title) throw new Error('Give the pull request a title')
+    if (this.#opening.has(id)) throw new Error('It’s being opened already')
+    this.#opening.add(id)
+    try {
+      const copies = this.#copies(state)
+      const head = (await copies.git(['rev-parse', '--verify', `refs/heads/${state.branch}`])).trim()
+      if (head !== pull.commit) throw new Error('The work has changed since this was drafted. Prepare it again')
+      // Asked for again, in case it points somewhere new.
+      const { remote, repo } = await copies.github(pull.base)
+      if (repo !== pull.repo) throw new Error(`This code now lives at ${repo}. Prepare it again`)
+      await copies.push(remote)
+      const url = await this.github.createPull({ repo, base: pull.base, head: state.branch, title, body, cwd: state.repo })
+      this.#keep(project, { ...state, pull: { ...pull, title, body, url } })
+    } finally {
+      this.#opening.delete(id)
+    }
+  }
+  #opening = new Set()
+  /** Sends what's changed since to the pull request that's already open. */
+  async push(project, id) {
+    const state = this.#finished(project, id)
+    if (!state.pull?.url) throw new Error('There’s no pull request yet')
+    const copies = this.#copies(state)
+    const { remote, repo } = await copies.github(state.pull.base)
+    if (repo !== state.pull.repo) throw new Error(`This code now lives at ${repo}`)
+    await copies.push(remote)
+    this.#keep(project, {
+      ...state,
+      pull: { ...state.pull, commit: (await copies.git(['rev-parse', `refs/heads/${state.branch}`])).trim() },
+    })
+  }
+  /** Looks up whether you've merged it on GitHub. Only you can do that. */
+  async pullNews(project, id) {
+    const state = this.#get(project, id)
+    if (!state.pull?.url || state.status !== 'ready') return
+    const now = await this.github.pullState({ url: state.pull.url, cwd: state.repo })
+    if (now === 'MERGED') {
+      await this.#copies(state).remove({ branch: true })
+      this.#keep(project, { ...state, status: 'merged', pull: { ...state.pull, closed: false } })
+    } else if ((now === 'CLOSED') !== !!state.pull.closed)
+      this.#keep(project, { ...state, pull: { ...state.pull, closed: now === 'CLOSED' } })
+  }
+  /** After a merge on GitHub, moves your own copy of the branch up to it. */
+  async bring(project, id) {
+    const state = this.#get(project, id)
+    if (state.status !== 'merged' || !state.pull?.url) throw new Error('This hasn’t been merged on GitHub yet')
+    await this.#copies(state).catchUp(state.pull.remote, state.pull.base)
+    this.#keep(project, { ...state, pull: { ...state.pull, here: true } })
+  }
+
+  /** A picture an agent took while it worked. */
+  shot(project, id, n) {
+    const file = shotFile(this.#folder(this.#get(project, id).id), Math.trunc(Number(n)) || 0)
+    return existsSync(file) ? readFileSync(file) : null
+  }
+
+  answer(id, value, job) {
+    const run = this.#live?.run
+    if (run?.state.id !== id) throw new Error('That run has already ended')
+    if (value === 'stop') return run.stop()
+    if (job && ['write', 'tests', 'review', 'final', 'pull'].includes(run.state.asking?.role))
+      run.setJob(run.state.asking.role, { provider: words(job.provider, 20), model: words(job.model, 80), effort: words(job.effort, 10) })
+    // Whatever is said to a session is on its record; this only covers the buttons.
+    run.answer(value === 'continue' ? 'continue' : 'enough')
+  }
+  async stopAll() {
+    this.#live?.run.stop()
+    await this.#live?.run.done
+  }
+
+  async diff(project, id) {
+    const state = this.#get(project, id)
+    if (state.status === 'merged' || state.status === 'discarded' || !state.base) throw new Error('There’s nothing to show for this run')
+    return this.#copies(state).diff(state.base, state.branch)
+  }
+  async merge(project, id) {
+    const state = this.#get(project, id)
+    if (state.status !== 'ready') throw new Error('Only a finished run can be merged')
+    if (state.pull?.url) throw new Error('This has a pull request. Merge it on GitHub')
+    const copies = this.#copies(state)
+    await copies.merge(state.on, state.title)
+    await copies.remove({ branch: true })
+    this.#keep(project, { ...state, status: 'merged' })
+  }
+  async discard(project, id) {
+    const state = this.#get(project, id)
+    if (this.#live?.run.state.id === id) throw new Error('Stop it first')
+    await this.#copies(state).remove({ branch: true })
+    this.#keep(project, { ...state, status: 'discarded' })
+  }
+  /** Where the changed code is, to open in an editor. */
+  place(project, id) {
+    const dir = path.join(this.#folder(this.#get(project, id).id), 'write')
+    if (!existsSync(dir)) throw new Error('Those files are gone. They’re removed once a run is merged or discarded')
+    return dir
+  }
+}

@@ -1,0 +1,36 @@
+# Credits
+
+Blot is built on [Electron](https://www.electronjs.org), [React](https://react.dev), [Vite](https://vite.dev), [Tailwind CSS](https://tailwindcss.com), [Radix](https://www.radix-ui.com), [Tiptap](https://tiptap.dev), [Excalidraw](https://github.com/excalidraw/excalidraw), [Motion](https://motion.dev) and [Lucide](https://lucide.dev). Every package keeps its own licence.
+
+- **Fonts:** Inter, Noto Sans, Source Serif 4 and Geist Mono, under the SIL Open Font License. The drawing fonts come with Excalidraw.
+- **Company logos:** the X and Pinterest marks come from [Simple Icons](https://simpleicons.org) (CC0). The others come from [Lobe Icons](https://github.com/lobehub/lobe-icons), under the licence below.
+- **Ideas for the look** are listed in [design.md](design.md).
+
+The logos belong to their companies. They only show which tool or site something came from. Blot isn't made or endorsed by any of them.
+
+## Lobe Icons
+
+```text
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```

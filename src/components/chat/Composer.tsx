@@ -1,0 +1,244 @@
+import { ArrowUp, FileText, FolderCode, FolderOpen, GitBranch, Mic, Paperclip, Plus, X, type LucideIcon } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { toast } from 'sonner'
+import { pictureOf, titleOf } from '@/board/find'
+import { BoardIcon } from '@/components/icons'
+import { JobMenu } from '@/components/run/menus'
+import { OpenerIcon } from '@/components/run/RunPanel'
+import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
+import { attach, pickFiles } from '@/lib/attach'
+import { desktop } from '@/lib/desktop'
+import { leave, swap } from '@/lib/motion'
+import { pickNoteJob } from '@/lib/note-agent'
+import { attempt, NOTE_AGENTS, pickCode, refreshCode, useRuns, type Job } from '@/lib/runs'
+import { addContext, update, useStore } from '@/lib/store'
+
+export type Action = { label: string; Icon: LucideIcon; off?: boolean; run: () => void }
+
+function PlusMenu({ actions, files, work }: { actions: Action[]; files: boolean; work: string }) {
+  const board = useStore((s) => s.board)
+  const kept = board
+    .filter((b) => b.on?.includes(work))
+    .sort((a, b) => (b.added ?? 0) - (a.added ?? 0))
+    .slice(0, 12)
+  return (
+    <Menu>
+      <MenuTrigger className="tool-round press" aria-label="Add or ask for something">
+        <Plus />
+      </MenuTrigger>
+      <MenuContent align="start" side="top">
+        {files && (
+          <>
+            <MenuItem onSelect={pickFiles}>
+              <Paperclip /> Add a picture or file
+            </MenuItem>
+            <MenuSub label="From this work’s board" Icon={BoardIcon}>
+              {!kept.length && <p className="menu-label">Nothing on it yet</p>}
+              {kept.map((b) => (
+                <MenuItem key={b.id} onSelect={() => addContext({ id: b.id, label: titleOf(b), itemIds: [b.id] })}>
+                  {pictureOf(b) ? <img src={pictureOf(b)} alt="" /> : <FileText />} <span className="menu-name">{titleOf(b)}</span>
+                </MenuItem>
+              ))}
+            </MenuSub>
+            {actions.length > 0 && <hr />}
+          </>
+        )}
+        {actions.map(({ label, Icon, off, run }) => (
+          <MenuItem key={label} disabled={off} onSelect={run}>
+            <Icon /> {label}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  )
+}
+
+/** Starts the computer's own dictation, which types where the cursor is. */
+function talk(input: HTMLTextAreaElement | null) {
+  input?.focus()
+  if (desktop?.platform === 'darwin') return void attempt('Dictation couldn’t start', () => desktop!.dictate())
+  if (desktop?.platform === 'win32')
+    return void toast('Press Windows and H to talk', { description: 'Windows types what you say into the message.' })
+  toast('Use your computer’s dictation', { description: 'Start it with the cursor here and it types what you say.' })
+}
+
+/** The code this chat is about. The branch is read again whenever you come back to the window. */
+export function CodePill() {
+  const code = useRuns((s) => s.code)
+  const openers = useRuns((s) => s.openers)
+  useEffect(() => {
+    refreshCode()
+    addEventListener('focus', refreshCode)
+    return () => removeEventListener('focus', refreshCode)
+  }, [])
+  if (!code?.here)
+    return (
+      <button type="button" className="quiet-pill press" onClick={() => void pickCode()}>
+        <FolderCode /> <span>Pick a code folder</span>
+      </button>
+    )
+  return (
+    <Menu>
+      <MenuTrigger
+        className="quiet-pill press"
+        aria-label={`Code: ${code.name}${code.branch ? `, on ${code.branch}` : ''}`}
+        title={code.dir}
+      >
+        <FolderCode /> <span>{code.name}</span>
+        {code.branch && (
+          <>
+            <GitBranch /> <span>{code.branch}</span>
+          </>
+        )}
+      </MenuTrigger>
+      <MenuContent align="start" side="top">
+        <CodeItems openers={openers} />
+      </MenuContent>
+    </Menu>
+  )
+}
+export const CodeItems = ({ openers }: { openers: { id: string; name: string }[] }) => (
+  <>
+    <p className="menu-label">Open the code in</p>
+    {openers.map((o) => (
+      <MenuItem key={o.id} onSelect={() => void attempt('It couldn’t be opened', () => desktop!.openCode(o.id))}>
+        <OpenerIcon id={o.id} /> {o.name}
+      </MenuItem>
+    ))}
+    <hr />
+    <MenuItem onSelect={() => void pickCode()}>
+      <FolderOpen /> Use another folder
+    </MenuItem>
+  </>
+)
+
+type Props = {
+  input: RefObject<HTMLTextAreaElement | null>
+  text: string
+  onText: (t: string) => void
+  onSend: () => void
+  placeholder: string
+  busy: boolean
+  /** What it's going to, such as a session, instead of the usual things attached. */
+  tray?: ReactNode
+  /** Pictures and files only make sense when an agent will read them. */
+  files: boolean
+  work: string
+  actions: Action[]
+  job: Job | null
+}
+export function Composer({ input, text, onText, onSend, placeholder, busy, tray, files, work, actions, job }: Props) {
+  const context = useStore((s) => s.context)
+  const [over, setOver] = useState(false)
+  const takes = (list: DataTransfer) => files && [...list.types].includes('Files')
+  return (
+    <div className="composer-box">
+      <form
+        className="composer"
+        data-over={over || undefined}
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSend()
+        }}
+        onDragOver={(e) => {
+          if (!takes(e.dataTransfer)) return
+          e.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          setOver(false)
+          if (!takes(e.dataTransfer)) return
+          e.preventDefault()
+          void attach(e.dataTransfer.files)
+        }}
+      >
+        {tray ??
+          (context.length > 0 && (
+            <div className="tray">
+              <AnimatePresence initial={false}>
+                {context.map((c) => (
+                  <motion.span
+                    key={c.id}
+                    layout
+                    className="chip"
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.97, transition: leave }}
+                    transition={swap}
+                  >
+                    {c.src ? <img src={c.src} alt="" /> : c.text !== undefined && <FileText />}
+                    <span>{c.label}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${c.label}`}
+                      onClick={() => update((s) => ({ context: s.context.filter((x) => x.id !== c.id) }))}
+                    >
+                      <X />
+                    </button>
+                  </motion.span>
+                ))}
+              </AnimatePresence>
+            </div>
+          ))}
+        <textarea
+          ref={input}
+          rows={1}
+          aria-label="Message Blot"
+          value={text}
+          placeholder={placeholder}
+          onChange={(e) => onText(e.target.value)}
+          onPaste={(e) => {
+            if (!files || !e.clipboardData.files.length) return
+            e.preventDefault()
+            void attach(e.clipboardData.files)
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            onSend()
+          }}
+        />
+        <div className="composer-foot">
+          {(files || actions.length > 0) && <PlusMenu actions={actions} files={files} work={work} />}
+          {files && (
+            <button
+              type="button"
+              className="tool-round press"
+              aria-label="Upload a picture or file"
+              title="Upload a picture or file"
+              onClick={pickFiles}
+            >
+              <Paperclip />
+            </button>
+          )}
+          <button
+            type="button"
+            className="tool-round press push"
+            aria-label="Talk instead of typing"
+            title="Talk instead of typing"
+            onClick={() => talk(input.current)}
+          >
+            <Mic />
+          </button>
+          <button
+            type="submit"
+            className="send press"
+            aria-label="Send"
+            title={busy ? 'Wait for the answer first' : text.trim() ? 'Send' : 'Write something first'}
+            disabled={busy || !text.trim()}
+          >
+            <ArrowUp />
+          </button>
+        </div>
+      </form>
+      {desktop && (
+        <div className="composer-under">
+          <CodePill />
+          {job && <JobMenu job={job} label="Who answers" short only={NOTE_AGENTS} onChange={pickNoteJob} />}
+        </div>
+      )}
+    </div>
+  )
+}

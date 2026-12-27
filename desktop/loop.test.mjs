@@ -1012,6 +1012,25 @@ describe('several at once', () => {
     assert.equal(most, 1)
   })
 
+  test('a finished session can be carried on in the agent’s own program, and says so', async (t) => {
+    const gates = { alpha: gate() }
+    const { runs, begin, project, calls } = setup(t, { write: writer(gates) })
+    const run = begin(quick('Make alpha'))
+    await until(() => calls.length === 1)
+    // Not while it's still working.
+    assert.throws(() => runs.handOff(project, run.state.id), /Stop it first/)
+    gates.alpha.open()
+    await run.done
+    assert.equal(run.state.status, 'ready', run.state.problem)
+    const { dir, command } = runs.handOff(project, run.state.id)
+    assert.equal(command, 'claude --resume write-1')
+    assert.equal(dir, runs.place(project, run.state.id))
+    assert.equal(runs.list(project)[0].handed, 'claude')
+    // Once it's merged its files are gone, so there's nothing to carry on with.
+    await runs.merge(project, run.state.id)
+    assert.throws(() => runs.handOff(project, run.state.id), /Those files are gone/)
+  })
+
   test('one stopped while its check waits its turn stops there and then', async (t) => {
     const hold = gate()
     const tries = new Map()

@@ -566,6 +566,22 @@ export class Runs {
     })
   }
   /** Where the changed code is, to open in an editor. */
+  /**
+   * What's needed to carry a session on in the agent's own app: where its files are, and the conversation to pick up.
+   * From then on Blot can't vouch for it, so the session says so.
+   */
+  handOff(project, id) {
+    const state = this.#get(project, id)
+    if (this.#live.has(id)) throw new Error('Stop it first, or wait until it has finished')
+    const dir = this.place(project, id)
+    const { provider } = state.jobs.write
+    const session = state.saved?.sessions?.write
+    // It goes on a command line, so it has to look like the ids these programs hand out.
+    if (!['claude', 'codex'].includes(provider) || typeof session !== 'string' || !/^[\w-]{6,80}$/.test(session))
+      throw new Error('There’s no conversation to pick up for this one. Open its folder instead')
+    this.#keep(project, { ...state, handed: provider })
+    return { dir, command: provider === 'claude' ? `claude --resume ${session}` : `codex resume ${session}` }
+  }
   place(project, id) {
     const state = this.#get(project, id)
     if (state.inplace) return state.repo

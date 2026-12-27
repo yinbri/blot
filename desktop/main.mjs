@@ -245,12 +245,23 @@ const PLACES = [
 ]
 const openers = () =>
   [...EDITORS.filter(([id]) => app.getApplicationNameForProtocol(`${id}://`)), ...PLACES].map(([id, name]) => ({ id, name }))
-async function openIn(id, dir) {
+async function openIn(id, dir, command = '') {
   const editor = EDITORS.find(([e]) => e === id)
   // Links use forward slashes, with one before a Windows drive letter.
   if (editor) return shell.openExternal(encodeURI(editor[2](dir.replaceAll('\\', '/').replace(/^(?!\/)/, '/'))))
   if (id === 'terminal') {
-    const { code: failed } = mac ? await start('/usr/bin/open', ['-a', 'Terminal', dir]) : await start('wt.exe', ['-d', dir])
+    // With a command, the terminal starts in the folder and runs it, and stays open afterwards.
+    const text = (s) => `"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
+    const { code: failed } = mac
+      ? command
+        ? await start('/usr/bin/osascript', [
+            '-e',
+            `tell application "Terminal" to do script "cd " & quoted form of ${text(dir)} & ${text(` && ${command}`)}`,
+            '-e',
+            'tell application "Terminal" to activate',
+          ])
+        : await start('/usr/bin/open', ['-a', 'Terminal', dir])
+      : await start('wt.exe', ['-d', dir, ...(command ? ['cmd', '/k', command] : [])])
     if (failed) throw new Error('Terminal couldn’t be opened')
   } else await shell.openPath(dir)
 }
@@ -369,6 +380,10 @@ function listen() {
     if (action === 'pull-news') return runs.pullNews(project, id)
     if (action === 'bring') return runs.bring(project, id)
     if (action === 'open') return openIn(more, runs.place(project, id))
+    if (action === 'hand') {
+      const { dir, command } = runs.handOff(project, id)
+      return openIn('terminal', dir, command)
+    }
     throw new Error('Not allowed')
   })
   ipcMain.on('save-now', (event, token, changes) => {

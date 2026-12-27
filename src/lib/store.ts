@@ -31,7 +31,17 @@ export type Doc = {
   work?: boolean
   finished?: boolean
 }
-export type Task = { id: string; title: string; status: Status; source?: Source }
+export type Task = {
+  id: string
+  title: string
+  status: Status
+  source?: Source
+  /** Its ticket number, which it keeps for good. */
+  n?: number
+  priority?: 'urgent' | 'high' | 'medium' | 'low'
+  /** A plain task unless said otherwise. */
+  kind?: 'task' | 'bug' | 'feature'
+}
 export type Decision = { id: string; title: string; why: string; rejected: string; source?: Source }
 export type SketchKind = 'thread' | 'cards' | 'form' | 'halftone' | 'rings' | 'waves' | 'poster' | 'stairs' | 'letters' | 'faces'
 export type Folder = { id: string; name: string; about?: string; pinned?: boolean }
@@ -247,7 +257,7 @@ export async function load() {
     localStorage.setItem(CHARCOAL, '1')
     state = { ...state, theme: 'dark' }
   }
-  state = { ...state, notes: tidyNotes(state.notes) }
+  state = { ...state, notes: tidyNotes(state.notes), tasks: numbered(state.tasks) }
   // The panels got slimmer. Only widths nobody had changed follow.
   if (state.askWidth === 372) state = { ...state, askWidth: 320 }
   if (state.navWidth === 272) state = { ...state, navWidth: 248 }
@@ -527,9 +537,20 @@ export const openFolder = (id: string) => {
   if (state.split !== 'board') go('board')
 }
 
+/** The next ticket number. One is never given out again while a later ticket is still there. */
+const nextNumber = (tasks: Task[]) => tasks.reduce((most, t) => Math.max(most, t.n ?? 0), 0) + 1
+/** Tasks made before tickets had numbers get them, oldest first. The list keeps the newest on top. */
+function numbered(tasks: Task[]): Task[] {
+  if (tasks.every((t) => t.n)) return tasks
+  let n = nextNumber(tasks)
+  const given = new Map<string, number>()
+  for (const t of [...tasks].reverse()) if (!t.n) given.set(t.id, n++)
+  return tasks.map((t) => (given.has(t.id) ? { ...t, n: given.get(t.id) } : t))
+}
+
 export function addTask(title: string, source?: Source, status: Status = 'next') {
   const id = uid()
-  update((s) => ({ tasks: [{ id, title, status, source }, ...s.tasks] }))
+  update((s) => ({ tasks: [{ id, title, status, source, n: nextNumber(s.tasks) }, ...s.tasks] }))
   return id
 }
 

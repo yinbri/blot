@@ -4613,7 +4613,8 @@
   }
   .task {
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 0;
     align-items: center;
     padding: 7px 0;
     background: var(--background);
@@ -7978,7 +7979,6 @@
   [data-status='done'] {
     --state: var(--moss);
   }
-  .task .task-status,
   .task[data-status] .task-status,
   .menu-item > svg[data-status],
   .group h2 > svg {
@@ -8028,6 +8028,206 @@
   .qs-ask > p svg {
     color: var(--ochre);
   }
+  /* ---- Tickets: a task's key, kind and priority, and the board they sit on ---- */
+  .inked {
+    color: var(--ink, currentColor);
+  }
+  .ticket-marks {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .ticket-marks svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    stroke-width: 2;
+  }
+  .ticket-marks code {
+    font: 500 11.5px var(--font-mono);
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .ticket-priority {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    padding: 0 7px 0 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .task .ticket-marks {
+    padding-left: 12px;
+  }
+  /* Two ways to see the same list. */
+  .seg {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: auto;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--accent);
+  }
+  .page-head .seg button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    margin: 0;
+    padding: 0 10px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .seg button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .seg button[aria-pressed='true'] svg {
+    color: var(--moss);
+  }
+  .page[data-wide] {
+    max-width: 1280px;
+    padding-inline: 32px;
+  }
+  .lanes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(176px, 1fr));
+    gap: 12px;
+    align-items: start;
+    overflow-x: auto;
+  }
+  .lane {
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid transparent;
+    border-top: 2px solid var(--state);
+    border-radius: 4px 4px 12px 12px;
+    background: color-mix(in srgb, var(--state) 5%, var(--surface));
+  }
+  .lane[data-over] {
+    border-color: var(--state);
+    background: color-mix(in srgb, var(--state) 11%, var(--surface));
+  }
+  .lane h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 2px 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .lane h2 > svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2;
+    color: var(--state);
+  }
+  .lane h2 span {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--state) 16%, transparent);
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
+    color: var(--state);
+  }
+  .lane-add {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
+    place-items: center;
+    border-radius: 7px;
+    color: var(--muted-foreground);
+  }
+  .lane-add svg {
+    width: 15px;
+    height: 15px;
+  }
+  .lane ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    min-height: 44px;
+  }
+  .lane-empty {
+    padding: 12px 4px;
+    font-size: 13px;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  .ticket {
+    display: grid;
+    gap: 6px;
+    padding: 10px 10px 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--background);
+    cursor: grab;
+  }
+  .ticket > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ticket:active {
+    cursor: grabbing;
+  }
+  .ticket[data-over] {
+    box-shadow: 0 -2px 0 0 var(--state);
+  }
+  .ticket header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ticket .task-status {
+    width: 24px;
+    height: 24px;
+    margin: -2px -4px -2px 0;
+    color: var(--muted-foreground);
+  }
+  .ticket .task-status svg {
+    width: 16px;
+    height: 16px;
+  }
+  .ticket textarea {
+    width: 100%;
+    field-sizing: content;
+    resize: none;
+    font-size: 14.5px;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+  .ticket[data-status='done'] textarea {
+    color: var(--muted-foreground);
+    text-decoration: line-through;
+  }
+  @media (hover: hover) {
+    .lane-add:hover,
+    .ticket .task-status:hover {
+      background: var(--accent);
+      color: var(--foreground);
+    }
+    .ticket:hover {
+      border-color: color-mix(in srgb, var(--state) 45%, var(--border));
+    }
+  }
+
   /* A decision: what you chose, why, and what lost. */
   .decision .num {
     color: var(--ochre);

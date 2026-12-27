@@ -320,13 +320,22 @@ export function Setup({
         </div>
       </div>
 
-      {(attempts > 1 || none || same || access === 'full' || (code?.here && !check) || (code && !code.boxed)) && (
+      {(attempts > 1 || none || same || access === 'full' || access === 'own' || (code?.here && !check) || (code && !code.boxed)) && (
         <ul className="run-warn">
           {attempts > 1 && <Warn>{`${attempts === 2 ? 'Two' : 'Three'} attempts use about that many times as much of your plans.`}</Warn>}
           {none && <Warn>None of your agents are ready. Open a model menu to see what’s missing.</Warn>}
           {same === 'model' && <Warn>The same model writes and reviews, so it may miss its own mistakes.</Warn>}
           {same === 'company' && <Warn>Both models come from the same company, so they may share blind spots.</Warn>}
           {access === 'full' && <Warn>With full access, nothing stops the writer changing files outside its copy.</Warn>}
+          {access === 'own' && (
+            <Warn>
+              With your setup, a Claude writer loads your own settings, skills, hooks and tools. Whatever those allow or reach, it can too.
+              Other agents work alone as usual.
+            </Warn>
+          )}
+          {access === 'ask' && code && !code.boxed && (
+            <Warn>A Claude writer asks before each command. One you allow runs without limits on what it can reach.</Warn>
+          )}
           {code?.here && !check && <Warn>Without a check, nothing can be proven.</Warn>}
           {code && !code.boxed && (
             <Warn>

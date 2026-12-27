@@ -1,4 +1,4 @@
-import { ChevronDown, CircleHelp, Eye, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ChevronDown, CircleHelp, Eye, ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react'
 import { Menu, MenuChoice, MenuContent, MenuTrigger } from '@/components/ui/menu'
 import type { Access } from '@/lib/runs'
 
@@ -7,6 +7,12 @@ export { JobMenu } from '@/components/run/ModelPicker'
 export const ACCESS: { id: Access; name: string; about: string; Icon: typeof Eye }[] = [
   { id: 'ask', name: 'Ask me', about: 'Stop after each change so I can look first', Icon: Eye },
   { id: 'auto', name: 'Work alone', about: 'Only in its own copy, with no internet', Icon: ShieldCheck },
+  {
+    id: 'own',
+    name: 'With my setup',
+    about: 'Claude Code with my own skills, hooks and tools. Blot can’t keep those off the internet',
+    Icon: Sparkles,
+  },
   { id: 'full', name: 'Full access', about: 'The writer can use the internet and any file on this computer', Icon: TriangleAlert },
 ]
 export function AccessItems({ access, onChange }: { access: Access; onChange: (a: Access) => void }) {

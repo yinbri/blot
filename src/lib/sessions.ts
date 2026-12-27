@@ -72,7 +72,7 @@ export const quickSetup = (): Setup => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Setup
     // Full access is a choice for one session, never a habit.
-    return { ...saved, access: saved.access === 'full' ? 'auto' : saved.access }
+    return { ...saved, access: saved.access === 'full' || saved.access === 'own' ? 'auto' : saved.access }
   } catch {
     return {}
   }

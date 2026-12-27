@@ -113,6 +113,13 @@ test('Codex: its commands without the shell around them, and that subagents ran 
     commands.map((c) => c.text).join('\n'),
   )
   assert.ok(commands.some((c) => c.text === 'dir & type math.test.mjs'))
+  const once = (command) => {
+    const seen = []
+    readers.codex({ type: 'item.started', item: { id: 'i', type: 'command_execution', command } }, (e) => seen.push(e), {})
+    return seen[0].text
+  }
+  assert.equal(once('"C:\\WINDOWS\\system32\\cmd.exe" /c dir'), 'dir')
+  assert.equal(once("/bin/zsh -lc 'ls -a'"), 'ls -a')
   assert.ok(commands.some((c) => ends.get(c.id).state === 'failed'))
   assert.equal(starts.filter((s) => s.kind === 'said').length, 1)
   assert.match(got.data.summary, /double/)

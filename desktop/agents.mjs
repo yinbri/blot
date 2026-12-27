@@ -413,7 +413,7 @@ const textOf = (content) =>
 const bare = (command = '') =>
   command
     .replace(/^\S+ -lc (['"]?)([\s\S]*)\1$/, '$2')
-    .replace(/^"[^"]*\\(?:pwsh|powershell|cmd)(?:\.exe)?" (?:-Command|\/c) (['"])([\s\S]*)\1$/i, '$2')
+    .replace(/^"[^"]*\\(?:pwsh|powershell|cmd)(?:\.exe)?" (?:-Command|\/c) (['"]?)([\s\S]*)\1$/i, '$2')
 /** The harness says who wrote a subagent's report before the report itself. */
 const report = (text) => text.replace(/^[\s\S]*?The report follows:\n/, '').replace(/^ {2}/gm, '')
 const ENDED = { completed: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped' }
@@ -565,10 +565,13 @@ export const readers = {
 
 /** Paths lose the folder it's working in, and nothing is longer than there's any use showing. */
 export function tidyEvent(e, cwd) {
+  const forward = cwd.replaceAll('\\', '/')
   const here = (text) =>
     String(text)
       .replaceAll(cwd + path.sep, '')
-      .replaceAll(cwd.replaceAll('\\', '/') + '/', '')
+      .replaceAll(forward + '/', '')
+      .replaceAll(cwd, '.')
+      .replaceAll(forward, '.')
   const cut = (text, most) => (text.length > most ? `${text.slice(0, most)}…` : text)
   const lines = (text, most) => cut(here(text).replace(/\r\n?/g, '\n').trim(), most)
   const out = { ...e }

@@ -77,6 +77,10 @@ For a quick fix or a question about your code, open **Build** and press **New se
 - **Alone or Team.** Alone, one agent does the work. In a team, a second model reviews it, and if the code folder has a check saved from a plan step, a tester writes unit tests and the check has to pass. The line under the box says who would do what.
 - **While it works** you see a timer, what it's doing now, and a log of what it read, changed and ran, which folds away when the turn ends. A team session also shows its stages as boxes that fill.
 - **Write to it** at any time. Send becomes Stop while it works; once you type, your message is sent for its next turn.
+- **What it said and did.** Between the folded steps you read what the agent said along the way. Open the steps to see each command; one that printed something opens to show it, and one that wasn't allowed or failed says so.
+- **Subagents.** Each one an agent starts gets a row: its task, how many steps it took, and a tick when it's done. Open it for what it was asked, what it did and what it reported. While a session works, its subagents are also listed under it in the sidebar.
+- **Agents and usage.** On a wide window a column lists who is on the job and how far each is. Under the title is how many tokens the session used, and the cost when the agent reports one (Claude does, at list prices).
+- **Findings and pull requests.** A team session shows what its reviewer found, the screenshots agents took, and a **Pull request** button next to Merge.
 - **Beside a page.** Hover a session in the sidebar and press the columns button, or choose New session under **Open beside**, to keep it next to a note.
 - **Remove** an ended session to delete its copy and branch.
 
@@ -89,8 +93,9 @@ If your code is on GitHub, a finished step also has a **Pull request** button. A
 ### What agents can reach
 
 - Agents can only write in their copy, with no internet. On a Mac they also can't read places like `~/.ssh`, your Chrome data or your keychain. They can still read other files on your computer.
-- Every agent has one tool from Blot: a screenshot of a web page. It can open the agent's own page on your computer, or a link that's written in the step, and nothing else. What it saw is shown in the session.
+- Claude and Codex have one tool from Blot (Gemini doesn't yet): a screenshot of a web page. It can open the agent's own page on your computer, or a link that's written in the step, and nothing else. What it saw is shown in the session.
 - Your own Claude and Codex settings, plugins, skills and tools aren't loaded for these jobs.
+- An agent may hand part of its job to subagents. They work in the same copy under the same limits. For Claude's, the session shows what each was asked, what it did and what it reported. Codex only says that a subagent started and finished.
 - **Full access** lifts those limits for the writer. It's never remembered from one step to the next.
 - Copies are kept in `~/.blot/copies` and removed when you merge or discard.
 - On Windows, your check runs without these limits, and you're asked before anything a reviewer wrote is run.

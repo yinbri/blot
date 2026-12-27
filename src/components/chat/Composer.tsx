@@ -1,9 +1,10 @@
-import { ArrowUp, FileText, FolderCode, FolderOpen, GitBranch, Mic, Paperclip, Plus, X, type LucideIcon } from 'lucide-react'
+import { ArrowUp, FileText, FolderCode, GitBranch, Mic, Paperclip, Plus, X, type LucideIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { pictureOf, titleOf } from '@/board/find'
 import { BoardIcon } from '@/components/icons'
+import { FolderItems } from '@/components/run/FolderMenu'
 import { JobMenu } from '@/components/run/menus'
 import { OpenerIcon } from '@/components/run/RunPanel'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
@@ -98,18 +99,17 @@ export function CodePill() {
     </Menu>
   )
 }
+/** Which code this is about, then the apps that can open it. */
 export const CodeItems = ({ openers }: { openers: { id: string; name: string }[] }) => (
   <>
-    <p className="menu-label">Open the code in</p>
+    <FolderItems />
+    {openers.length > 0 && <hr />}
+    {openers.length > 0 && <p className="menu-label">Open the code in</p>}
     {openers.map((o) => (
       <MenuItem key={o.id} onSelect={() => void attempt('It couldn’t be opened', () => desktop!.openCode(o.id))}>
         <OpenerIcon id={o.id} /> {o.name}
       </MenuItem>
     ))}
-    <hr />
-    <MenuItem onSelect={() => void pickCode()}>
-      <FolderOpen /> Use another folder
-    </MenuItem>
   </>
 )
 

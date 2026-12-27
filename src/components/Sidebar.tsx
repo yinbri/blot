@@ -2,6 +2,8 @@ import {
   ChevronRight,
   CircleAlert,
   CircleCheckBig,
+  CirclePause,
+  CircleSlash,
   CopyPlus,
   CornerLeftUp,
   Download,
@@ -27,7 +29,7 @@ import {
   SquareTerminal,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { openAppearance } from '@/components/Appearance'
 import { Brand } from '@/components/Brand'
@@ -42,6 +44,7 @@ import { desktop, keys } from '@/lib/desktop'
 import { openInTab } from '@/lib/history'
 import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
+import { useVisit } from '@/lib/outside'
 import { attempt, useRuns, type Run } from '@/lib/runs'
 import { useWorkStatus } from '@/lib/status'
 import { besideQuick, isLive, openQuick, quickRuns, quickStatus } from '@/lib/sessions'
@@ -69,7 +72,7 @@ import {
   ofWork,
 } from '@/lib/store'
 import { above, branches, canMove, fold, isWork, moveDoc, parentOf, plansOf, rename, unfold } from '@/lib/tree'
-import { finishWork, makeWork, newWork, openSide, plainNote, putOn, workHere } from '@/lib/work'
+import { makeWork, newWork, openSide, plainNote, putOn, setStanding, standingOf, workHere } from '@/lib/work'
 
 export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }[] = [
   { id: 'today', label: 'Today', Icon: JournalIcon, tone: 'journal' },
@@ -226,6 +229,7 @@ export function Sidebar({
             </div>
           </div>
         </div>
+        <Visiting />
       </div>
       {children}
     </nav>
@@ -426,7 +430,8 @@ function useDrop(onPage: (id: string) => void, onCards?: (ids: string[]) => void
 function Lists({ part }: { part: 'work' | 'notes' }) {
   const docs = useStore((s) => s.docs)
   const current = useStore(openRow)
-  const finishedOpen = useStore((s) => s.treeOpen.includes('finished'))
+  const treeOpen = useStore((s) => s.treeOpen)
+  const folds = useMemo(() => treeOpen.filter((t) => Object.values(FOLD).includes(t)), [treeOpen])
   const tree = useMemo(() => branches(docs), [docs])
   const toWork = useDrop(makeWork)
   const toNotes = useDrop((id) => (isWork(getState().docs, id) ? plainNote(id) : moveDoc(id, '')))
@@ -434,12 +439,20 @@ function Lists({ part }: { part: 'work' | 'notes' }) {
   useEffect(() => {
     const trail = above(getState().docs, current).map((d) => d.id)
     if (trail.length) unfold(...trail)
-    if (current && getState().docs[trail[0] ?? current]?.finished) unfold('finished')
+    const at = current && getState().docs[trail[0] ?? current]
+    if (at && standingOf(at) !== 'active') unfold(FOLD[standingOf(at)])
   }, [current])
   const top = tree.get('') ?? []
   const work = top.filter((d) => isWork(docs, d.id))
-  const open = work.filter((d) => !d.finished)
-  const finished = work.filter((d) => d.finished)
+  const open = work.filter((d) => standingOf(d) === 'active')
+  // Put away, each kind under its own heading with how many there are.
+  const away = (
+    [
+      ['hold', 'On hold'],
+      ['done', 'Finished'],
+      ['dropped', 'Dropped'],
+    ] as const
+  ).map(([key, name]) => ({ key, name, docs: work.filter((d) => standingOf(d) === key) }))
   const notes = top.filter((d) => !work.includes(d))
   const rows = (list: Doc[]) => (
     <ul>
@@ -472,17 +485,20 @@ function Lists({ part }: { part: 'work' | 'notes' }) {
           </button>
         </div>
         {open.length ? rows(open) : <p className="nav-empty">Something you want to get done, with its own note, board and plan.</p>}
-        {finished.length > 0 && (
-          <>
-            <button
-              className="nav-item quiet"
-              aria-expanded={finishedOpen}
-              onClick={() => (finishedOpen ? fold('finished') : unfold('finished'))}
-            >
-              <ChevronRight className="twist" /> <span>Finished</span> <em>{finished.length}</em>
-            </button>
-            <Fold open={finishedOpen}>{rows(finished)}</Fold>
-          </>
+        {away.map(
+          ({ key, name, docs: put }) =>
+            put.length > 0 && (
+              <Fragment key={key}>
+                <button
+                  className="nav-item quiet"
+                  aria-expanded={folds.includes(FOLD[key])}
+                  onClick={() => (folds.includes(FOLD[key]) ? fold(FOLD[key]) : unfold(FOLD[key]))}
+                >
+                  <ChevronRight className="twist" /> <span>{name}</span> <em>{put.length}</em>
+                </button>
+                <Fold open={folds.includes(FOLD[key])}>{rows(put)}</Fold>
+              </Fragment>
+            ),
         )}
       </section>
     </>
@@ -596,6 +612,7 @@ function RowMenu({ doc }: { doc: Doc }) {
 /** Turning notes into work and back, and putting finished work away. */
 export function WorkItems({ doc }: { doc: Doc }) {
   const work = useStore((s) => isWork(s.docs, doc.id))
+  const standing = standingOf(doc)
   if (!work)
     return (
       <MenuItem onSelect={() => makeWork(doc.id)}>
@@ -604,9 +621,26 @@ export function WorkItems({ doc }: { doc: Doc }) {
     )
   return (
     <>
-      <MenuItem onSelect={() => finishWork(doc.id, !doc.finished)}>
-        {doc.finished ? <RotateCcw /> : <CircleCheckBig />} {doc.finished ? 'Open it again' : 'Mark as finished'}
-      </MenuItem>
+      {standing !== 'active' && (
+        <MenuItem onSelect={() => setStanding(doc.id, 'active')}>
+          <RotateCcw /> {standing === 'hold' ? 'Pick it up again' : 'Open it again'}
+        </MenuItem>
+      )}
+      {standing === 'active' && (
+        <MenuItem onSelect={() => setStanding(doc.id, 'hold')}>
+          <CirclePause /> Put on hold
+        </MenuItem>
+      )}
+      {!doc.finished && (
+        <>
+          <MenuItem onSelect={() => setStanding(doc.id, 'done')}>
+            <CircleCheckBig /> Mark as finished
+          </MenuItem>
+          <MenuItem onSelect={() => setStanding(doc.id, 'dropped')}>
+            <CircleSlash /> Drop it
+          </MenuItem>
+        </>
+      )}
       <MenuItem onSelect={() => plainNote(doc.id)}>
         <PageIcon /> Make it a plain note
       </MenuItem>
@@ -652,6 +686,20 @@ async function copyConnect(who: 'claude' | 'codex') {
     description: `Paste it in a terminal once. After that ${who === 'claude' ? 'Claude Code' : 'Codex'} can read this project’s notes, plans, board and tasks, and change nothing.`,
     duration: 9000,
   })
+}
+
+/** The name each put-away kind folds under. `finished` is the one that was there first. */
+const FOLD: Record<string, string> = { hold: 'on-hold', done: 'finished', dropped: 'dropped' }
+
+/** Your own agent, working outside Blot, while it's reading or changing this project. */
+function Visiting() {
+  const visit = useVisit()
+  if (!visit) return null
+  return (
+    <p className="nav-visit" role="status" title={`${visit.who} is connected to this project from outside Blot`}>
+      <i aria-hidden /> <b>{visit.who}</b> <span>{visit.did}</span>
+    </p>
+  )
 }
 
 function SettingsMenu({ onTheme, rail }: { onTheme: () => void; rail?: boolean }) {

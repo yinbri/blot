@@ -92,13 +92,22 @@ export function plainNote(id: string) {
   })
 }
 
-export function finishWork(id: string, finished: boolean) {
-  const name = getState().docs[id]?.title || 'Untitled'
-  patchDoc(id, { finished: finished || undefined })
-  toast(finished ? `${name} is finished` : `${name} is open again`, {
-    action: { label: 'Undo', onClick: () => patchDoc(id, { finished: !finished || undefined }) },
+/** How a piece of work stands. Finished and dropped are both put away; on hold stays in sight, set apart. */
+export type Standing = 'active' | 'hold' | 'done' | 'dropped'
+export const standingOf = (doc: Pick<Doc, 'finished' | 'status'>): Standing =>
+  doc.finished ? (doc.status === 'dropped' ? 'dropped' : 'done') : doc.status === 'hold' ? 'hold' : 'active'
+const SAID: Record<Standing, string> = { active: 'is open again', hold: 'is on hold', done: 'is finished', dropped: 'is dropped' }
+export function setStanding(id: string, to: Standing) {
+  const doc = getState().docs[id]
+  if (!doc) return
+  const before = { finished: doc.finished, status: doc.status }
+  patchDoc(id, {
+    finished: to === 'done' || to === 'dropped' || undefined,
+    status: to === 'hold' || to === 'dropped' ? to : undefined,
   })
+  toast(`${doc.title || 'Untitled'} ${SAID[to]}`, { action: { label: 'Undo', onClick: () => patchDoc(id, before) } })
 }
+export const finishWork = (id: string, finished: boolean) => setStanding(id, finished ? 'done' : 'active')
 
 export function planFor(id: string) {
   newPlanInside(id, getState().docs[id]?.title)

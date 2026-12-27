@@ -932,6 +932,45 @@ describe('several at once', () => {
     await runs.stopAll()
   })
 
+  test('attempts at one step run side by side, and merging one removes the rest', async (t) => {
+    const hold = gate()
+    const tries = new Map()
+    let slow = ''
+    const { runs, begin, project, repo, git, root, calls } = setup(t, {
+      write: Array(4).fill(async ({ put, cwd, prompt }) => {
+        tries.set(cwd, (tries.get(cwd) ?? 0) + 1)
+        if (/attempt 1 of 2/.test(prompt)) slow = cwd
+        if (tries.get(cwd) === 1) return writeTest({ put })
+        // The first attempt is slower than the second.
+        if (cwd === slow) await hold.wait
+        put('usage.mjs', FIXED)
+        return wrote('Rounds')
+      }),
+      review: Array(2).fill(() => ({ rule: '', findings: [] })),
+    })
+    const one = begin({ group: 'g1', attempt: 1, of: 2 })
+    const two = begin({ group: 'g1', attempt: 2, of: 2 })
+    // Anything else at this step is still turned away, and so is nonsense.
+    assert.throws(() => begin(), /already running/)
+    assert.throws(() => begin({ group: 'g2', attempt: 1, of: 2 }), /already running/)
+    assert.throws(() => begin({ group: '../x', attempt: 1, of: 2 }), /already running/)
+    await two.done
+    assert.equal(two.state.status, 'ready', two.state.problem)
+    assert.deepEqual([two.state.group, two.state.attempt, two.state.of], ['g1', 2, 2])
+    assert.ok(calls.some((c) => /attempt 2 of 2/.test(c.prompt)))
+    await assert.rejects(runs.merge(project, two.state.id), /Another attempt is still working/)
+    hold.open()
+    await one.done
+    assert.equal(one.state.status, 'ready', one.state.problem)
+    await runs.merge(project, two.state.id)
+    assert.equal(readFileSync(path.join(repo, 'usage.mjs'), 'utf8'), FIXED)
+    const now = (id) => runs.list(project).find((r) => r.id === id).status
+    assert.deepEqual([now(one.state.id), now(two.state.id)], ['discarded', 'merged'])
+    assert.ok(!existsSync(path.join(root, 'home', 'copies', one.state.id)))
+    assert.equal(git('branch', '--list', 'workspace/*'), '')
+    await assert.rejects(runs.merge(project, one.state.id), /finished/)
+  })
+
   test('the checks of two sessions on the same code take turns', async (t) => {
     let now = 0
     let most = 0

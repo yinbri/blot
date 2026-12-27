@@ -271,6 +271,7 @@ export class Run {
       step,
       ...(spec.quick && { quick: true }),
       ...(spec.inplace && { inplace: true }),
+      ...(spec.group && { group: spec.group, attempt: spec.attempt, of: spec.of }),
       title,
       kind,
       check,

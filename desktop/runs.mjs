@@ -9,6 +9,7 @@ import { createPull, pullState } from './pulls.mjs'
 const KINDS = ['bug', 'feature', 'small']
 const ACCESS = ['ask', 'auto', 'full']
 const OVER = ['ready', 'stopped', 'failed', 'merged', 'discarded']
+const MOST_TRIES = 3
 const words = (x, most) => (typeof x === 'string' ? x : '').replaceAll('\0', '').trim().slice(0, most)
 
 const save = (file, text) => {
@@ -21,6 +22,13 @@ function asJob(j) {
   if (!/^[a-z]+$/.test(j?.provider) || !/^[\w.-]{1,80}$/.test(j?.model) || !/^[a-z]+$/.test(j?.effort))
     throw new Error('Pick a model for each job')
   return { provider: j.provider, model: j.model, effort: j.effort }
+}
+/** One of a few attempts at the same thing, made side by side so you can pick one. */
+function tryOf(from) {
+  const { group, attempt, of } = from
+  const whole = (n) => Number.isInteger(n) && n >= 1 && n <= MOST_TRIES
+  if (!/^[\w-]{1,40}$/.test(group ?? '') || !whole(attempt) || !whole(of) || of < 2 || attempt > of) return {}
+  return { group, attempt, of }
 }
 /** Checks everything the page sends before any of it reaches an agent or a shell. */
 function toSpec(from) {
@@ -65,6 +73,7 @@ function toSpec(from) {
     title: words(from.title, 120).replace(/\s+/g, ' ') || 'Untitled step',
     goal: words(from.goal, 20_000),
     notes: words(from.notes, 60_000),
+    ...tryOf(from),
     check: words(from.check, 500).replace(/\s*\n\s*/g, ' '),
     kind: KINDS.includes(from.kind) ? from.kind : 'feature',
     access: ACCESS.includes(from.access) ? from.access : 'auto',
@@ -141,7 +150,7 @@ export class Runs {
     return next
   }
   /** Whether one more may start working, and what would stop it. */
-  #room({ id, repo, inplace, plan, step, quick }) {
+  #room({ id, repo, inplace, plan, step, quick, group }) {
     if (this.#live.has(id)) throw new Error('It’s already working')
     if (this.#live.size >= this.most)
       throw new Error(
@@ -155,7 +164,14 @@ export class Runs {
     // A plan's steps build on each other, so each starts from what the last one finished.
     if (!quick && plan && others.some((o) => !o.run.state.quick && o.run.state.plan === plan && o.run.state.step !== step))
       throw new Error('Another step of this plan is still running. Steps go in order, so stop it or let it finish first')
-    if (!quick && plan && others.some((o) => !o.run.state.quick && o.run.state.plan === plan && o.run.state.step === step))
+    // The same step twice is only ever a set of attempts that were started together.
+    if (
+      !quick &&
+      plan &&
+      others.some(
+        (o) => !o.run.state.quick && o.run.state.plan === plan && o.run.state.step === step && !(group && o.run.state.group === group),
+      )
+    )
       throw new Error('This step is already running')
     return code
   }
@@ -316,6 +332,13 @@ export class Runs {
       }-${randomBytes(3).toString('hex')}`,
     }
     const code = this.#room({ ...spec, repo })
+    if (spec.group)
+      spec.notes = [
+        spec.notes,
+        `This is attempt ${spec.attempt} of ${spec.of} at this step. The others are being made separately, each in a copy of its own, and only one will be kept. Take the approach you judge best, and say in your reply which one you took and why.`,
+      ]
+        .filter(Boolean)
+        .join('\n\n')
     const folder = this.#folder(spec.id)
     mkdirSync(folder, { recursive: true })
     spec.pictures = savePictures(
@@ -496,12 +519,24 @@ export class Runs {
       // A merge rewrites the very files that session's agent is editing.
       if ([...this.#live.values()].some((o) => o.run.state.inplace && o.code === code))
         throw new Error('A session is working in this folder itself. Stop it or let it finish, then merge')
+      // Only one attempt is kept. The others have to have stopped, and go once this one is in.
+      const others = state.group ? this.list(project).filter((r) => r.group === state.group && r.id !== id && r.status !== 'discarded') : []
+      if (others.some((r) => r.status === 'merged')) throw new Error('Another attempt at this was already merged')
+      if (others.some((r) => this.#live.has(r.id))) throw new Error('Another attempt is still working. Stop it or let it finish first')
       const copies = this.#copies(state)
       await copies.merge(state.on, state.title)
       await copies.remove({ branch: true })
       this.#keep(project, { ...state, status: 'merged' })
+      for (const other of others) await this.#drop(project, other).catch(() => {})
       this.#moved(project, code, state)
     })
+  }
+  /** Takes a session's copy and branch away. What it did goes with it; the record stays, to say it was discarded. */
+  async #drop(project, state) {
+    await this.#copies(state).remove({ branch: true })
+    rmSync(this.#logFile(project, state.id), { force: true })
+    this.#saved.set(state.id, 0)
+    this.#keep(project, { ...state, status: 'discarded', log: [] })
   }
   /** Everything else that started from the code as it was has been checked against code that has since moved on. */
   #moved(project, code, merged) {
@@ -519,11 +554,7 @@ export class Runs {
     return this.#turn(`git ${codeOf(this.#get(project, id).repo)}`, async () => {
       const state = this.#get(project, id)
       if (this.#live.has(id)) throw new Error('Stop it first')
-      await this.#copies(state).remove({ branch: true })
-      // What it did goes with it; the record stays, to say it was discarded.
-      rmSync(this.#logFile(project, id), { force: true })
-      this.#saved.set(id, 0)
-      this.#keep(project, { ...state, status: 'discarded', log: [] })
+      await this.#drop(project, state)
     })
   }
   /** Where the changed code is, to open in an editor. */

@@ -1550,6 +1550,10 @@
   .qs-head {
     flex-wrap: wrap;
   }
+  /* A long title gives way before the status and Remove are pushed onto a line of their own. */
+  .qs-head h1 {
+    max-width: calc(100% - 15.5rem);
+  }
   .qs-head > .qs-end {
     align-self: center;
     margin-block: -6px;
@@ -1888,6 +1892,22 @@
     margin: 2px 0 8px 11px;
     padding: 2px 0 2px 16px;
     border-left: 1px solid var(--border);
+  }
+  /* A subagent opened inside the steps needs the room: the list stops scrolling on its own. */
+  .qs-log[data-open]:has(.qs-agent-body) {
+    max-height: none;
+  }
+  .qs-said code,
+  .qs-agent-report code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+  .qs-said p,
+  .qs-agent-report p {
+    white-space: pre-line;
   }
   .qs-agent-body .qs-log {
     max-height: none;

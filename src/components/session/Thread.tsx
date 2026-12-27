@@ -85,7 +85,20 @@ const words = (e: Pick<Entry, 'kind' | 'text'>, now = false) => {
   )
 }
 const WHO: Partial<Record<Role, string>> = { write: 'Writer', tests: 'Tester', review: 'Reviewer', final: 'Reviewer' }
-const paragraphs = (text: string) => text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)
+/** Agents write `code` and **bold** the way they would in a chat. Those two are shown as such; the rest stays as written. */
+const inline = (text: string) =>
+  text
+    .split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/)
+    .map((part, i) =>
+      part.length > 2 && part.startsWith('`') ? (
+        <code key={i}>{part.slice(1, -1)}</code>
+      ) : part.length > 4 && part.startsWith('**') ? (
+        <b key={i}>{part.slice(2, -2)}</b>
+      ) : (
+        part
+      ),
+    )
+const paragraphs = (text: string) => text.split(/\n{2,}/).map((p, i) => <p key={i}>{inline(p)}</p>)
 
 /** What a subagent was asked, what it did and what it reported, kept shut until you ask. */
 type Agents = { of: Map<string, Subagent>; work: Map<string, Entry[]>; open: Set<string>; toggle: (id: string) => void; live: boolean }

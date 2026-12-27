@@ -267,6 +267,7 @@ function Page({ doc }: { doc: Doc }) {
         data-small={doc.small || undefined}
         data-wide={doc.wide || undefined}
       >
+        {doc.by && <p className="doc-by">Written by {doc.by}, from outside Blot</p>}
         <header className="doc-head">
           {doc.icon && (
             <button className="page-icon press" aria-label="Change icon" title="Change icon" onClick={() => pickIcon(doc.id)}>

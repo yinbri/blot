@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
+import { listenOutside } from '@/lib/outside'
 import { memo, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { Toaster } from 'sonner'
@@ -94,6 +95,7 @@ export function App() {
   const [ratio, setRatio] = useState(50)
   const panes = useRef<HTMLDivElement>(null)
   useProjectMenus()
+  useEffect(() => listenOutside(), [])
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {

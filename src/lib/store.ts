@@ -30,9 +30,13 @@ export type Doc = {
   /** A piece of work, with its own board, plan and sessions. Unset, a page with a plan in it counts as one. */
   work?: boolean
   finished?: boolean
+  /** On hold, or dropped. Finished and active are told from `finished`. */
+  status?: 'hold' | 'dropped'
+  /** Who wrote it, when it wasn't you: an agent of yours working outside Blot. */
+  by?: string
 }
-export type Task = { id: string; title: string; status: Status; source?: Source }
-export type Decision = { id: string; title: string; why: string; rejected: string; source?: Source }
+export type Task = { id: string; title: string; status: Status; source?: Source; by?: string }
+export type Decision = { id: string; title: string; why: string; rejected: string; source?: Source; by?: string }
 export type SketchKind = 'thread' | 'cards' | 'form' | 'halftone' | 'rings' | 'waves' | 'poster' | 'stairs' | 'letters' | 'faces'
 export type Folder = { id: string; name: string; about?: string; pinned?: boolean }
 export type BoardLook = 'small' | 'medium' | 'large' | 'free'

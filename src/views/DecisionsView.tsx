@@ -43,6 +43,7 @@ function Card({ d, n }: { d: Decision; n: number }) {
         {field('title', 'Decision', 'What did you decide?')}
         {field('why', 'Because', 'Why this one?')}
         {field('rejected', 'Instead of', 'What did you turn down?')}
+        {d.by && <em className="by">Recorded by {d.by}, from outside Blot</em>}
         {d.source && <SourceLink source={d.source} />}
       </div>
       <Tip label="Remove">

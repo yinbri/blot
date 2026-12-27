@@ -122,6 +122,14 @@ type Desktop = {
   /** A run with only the part of its log that's new, and where in the log that part starts. */
   onRun: (fn: (run: Run, from?: number) => void) => void
   onMenu: (fn: (action: ProjectAction) => void) => void
+  /** What your own agent, working outside Blot, was seen doing or asks to change. */
+  onOutside: (
+    fn: (news: {
+      seen?: { who: string; did: string; at: number }
+      change?: { id: string; action: string; args: Record<string, unknown>; who: string }
+    }) => void,
+  ) => void
+  outsideDone: (id: string, result: { done: string; problem: string }) => Promise<void>
 }
 declare global {
   interface Window {

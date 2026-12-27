@@ -69,6 +69,11 @@ function Row({ task }: { task: Task }) {
         onChange={(e) => save({ title: e.target.value })}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
+      {task.by && (
+        <em className="by" title={`Added by ${task.by}, from outside Blot`}>
+          {task.by}
+        </em>
+      )}
       {task.source && <SourceLink source={task.source} />}
     </motion.li>
   )

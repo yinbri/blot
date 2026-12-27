@@ -93,9 +93,23 @@ export function blocksFrom(markdown: string): JSONContent[] {
     const line = lines[i]
     const fence = /^\s*(```|~~~)/.exec(line)?.[1]
     if (fence) {
+      // What follows the fence: the language, and maybe the file it's from and its first line.
+      const info = line.trim().slice(fence.length).trim()
+      const language = /^[\w+#-]{1,24}/.exec(info)?.[0]
+      const filename = /\bfilename=(?:"([^"]*)"|(\S+))/.exec(info)
+      const first = Number(/\bline=(\d{1,6})\b/.exec(info)?.[1])
+      const attrs = {
+        ...(language && { language }),
+        ...(filename && { filename: filename[1] ?? filename[2] }),
+        ...(first > 0 && { line: first }),
+      }
       const code: string[] = []
       while (++i < lines.length && !lines[i].trim().startsWith(fence)) code.push(lines[i])
-      out.push({ type: 'codeBlock', ...(code.join('\n') && { content: [{ type: 'text', text: code.join('\n') }] }) })
+      out.push({
+        type: 'codeBlock',
+        ...(Object.keys(attrs).length && { attrs }),
+        ...(code.join('\n') && { content: [{ type: 'text', text: code.join('\n') }] }),
+      })
       continue
     }
     if (!line.trim() || /^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) continue

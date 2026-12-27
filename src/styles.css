@@ -6081,6 +6081,43 @@
   }
 
   /* Attempts at one step: a tab each, saying who made it and how it stands. */
+  .doc-by,
+  em.by {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-style: normal;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .nav-visit {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 14px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .nav-visit i {
+    flex: none;
+    align-self: center;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+  }
+  .nav-visit b {
+    flex: none;
+    font-weight: 500;
+    color: var(--foreground);
+  }
+  .nav-visit span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .tries-tabs {
     display: flex;
     flex-wrap: wrap;

@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('desktop', {
   link: (url, more) => ipcRenderer.invoke('link', url, more),
   mobbin: (action, ask) => ipcRenderer.invoke('mobbin', action, ask),
   note: (action, ask) => ipcRenderer.invoke('note', action, ask),
+  council: (action, ask) => ipcRenderer.invoke('council', action, ask),
   onRun: (fn) => void ipcRenderer.on('run', (_e, state, from) => fn(state, from)),
   onMenu: (fn) => void ipcRenderer.on('menu', (_e, action) => fn(action)),
 })

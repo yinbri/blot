@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { runCommand } from './agents.mjs'
+import { readers, runCommand, tidyEvent } from './agents.mjs'
 
 const lines = (name) =>
   readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', name), 'utf8')
@@ -23,30 +23,72 @@ test('a check passes only when its command does', async (t) => {
   assert.notEqual((await run('surely-not-a-command-anywhere')).code, 0)
 })
 
-/* What the agents really send, recorded from real runs. The readers are built on these. */
+/* What the agents really send, recorded from real runs through Blot's own launch. The readers are checked against them. */
+const read = (provider, name) => {
+  const events = []
+  const got = {}
+  for (const e of lines(name)) readers[provider](e, (event) => events.push(tidyEvent(event, 'C:\\work')), got)
+  const agents = new Map()
+  for (const e of events.filter((e) => e.t === 'agent')) agents.set(e.id, { ...agents.get(e.id), ...e })
+  const ends = new Map(events.filter((e) => e.t === 'end').map((e) => [e.id, e]))
+  return { events, got, agents: [...agents.values()], starts: events.filter((e) => e.t === 'start'), ends }
+}
 
-test('Claude reports each subagent, and what it does, under the call that started it', () => {
-  const all = lines('claude-subagents.jsonl')
-  const started = all.filter((e) => e.type === 'system' && e.subtype === 'task_started')
-  assert.equal(started.length, 2)
-  for (const s of started) {
-    assert.equal(s.task_type, 'local_agent')
-    const child = all.filter((e) => e.parent_tool_use_id === s.tool_use_id)
-    assert.ok(child.some((e) => e.type === 'assistant' && e.message.content.some((b) => b.type === 'tool_use')))
-    assert.ok(child.some((e) => e.type === 'assistant' && e.message.content.some((b) => b.type === 'text')))
-    const ended = all.find((e) => e.subtype === 'task_notification' && e.task_id === s.task_id)
-    assert.equal(ended.status, 'completed')
+test('Claude: each subagent, what it was asked, what it did and what it reported', () => {
+  const { got, agents, starts, ends } = read('claude', 'claude-blot-subagents.jsonl')
+  assert.deepEqual(
+    agents.map((a) => [a.title, a.status, a.type]),
+    [
+      ['Add double function to math.mjs', 'done', 'general-purpose'],
+      ['Review test and check node', 'done', 'general-purpose'],
+    ],
+  )
+  for (const a of agents) {
+    assert.ok(a.prompt.length > 40)
+    assert.ok(a.steps > 0 && a.tokens > 0)
+    // The report itself, without the harness's words about who wrote it.
+    assert.ok(a.result && !a.result.includes('Subagent hand-back'))
+    assert.equal(ends.get(a.id).state, 'ok')
   }
-  // Subagents run in the background, so one job can end more than once. Only the last ending is the answer.
+  const [first, second] = agents
+  const did = (a) => starts.filter((s) => s.by === a.id).map((s) => s.kind)
+  assert.ok(did(first).includes('edit') && did(first).includes('said'))
+  assert.ok(did(second).includes('command'))
+  // A command that wasn't allowed says so, for a subagent as for the agent itself.
+  const commands = starts.filter((s) => s.kind === 'command')
+  assert.ok(commands.some((c) => ends.get(c.id).state === 'denied' && c.by === first.id))
+  assert.ok(commands.some((c) => ends.get(c.id).state === 'denied' && !c.by))
+  const ran = commands.find((c) => c.text === 'node --version')
+  assert.equal(ends.get(ran.id).state, 'ok')
+  assert.match(ends.get(ran.id).out, /^v\d+/)
+  // The answer is a tool call of its own; it's the answer, not something it did.
+  assert.ok(!starts.some((s) => /StructuredOutput/.test(s.text)))
+  assert.match(got.data.summary, /subagents/)
+  assert.ok(got.usage.out > 0 && got.usage.cached > 0 && got.usage.cost > 0)
+  assert.equal(got.problem, undefined)
+})
+
+test('Claude: subagents in the background end the job more than once, and the last ending counts', () => {
+  const all = lines('claude-subagents.jsonl')
   assert.ok(all.filter((e) => e.type === 'result').length > 1)
-  assert.equal(all.at(-1).type, 'result')
+  const { got, agents } = read('claude', 'claude-subagents.jsonl')
+  assert.deepEqual(
+    agents.map((a) => [a.status, a.background, a.result.includes('first line of')]),
+    [
+      ['done', true, true],
+      ['done', true, true],
+    ],
+  )
+  // What it cost is a running total, so it's the last one, not the sum.
+  assert.equal(got.usage.cost, all.at(-1).total_cost_usd)
 })
 
 test('Claude only offers a skill from a kit folder when slash commands are left on', () => {
   const offered = (name) => lines(name).find((e) => e.subtype === 'init').skills
   assert.deepEqual(offered('claude-skill-noslash.jsonl'), [])
   assert.ok(offered('claude-skill-slash.jsonl').includes('blot-kit:greeting-rule'))
-  assert.ok(lines('claude-skill-slash.jsonl').some((e) => e.message?.content?.some?.((b) => b.type === 'tool_use' && b.name === 'Skill')))
+  const { starts } = read('claude', 'claude-skill-slash.jsonl')
+  assert.ok(starts.some((s) => s.kind === 'tool' && s.text === 'Skill'))
 })
 
 test('a message sent to Claude while it works is heard in the same turn', () => {
@@ -55,13 +97,32 @@ test('a message sent to Claude while it works is heard in the same turn', () => 
   assert.match(all.at(-1).result, /BANANA/)
 })
 
-test('Codex says when a subagent starts and ends, but not what it does', () => {
-  const items = lines('codex-subagents.jsonl')
-    .filter((e) => e.type === 'item.completed')
-    .map((e) => e.item)
-  const spawned = items.filter((i) => i.type === 'collab_tool_call' && i.tool === 'spawn_agent')
-  assert.equal(spawned.length, 2)
-  assert.ok(spawned.every((i) => i.receiver_thread_ids.length === 1 && i.prompt === null))
-  assert.equal(items.filter((i) => i.type === 'sub_agent_activity' && i.kind === 'completed').length, 2)
-  assert.ok(!items.some((i) => i.type === 'command_execution'))
+test('Codex: its commands without the shell around them, and that subagents ran but not what they did', () => {
+  const { got, agents, starts, ends } = read('codex', 'codex-blot-subagents.jsonl')
+  assert.deepEqual(
+    agents.map((a) => [a.title, a.status, a.hidden]),
+    [
+      ['Subagent 1', 'done', true],
+      ['Subagent 2', 'done', true],
+    ],
+  )
+  const commands = starts.filter((s) => s.kind === 'command')
+  assert.ok(commands.length >= 3)
+  assert.ok(
+    commands.every((c) => !/pwsh\.exe|cmd\.exe/.test(c.text)),
+    commands.map((c) => c.text).join('\n'),
+  )
+  assert.ok(commands.some((c) => c.text === 'dir & type math.test.mjs'))
+  assert.ok(commands.some((c) => ends.get(c.id).state === 'failed'))
+  assert.equal(starts.filter((s) => s.kind === 'said').length, 1)
+  assert.match(got.data.summary, /double/)
+  assert.ok(got.usage.in > 0 && got.usage.out > 0)
+})
+
+test('what is shown loses the folder it works in, and is never longer than is any use', () => {
+  const e = tidyEvent({ t: 'start', kind: 'read', text: 'C:\\work\\src\\a.js' }, 'C:\\work')
+  assert.equal(e.text, 'src\\a.js')
+  assert.equal(tidyEvent({ t: 'start', kind: 'command', text: 'cat C:/work/a.js\n\n  | head' }, 'C:\\work').text, 'cat a.js | head')
+  assert.equal(tidyEvent({ t: 'end', out: 'x'.repeat(5000) }, 'C:\\work').out.length, 2001)
+  assert.equal(tidyEvent({ t: 'start', kind: 'said', text: 'One.\r\n\r\nTwo.' }, 'C:\\work').text, 'One.\n\nTwo.')
 })

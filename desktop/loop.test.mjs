@@ -504,10 +504,10 @@ describe('a session without a plan', () => {
   test('it changes the code, keeps what it did, and is ready to merge with no review', async (t) => {
     const { runs, begin, project, repo, calls } = setup(t, {
       write: [
-        ({ put, onDoing }) => {
-          onDoing({ kind: 'read', text: 'usage.mjs' })
-          onDoing({ kind: 'read', text: 'usage.mjs' })
-          onDoing({ kind: 'edit', text: 'usage.mjs' })
+        ({ put, onEvent }) => {
+          onEvent({ t: 'start', id: 'a', kind: 'read', text: 'usage.mjs' })
+          onEvent({ t: 'end', id: 'a', state: 'ok' })
+          onEvent({ t: 'start', id: 'b', kind: 'edit', text: 'usage.mjs' })
           put('usage.mjs', FIXED)
           return wrote('Zero no longer divides')
         },
@@ -529,9 +529,10 @@ describe('a session without a plan', () => {
         ['session', 'Zero no longer divides'],
       ],
     )
-    // The same thing twice in a row is one line.
+    // Each thing it did is there once, and what it finished says so.
+    assert.equal(state.log.find((l) => l.end)?.id, '1:a')
     assert.deepEqual(
-      state.log.filter((l) => l.kind !== 'note').map((l) => [l.kind, l.text]),
+      state.log.filter((l) => l.kind && l.kind !== 'note').map((l) => [l.kind, l.text]),
       [
         ['read', 'usage.mjs'],
         ['edit', 'usage.mjs'],

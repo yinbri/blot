@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -300,7 +300,9 @@ function claude({ model, effort, full, schema, session, dirs, check, tools }) {
       model,
       ...(model === 'haiku' ? [] : ['--effort', effort]),
       '--tools',
-      'Bash,Read,Edit,Write,Glob,Grep',
+      // Agent lets it hand parts of the job to subagents, which are held to this same list.
+      'Bash,Read,Edit,Write,Glob,Grep,Agent',
+      '--forward-subagent-text',
       '--permission-mode',
       full ? 'bypassPermissions' : 'acceptEdits',
       '--settings',
@@ -391,40 +393,168 @@ const parse = (text) => {
   }
 }
 
-/** What each tool says while it works, as one shape: something to show, or a piece of the answer. */
-const readers = {
-  claude(e, say, got) {
+/*
+ * What each tool says while it works, as one shape. Built on real runs, kept in desktop/fixtures.
+ *   { t: 'start', id, kind, text, by }  something began: a command, a read, an edit, its own words, a subagent
+ *   { t: 'end', id, state, out }        that thing finished: 'ok', 'failed' or 'denied', with what it printed
+ *   { t: 'agent', id, ... }             news of a subagent: its title, what it was asked, how far it is, its report
+ * `by` is the subagent that did it. The answer, the session and what was used are left in `got`.
+ */
+const textOf = (content) =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content
+          .filter((c) => c?.type === 'text')
+          .map((c) => c.text)
+          .join('\n')
+      : ''
+/** Codex wraps every command in the shell it picked. Only the command itself is worth showing. */
+const bare = (command = '') =>
+  command
+    .replace(/^\S+ -lc (['"]?)([\s\S]*)\1$/, '$2')
+    .replace(/^"[^"]*\\(?:pwsh|powershell|cmd)(?:\.exe)?" (?:-Command|\/c) (['"])([\s\S]*)\1$/i, '$2')
+/** The harness says who wrote a subagent's report before the report itself. */
+const report = (text) => text.replace(/^[\s\S]*?The report follows:\n/, '').replace(/^ {2}/gm, '')
+const ENDED = { completed: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped' }
+
+export const readers = {
+  claude(e, emit, got) {
     if (e.session_id) got.session = e.session_id
+    const by = e.parent_tool_use_id || undefined
+    got.tools ??= new Map()
+    got.denied ??= new Set()
     if (e.type === 'assistant')
-      for (const c of e.message?.content ?? []) {
-        if (c.type !== 'tool_use') continue
-        if (c.name === LOOK) say('look', c.input?.url)
-        else if (c.name === 'Bash') say('command', c.input?.command)
-        else if (c.input?.file_path) say(c.name === 'Read' ? 'read' : 'edit', c.input.file_path)
+      (e.message?.content ?? []).forEach((c, i) => {
+        if (c.type === 'text') return emit({ t: 'start', id: `${e.uuid}-${i}`, kind: 'said', text: c.text, by })
+        if (c.type !== 'tool_use' || c.name === 'StructuredOutput') return
+        const input = c.input ?? {}
+        const [kind, text] =
+          c.name === 'Agent' || c.name === 'Task'
+            ? ['agent', input.description]
+            : c.name === LOOK
+              ? ['look', input.url]
+              : c.name === 'Bash'
+                ? ['command', input.command]
+                : c.name === 'Read'
+                  ? ['read', input.file_path]
+                  : input.file_path
+                    ? ['edit', input.file_path]
+                    : c.name === 'Glob' || c.name === 'Grep'
+                      ? ['find', input.pattern]
+                      : ['tool', c.name.replace(/^mcp__(.+?)__/, '$1: ')]
+        got.tools.set(c.id, kind)
+        if (kind === 'agent')
+          emit({ t: 'agent', id: c.id, title: input.description, type: input.subagent_type, prompt: input.prompt, status: 'working', by })
+        emit({ t: 'start', id: c.id, kind, text: text || c.name, by })
+      })
+    if (e.type === 'user')
+      for (const c of Array.isArray(e.message?.content) ? e.message.content : []) {
+        if (c.type !== 'tool_result') continue
+        const kind = got.tools.get(c.tool_use_id)
+        // A subagent's own ending says more than the call that started it, and comes whether or not it ran in the background.
+        if (!kind || kind === 'agent') continue
+        const out = textOf(c.content)
+        emit({
+          t: 'end',
+          id: c.tool_use_id,
+          state: got.denied.has(c.tool_use_id) ? 'denied' : c.is_error ? 'failed' : 'ok',
+          ...((kind === 'command' || c.is_error) && out && { out }),
+        })
       }
+    if (e.type === 'system' && e.subtype === 'permission_denied') got.denied.add(e.tool_use_id)
+    // Only subagents: background commands and the like have tasks too.
+    if (e.type === 'system' && e.tool_use_id && got.tools.get(e.tool_use_id) === 'agent') {
+      const used = e.usage && { steps: e.usage.tool_uses, tokens: e.usage.total_tokens }
+      if (e.subtype === 'task_started')
+        emit({ t: 'agent', id: e.tool_use_id, type: e.subagent_type, ...(e.is_backgrounded && { background: true }) })
+      if (e.subtype === 'task_progress') emit({ t: 'agent', id: e.tool_use_id, ...used })
+      if (e.subtype === 'task_notification') {
+        const status = ENDED[e.status] ?? 'done'
+        emit({ t: 'agent', id: e.tool_use_id, status, result: report(e.summary ?? ''), ...used })
+        emit({ t: 'end', id: e.tool_use_id, state: status === 'done' ? 'ok' : 'failed' })
+      }
+    }
     if (e.type === 'result') {
+      // With subagents in the background there's one of these each time it stops. The last is the answer, and its totals cover them all.
       got.data = e.structured_output ?? parse(e.result)
-      if (e.is_error || e.subtype !== 'success') got.problem = String(e.result || e.errors?.[0] || e.subtype)
+      got.problem = e.is_error || e.subtype !== 'success' ? String(e.result || e.errors?.[0] || e.subtype) : undefined
+      const models = Object.values(e.modelUsage ?? {})
+      const sum = (key) => models.reduce((n, m) => n + (m[key] ?? 0), 0)
+      got.usage = {
+        in: sum('inputTokens') + sum('cacheCreationInputTokens'),
+        cached: sum('cacheReadInputTokens'),
+        out: sum('outputTokens'),
+        cost: e.total_cost_usd ?? 0,
+      }
     }
   },
-  codex(e, say, got) {
+  codex(e, emit, got) {
     if (e.type === 'thread.started') got.session = e.thread_id
-    if (e.type === 'item.started' && e.item?.type === 'command_execution')
-      say('command', e.item.command?.replace(/^\S+ -lc (['"]?)([\s\S]*)\1$/, '$2'))
-    if (e.type === 'item.started' && e.item?.type === 'mcp_tool_call')
-      say('look', (typeof e.item.arguments === 'string' ? parse(e.item.arguments) : e.item.arguments)?.url)
-    if (e.type === 'item.completed' && e.item?.type === 'file_change') for (const c of e.item.changes ?? []) say('edit', c.path)
-    if (e.type === 'item.completed' && e.item?.type === 'agent_message') got.data = parse(e.item.text) ?? got.data
+    const item = e.item ?? {}
+    const began = e.type === 'item.started'
+    const ended = e.type === 'item.completed'
+    if (item.type === 'command_execution') {
+      if (began) emit({ t: 'start', id: item.id, kind: 'command', text: bare(item.command) })
+      if (ended) emit({ t: 'end', id: item.id, state: item.exit_code === 0 ? 'ok' : 'failed', out: item.aggregated_output })
+    }
+    if (item.type === 'mcp_tool_call') {
+      const url = (typeof item.arguments === 'string' ? parse(item.arguments) : item.arguments)?.url
+      const ours = item.server === 'blot' && url
+      if (began) emit({ t: 'start', id: item.id, kind: ours ? 'look' : 'tool', text: ours ? url : `${item.server}: ${item.tool}` })
+      if (ended) emit({ t: 'end', id: item.id, state: item.status === 'failed' || item.error ? 'failed' : 'ok' })
+    }
+    if (ended && item.type === 'web_search') emit({ t: 'start', id: item.id, kind: 'tool', text: `Web search: ${item.query ?? ''}` })
+    if (ended && item.type === 'file_change')
+      (item.changes ?? []).forEach((c, i) => {
+        emit({ t: 'start', id: `${item.id}-${i}`, kind: 'edit', text: c.path })
+        emit({ t: 'end', id: `${item.id}-${i}`, state: item.status === 'failed' ? 'failed' : 'ok' })
+      })
+    if (ended && item.type === 'agent_message') {
+      // What it says along the way is marked as that; anything else is the answer.
+      if (item.phase === 'commentary') emit({ t: 'start', id: item.id, kind: 'said', text: item.text })
+      else got.data = parse(item.text) ?? got.data
+    }
+    // Codex says a subagent started and that one finished, but not its name, what it was asked or what it did.
+    got.agents ??= []
+    if (ended && item.type === 'collab_tool_call' && item.tool === 'spawn_agent')
+      for (const id of item.receiver_thread_ids ?? []) {
+        got.agents.push(id)
+        emit({ t: 'agent', id, title: `Subagent ${got.agents.length}`, status: 'working', hidden: true })
+        emit({ t: 'start', id, kind: 'agent', text: `Subagent ${got.agents.length}` })
+      }
+    const finish = (id) => {
+      emit({ t: 'agent', id, status: 'done' })
+      emit({ t: 'end', id, state: 'ok' })
+    }
+    // Nor which one finished, so they're ticked off in the order they started.
+    if (ended && item.type === 'sub_agent_activity' && item.kind === 'completed' && got.agents.length) finish(got.agents.shift())
+    if (e.type === 'turn.completed') {
+      got.agents.splice(0).forEach(finish)
+      const u = e.usage ?? {}
+      got.usage = {
+        in: (u.input_tokens ?? 0) - (u.cached_input_tokens ?? 0),
+        cached: u.cached_input_tokens ?? 0,
+        out: u.output_tokens ?? 0,
+        cost: 0,
+      }
+    }
     if (e.type === 'turn.failed') got.problem = e.error?.message ?? 'It stopped early'
     if (e.type === 'error') got.warning = e.message
   },
-  gemini(e, say, got) {
+  gemini(e, emit, got) {
     const step = e.step_update
     got.session = e.conversation_id ?? step?.conversation_id ?? e.result?.conversation_id ?? got.session
     if (step?.step_type === 'tool' && step.state === 'ACTIVE') {
       const p = step.tool_info?.parameters ?? {}
       const command = p.command ?? p.CommandLine
-      say(command ? 'command' : 'read', command ?? p.path ?? p.file_path ?? step.tool_name)
+      got.steps = (got.steps ?? 0) + 1
+      emit({
+        t: 'start',
+        id: `step-${got.steps}`,
+        kind: command ? 'command' : 'read',
+        text: command ?? p.path ?? p.file_path ?? step.tool_name,
+      })
     }
     if (e.result) {
       got.data = e.result.structured_output ?? parse(e.result.response)
@@ -432,6 +562,25 @@ const readers = {
     }
   },
 }
+
+/** Paths lose the folder it's working in, and nothing is longer than there's any use showing. */
+export function tidyEvent(e, cwd) {
+  const here = (text) =>
+    String(text)
+      .replaceAll(cwd + path.sep, '')
+      .replaceAll(cwd.replaceAll('\\', '/') + '/', '')
+  const cut = (text, most) => (text.length > most ? `${text.slice(0, most)}…` : text)
+  const lines = (text, most) => cut(here(text).replace(/\r\n?/g, '\n').trim(), most)
+  const out = { ...e }
+  if (out.text !== undefined) out.text = out.kind === 'said' ? lines(out.text, 4000) : cut(here(out.text).replace(/\s+/g, ' ').trim(), 300)
+  if (out.title !== undefined) out.title = cut(String(out.title).replace(/\s+/g, ' ').trim(), 120)
+  if (out.out !== undefined) out.out = lines(out.out, 2000)
+  if (out.prompt !== undefined) out.prompt = lines(out.prompt ?? '', 4000)
+  if (out.result !== undefined) out.result = lines(out.result, 6000)
+  return out
+}
+/** The kinds worth a line of their own while they're happening. */
+const LIVE = ['command', 'edit', 'read', 'look', 'find', 'tool']
 
 /**
  * Gives one agent one job in one folder and waits for its answer.
@@ -454,6 +603,7 @@ export async function askAgent({
   minutes = 30,
   signal,
   onDoing,
+  onEvent,
 }) {
   if (!PROVIDERS[provider] || !/^[\w.-]+$/.test(model) || !EFFORTS.includes(effort)) throw new Error('That model can’t be used')
   if (session && !/^[\w-]+$/.test(session)) session = undefined
@@ -477,15 +627,12 @@ export async function askAgent({
     tools,
   })
   const got = {}
-  const say = (kind, text) =>
-    text &&
-    onDoing?.({
-      kind,
-      text: String(text)
-        .replaceAll(cwd + path.sep, '')
-        .replace(/\s+/g, ' ')
-        .slice(0, 200),
-    })
+  const emit = (event) => {
+    if (event.t === 'start' && !event.text?.trim()) return
+    const e = tidyEvent(event, cwd)
+    onEvent?.(e)
+    if (e.t === 'start' && LIVE.includes(e.kind)) onDoing?.({ kind: e.kind, text: e.text.slice(0, 200) })
+  }
   const env = {
     ...(await userEnv()),
     TMPDIR: temp,
@@ -500,8 +647,10 @@ export async function askAgent({
     signal,
     timeout: minutes * 60_000,
     onLine: (line) => {
+      // For recording what an agent really sends, to build tests on.
+      if (process.env.BLOT_RECORD) appendFileSync(path.join(process.env.BLOT_RECORD, `${provider}.jsonl`), line + '\n')
       const event = parse(line)
-      if (event && typeof event === 'object') readers[provider](event, say, got)
+      if (event && typeof event === 'object') readers[provider](event, emit, got)
     },
   })
   if (signal?.aborted) throw new Error('Stopped')
@@ -513,7 +662,7 @@ export async function askAgent({
         400,
       ),
     )
-  return { data: got.data, session: got.session }
+  return { data: got.data, session: got.session, usage: got.usage }
 }
 
 /* ---- Commands Blot runs itself ---- */

@@ -287,13 +287,13 @@ export class Run {
     this.copies = new Copies({ repo, folder, branch: this.state.branch, signal: this.#stopper.signal })
   }
 
-  #set(patch) {
+  #set(patch, logged = true) {
     const { state } = this
     const now = Date.now()
     patch = { ...patch }
-    // Everything it did, kept in order, so the session can show its work afterwards.
-    // It only ever grows, so what's new can be saved and shown without sending the rest again.
-    if (patch.doing?.text) {
+    // Everything Blot itself did, kept in order with what the agents did, so the session can show its work afterwards.
+    // The log only ever grows, so what's new can be saved and shown without sending the rest again.
+    if (logged && patch.doing?.text) {
       const log = (state.log ??= [])
       const last = log.at(-1)
       if ((last?.kind !== patch.doing.kind || last.text !== patch.doing.text) && log.length < MAX_LOG) log.push({ ...patch.doing, at: now })
@@ -307,6 +307,45 @@ export class Run {
     }
     Object.assign(state, patch)
     this.onChange(state)
+  }
+  /** What an agent reports as it works: each thing it starts and finishes, and news of its subagents. */
+  #asks = 0
+  #event(role, ask, e) {
+    const { state } = this
+    const at = Date.now()
+    // Codex numbers its items from nothing each time it's asked, so each asking gets a mark of its own.
+    const id = `${ask}:${e.id}`
+    const by = e.by && `${ask}:${e.by}`
+    const log = (state.log ??= [])
+    if (e.t === 'agent') {
+      const { t: _t, id: _id, by: _by, ...news } = e
+      const agents = (state.agents ??= [])
+      let agent = agents.find((a) => a.id === id)
+      if (!agent && agents.length < 200) agents.push((agent = { id, role, at, status: 'working', ...(by && { by }) }))
+      if (!agent) return
+      Object.assign(agent, news)
+      if (agent.status !== 'working') agent.ended ??= at
+      return this.onChange(state)
+    }
+    if (log.length >= MAX_LOG) return
+    if (e.t === 'end') log.push({ at, id, end: e.state, ...(e.out && { out: e.out }) })
+    else log.push({ at, id, kind: e.kind, text: e.text, role, ...(by && { by }) })
+    // Its own words aren't something it's doing, and a subagent is shown by what it does.
+    if (e.t === 'start' && !['said', 'agent'].includes(e.kind))
+      return this.#set({ doing: { kind: e.kind, text: e.text.slice(0, 200) } }, false)
+    this.onChange(state)
+  }
+  /** Whatever a subagent was doing when its agent stopped, it isn't doing now. */
+  #rest(ask, status) {
+    for (const a of this.state.agents ?? [])
+      if (a.id.startsWith(`${ask}:`) && a.status === 'working') Object.assign(a, { status, ended: Date.now() })
+  }
+  #used(role, job, usage) {
+    if (!usage) return
+    const all = { ...this.state.usage }
+    const was = all[role] ?? { in: 0, cached: 0, out: 0, cost: 0 }
+    all[role] = { provider: job.provider, ...Object.fromEntries(['in', 'cached', 'out', 'cost'].map((k) => [k, was[k] + (usage[k] ?? 0)])) }
+    this.#set({ usage: all })
   }
   #stage = (name, state, note = '') =>
     this.#set({ stages: { ...this.state.stages, [name]: { state, note } }, ...(state === 'working' ? {} : { doing: null }) })
@@ -388,8 +427,13 @@ export class Run {
           links: linksIn(this.spec.goal, this.spec.notes, ...(this.state.talk ?? []).filter((t) => t.from === 'me').map((t) => t.text)),
           taken: (picture, url) => this.#keepShot(role, picture, url),
         })) ?? ''
+      const ask = ++this.#asks
       try {
-        const { data, session: next } = await this.ask({
+        const {
+          data,
+          session: next,
+          usage,
+        } = await this.ask({
           ...job,
           ...copyOf,
           tools,
@@ -400,12 +444,15 @@ export class Run {
           pictures: role === 'write' ? this.spec.pictures : [],
           check: this.spec.check,
           signal: this.#stopper.signal,
-          onDoing: (doing) => this.#set({ doing }),
+          onEvent: (e) => this.#event(role, ask, e),
         })
+        this.#rest(ask, 'done')
+        this.#used(role, job, usage)
         this.#sessions[role] = next
         if (this.state.saved) this.state.saved.sessions = { ...this.#sessions }
         return data
       } catch (error) {
+        this.#rest(ask, 'stopped')
         if (this.#stopper.signal.aborted) throw error
         await this.#wait({ kind: 'retry', role, text: error.message })
       } finally {

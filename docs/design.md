@@ -39,13 +39,13 @@
 
 ## Blot
 
-A drop of ink with legs, drawn in code in `src/components/blot/sprite.ts`. No image files.
+A small violet octopus with arms that curl at the ends, drawn in code in `src/components/blot/sprite.ts`. No image files. The bots he hands work to are nine other sea animals from the same file: a session shows a crab for a bug, a whale for a feature and a fish for anything small, in the colour of whoever makes its model, and each council temper has an animal of its own.
 
 | Mood     | When                                                       |
 | -------- | ---------------------------------------------------------- |
 | idle     | Waiting. Breathes, blinks, and its eyes follow the pointer |
-| thinking | Searching your notes. Ink drips upward                     |
-| writing  | Answering. Scribbles with a pencil                         |
+| thinking | Searching your notes. Looks up, from side to side          |
+| writing  | Answering. Looks down and lets out a little ink            |
 | happy    | You kept a suggestion. Hops                                |
 | asleep   | Nothing has happened for 45 seconds                        |
 

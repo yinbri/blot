@@ -75,6 +75,7 @@ Not everything needs a plan. In Build, press **New session** and say what you wa
 - **What you see.** What the agent said and did, each subagent it started, and what it used. A panel beside it shows the changes as a diff, the session's files, and its details.
 - **A browser for agents.** An agent can open the page it's working on, click and type in it, look at the result and fix what's off, the way it would in its own desktop app.
 - **Beside a note.** Keep a session open next to what you're writing.
+- **Your call on reach.** _Work alone_ is the default: a copy, no internet. _Ask me_ stops after each change, and on Windows asks before each command. _With my setup_ runs Claude Code with your own skills, hooks and tools. _Full access_ lifts the limits for one session.
 - **Hand over.** Carry a finished session on in Claude Code or Codex, with the same conversation. Your own Claude Code or Codex can also read a project's notes and plans.
 - **Several at once.** Up to three sessions work at the same time, each in its own copy. Merges go in one at a time.
 - **Attempts.** A plan step can be tried two or three ways at once, by different agents. You compare them and keep one.
@@ -148,6 +149,7 @@ This is an early personal project. So far it has been used on a Mac and on Windo
 - opening a pull request on GitHub from the app
 - signing in to Mobbin
 - a session with Worktree off, or a team session, started from the app's window (both have run for real on Windows through the same agent loop, without the window)
+- _With my setup_ and command approvals from the app's window (both ran for real through the same code on Windows, without the window)
 - carrying a session on in Claude Code or Codex from the app's window, and the command that lets them read your notes when Blot is installed (it works when Blot is run from its source)
 - an agent using the browser in a real session (the window itself has been driven for real on Windows: clicks, typing, Enter, links)
 - several attempts at one step (two sessions at once have run for real on Windows through the same loop; the tabs that compare attempts haven't been used yet)

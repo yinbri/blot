@@ -99,6 +99,11 @@ A finished session can be picked up in the agent's own program. In the session's
 
 Claude Code and Codex, run by you outside Blot, can read a project's notes, plans, board, tasks and decisions. In **Settings**, choose **Copy the command for Claude Code** (or Codex) and paste it in a terminal once. Blot doesn't run it and doesn't touch their settings; their own `mcp remove` takes it out again. What they get is read-only: nothing in the project is changed from outside the app.
 
+### What's left to the agents' own apps
+
+- **Cloud sessions.** Claude Code can run a session in the cloud, but its work never lands in a copy on your computer, so Blot would have nothing to prove or merge. Use **Carry on in Claude Code** and start one from there.
+- **Codex's app server.** OpenAI's newer way to embed Codex can't yet be told to leave out your own Codex settings and rules, which Blot relies on to keep a session boxed in. Blot keeps using `codex exec` until it can.
+
 ### Several at once
 
 Up to three sessions can work at the same time, each in a copy of its own. Start another while one is working, and switch between them in the sidebar. A few things still take turns, so they can't trip each other up:
@@ -133,6 +138,8 @@ If your code is on GitHub, a finished step also has a **Pull request** button. A
 - An agent may hand part of its job to subagents (Claude needs Claude Code 2.1.211 or newer). They work in the same copy under the same limits. For Claude's, the session shows what each was asked, what it did and what it reported. Codex only says that a subagent started and finished.
 - **Full access** lifts those limits for the writer. It's never remembered from one step to the next.
 - Copies are kept in `~/.blot/copies` and removed when you merge or discard.
+- **Ask me, on Windows.** Agents there can't be boxed in, so normally a writer can't run commands at all. With **Ask me**, a Claude writer puts each command it wants to you: **Run it** or **Skip it**. One you allow runs without limits on what it can reach. No answer in half an hour, or stopping the session, counts as no.
+- **With my setup.** A Claude writer runs as you have Claude Code set up: your own settings, skills, hooks, plugins and tools, and whatever those allow or reach. The skill it used is shown in the session. Blot can't keep your tools off the internet, so this is chosen per session and never remembered. Reviewers, testers and other agents still work alone.
 - On Windows, your check runs without these limits, and you're asked before anything a reviewer wrote is run.
 
 Gemini and the Windows version of this are built from the documentation and haven't been run yet.

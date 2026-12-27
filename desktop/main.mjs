@@ -6,6 +6,8 @@ import os from 'node:os'
 import { shells, start, status } from './agents.mjs'
 import { Camera } from './camera.mjs'
 import { browser, Eyes, looker } from './eyes.mjs'
+import { Outside } from './outside.mjs'
+import { randomUUID } from 'node:crypto'
 import { fromBrowser, Project } from './files.mjs'
 import { readLink } from './links.mjs'
 import { Mobbin } from './mobbin.mjs'
@@ -131,6 +133,20 @@ async function importCopy() {
 /* ---- Code and agents ---- */
 const camera = new Camera()
 const eyes = new Eyes(looker({ camera }), browser({ camera }))
+// What your own Claude Code or Codex asks to change from outside. The page makes each change; this only passes it on.
+const asked = new Map()
+const outside = new Outside({
+  project: () => settings.dir,
+  seen: (who) => win?.webContents.send('outside', { seen: who }),
+  change: (action, args, who) =>
+    new Promise((ok, no) => {
+      if (!win || win.isDestroyed()) return no(new Error('Blot has no window open, so nothing was changed'))
+      const id = randomUUID()
+      const timer = setTimeout(() => (asked.delete(id), no(new Error('Blot didn’t make the change in time. Nothing was changed'))), 10_000)
+      asked.set(id, { ok, no, timer })
+      win.webContents.send('outside', { change: { id, action, args, who } })
+    }),
+})
 const runs = new Runs({
   eyes,
   home:
@@ -317,6 +333,14 @@ function listen() {
   handle('agents', status)
   handle('code', (pick) => (pick === true ? pickCode() : typeof pick === 'string' ? chooseCode(pick) : code()))
   handle('branches', () => runs.branches(settings.code[settings.dir]))
+  handle('outside-done', (id, result) => {
+    const waiting = asked.get(id)
+    if (!waiting) return
+    asked.delete(id)
+    clearTimeout(waiting.timer)
+    if (result?.problem) waiting.no(new Error(String(result.problem)))
+    else waiting.ok(String(result?.done ?? 'Done'))
+  })
   handle('openers', openers)
   // The command that lets your own Claude Code or Codex read this project's notes. Blot never runs it or
   // touches their settings: you paste it yourself, and their own `mcp remove` takes it out again.
@@ -537,7 +561,7 @@ else {
     leaving = true
     void runs.stopAll().finally(() => app.quit())
   })
-  app.on('will-quit', () => (noteAgent.stop(), lead.stop(), mobbin.cancel(), eyes.stop()))
+  app.on('will-quit', () => (noteAgent.stop(), lead.stop(), mobbin.cancel(), eyes.stop(), outside.stop()))
   app.on('window-all-closed', () => !mac && app.quit())
   void app.whenReady().then(() => {
     readSettings()
@@ -553,6 +577,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((_contents, permission, done) => done(allowed(permission)))
     session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowed(permission))
     listen()
+    void outside.start().catch(() => {})
     buildMenu()
     createWindow()
     app.on('activate', () => !win && createWindow())

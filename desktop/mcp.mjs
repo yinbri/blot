@@ -1,11 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { Project } from './files.mjs'
-import { fromHtml } from './links.mjs'
+import { fromHtml, plain } from './links.mjs'
+import { linkFile } from './outside.mjs'
 
 /**
- * A project's notes, plans, board, tasks and decisions, for your own Claude Code or Codex to read.
- * It runs only when one of them starts it, reads the project's folder and nothing else, and changes nothing:
- * the app is the only thing that writes there.
+ * A project's notes, plans, board, tasks and decisions, for your own Claude Code or Codex.
+ * It runs only when one of them starts it. Reading comes straight from the project's folder and works
+ * with Blot closed. It never writes a file: a change is asked of the open app, which makes it the way
+ * your own typing would, and refuses when that project isn't the one open.
  *
  *   node desktop/mcp.mjs <project folder>
  */
@@ -25,6 +28,41 @@ const text = (html, most = 40_000) =>
     // One line each for the items of a list.
   ).replace(/\n+(?=(\[[ x]\]|-) )/g, '\n')
 const when = (ms) => (Number(ms) ? new Date(Number(ms)).toISOString().slice(0, 10) : '')
+
+/** Asks the open app. Nothing is waited on for long, and nothing here ever throws for want of the app. */
+async function knock(dir, where, more) {
+  let link
+  try {
+    link = JSON.parse(readFileSync(linkFile(), 'utf8'))
+  } catch {
+    return { problem: 'Blot isn’t open, so nothing can be changed. Open this project in Blot, then try again. Reading still works.' }
+  }
+  try {
+    const res = await fetch(`http://127.0.0.1:${Number(link.port)}/${where}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${link.key}` },
+      body: JSON.stringify({ project: dir, ...more }),
+      signal: AbortSignal.timeout(where === 'seen' ? 1500 : 15_000),
+    })
+    if (!res.ok) throw new Error()
+    return await res.json()
+  } catch {
+    return { problem: 'Blot didn’t answer, so nothing was changed. Check it’s open on this project, then try again.' }
+  }
+}
+const words = { type: 'string' }
+const change = (dir, action, description, properties, required) => ({
+  description: `${description} The change is made by the open Blot app and marked as yours; it needs this project to be open there.`,
+  inputSchema: { type: 'object', properties, required, additionalProperties: false },
+  changes: true,
+  run: async (args, client) => {
+    // Plain words only, with anything you couldn't see taken out.
+    const clean = Object.fromEntries(Object.entries(args).map(([k, v]) => [k, typeof v === 'string' ? plain(v, 40_000) : v]))
+    const { done, problem } = await knock(dir, 'change', { action, args: clean, client })
+    if (problem) throw new Error(problem)
+    return done
+  },
+})
 
 export function tools(dir) {
   const read = () => {
@@ -128,22 +166,72 @@ export function tools(dir) {
         return items.length ? items.join('\n') : 'The board is empty.'
       },
     },
+    add_note: change(
+      dir,
+      'add_note',
+      'Adds a new note: a plan you made, a decision record, what you found out, or a write-up of what was done and why. Write it in Markdown: headings, lists, [ ] boxes and fenced code. A code fence may name its file and first line, as in ```ts filename="src/a.ts" line=12.',
+      {
+        title: text,
+        text,
+        inside: { type: 'string', description: 'Optional: the id or exact title of the note or piece of work to put it in.' },
+      },
+      ['title', 'text'],
+    ),
+    append_to_note: change(
+      dir,
+      'append_to_note',
+      'Adds to the end of an existing note, by its id or exact title. Nothing already there is changed.',
+      { id: words, text: words },
+      ['id', 'text'],
+    ),
+    add_task: change(
+      dir,
+      'add_task',
+      'Adds a task to the project.',
+      { title: words, status: { type: 'string', enum: ['idea', 'next', 'doing', 'done'] } },
+      ['title'],
+    ),
+    set_task_status: change(
+      dir,
+      'set_task_status',
+      'Moves a task, found by its exact title, to idea, next, doing or done.',
+      { title: words, status: { type: 'string', enum: ['idea', 'next', 'doing', 'done'] } },
+      ['title', 'status'],
+    ),
+    add_decision: change(
+      dir,
+      'add_decision',
+      'Records a decision: what was decided, why, and what was turned down.',
+      { title: words, why: words, rejected: words },
+      ['title', 'why'],
+    ),
+    tick_step: change(
+      dir,
+      'tick_step',
+      'Ticks one box in a plan, or every box of one step. Give the plan by id or exact title, the step by its number as read_note shows them, and optionally the exact words of one box.',
+      { plan: words, step: { type: 'integer', minimum: 1 }, box: words },
+      ['plan', 'step'],
+    ),
   }
 }
 
-/** Answers one message of the protocol, or nothing for a notice. */
-export function answer(ask, has) {
+/** Answers one message of the protocol, or nothing for a notice. `told` hears who came and what they did. */
+export async function answer(ask, has, told = () => {}, state = {}) {
   if (ask?.id === undefined) return null
   const reply = (more) => ({ jsonrpc: '2.0', id: ask.id, ...more })
-  if (ask.method === 'initialize')
+  if (ask.method === 'initialize') {
+    state.client = NAMES[ask.params?.clientInfo?.name] ?? String(ask.params?.clientInfo?.name ?? '').slice(0, 40)
+    told(state.client, 'Connected')
     return reply({
       result: {
         protocolVersion: ask.params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
-        serverInfo: { name: 'blot', version: '1' },
-        instructions: 'Read-only: the person’s notes, plans, board, tasks and decisions from their Blot project.',
+        serverInfo: { name: 'blot', version: '2' },
+        instructions:
+          'The person’s notes, plans, board, tasks and decisions from their Blot project. Read freely. Save plans, decisions and what you found out here rather than in files in the repository. Changes only work while the project is open in Blot.',
       },
     })
+  }
   if (ask.method === 'ping') return reply({ result: {} })
   if (ask.method === 'tools/list')
     return reply({
@@ -152,22 +240,36 @@ export function answer(ask, has) {
           name,
           description: t.description,
           inputSchema: t.inputSchema,
-          annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+          annotations: { readOnlyHint: !t.changes, destructiveHint: false, idempotentHint: !t.changes, openWorldHint: false },
         })),
       },
     })
   const tool = ask.method === 'tools/call' && Object.hasOwn(has, ask.params?.name) ? has[ask.params.name] : null
   if (!tool) return reply({ error: { code: -32601, message: 'There’s no such tool here' } })
   try {
-    return reply({ result: { content: [{ type: 'text', text: String(tool.run(ask.params.arguments ?? {})).slice(0, 100_000) }] } })
+    const said = String(await tool.run(ask.params.arguments ?? {}, state.client)).slice(0, 100_000)
+    // The app hears of changes itself. Reads are told here, and never waited for.
+    if (!tool.changes) told(state.client, SAID[ask.params.name] ?? 'Read the project')
+    return reply({ result: { content: [{ type: 'text', text: said }] } })
   } catch (error) {
     return reply({ result: { content: [{ type: 'text', text: String(error.message).slice(0, 2000) }], isError: true } })
   }
 }
+const NAMES = { 'claude-code': 'Claude Code', 'codex-mcp-client': 'Codex', codex: 'Codex' }
+const SAID = {
+  list_notes: 'Listed the notes',
+  read_note: 'Read a note',
+  search_notes: 'Searched the notes',
+  list_tasks: 'Read tasks and decisions',
+  read_board: 'Read the board',
+}
 
 // Started as a program: one message a line, in and out.
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replaceAll('\\', '/').split('/').pop()) && process.argv[2]) {
-  const has = tools(process.argv[2])
+  const dir = process.argv[2]
+  const has = tools(dir)
+  const state = {}
+  const told = (client, did) => void knock(dir, 'seen', { client, did })
   createInterface({ input: process.stdin }).on('line', (line) => {
     let ask
     try {
@@ -175,7 +277,6 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replaceAll('\\',
     } catch {
       return
     }
-    const out = answer(ask, has)
-    if (out) process.stdout.write(`${JSON.stringify(out)}\n`)
+    void answer(ask, has, told, state).then((out) => out && process.stdout.write(`${JSON.stringify(out)}\n`))
   })
 }

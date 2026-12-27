@@ -209,6 +209,8 @@ export async function status() {
 
 /* ---- One job for one agent ---- */
 const PRIVATE = [
+  // The key to changing your notes from outside. An agent Blot runs has no business with it.
+  '.blot',
   '.ssh',
   '.aws',
   '.gnupg',

@@ -23,4 +23,6 @@ contextBridge.exposeInMainWorld('desktop', {
   note: (action, ask) => ipcRenderer.invoke('note', action, ask),
   onRun: (fn) => void ipcRenderer.on('run', (_e, state, from) => fn(state, from)),
   onMenu: (fn) => void ipcRenderer.on('menu', (_e, action) => fn(action)),
+  onOutside: (fn) => void ipcRenderer.on('outside', (_e, news) => fn(news)),
+  outsideDone: (id, result) => ipcRenderer.invoke('outside-done', id, result),
 })

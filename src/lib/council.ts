@@ -73,7 +73,12 @@ const earlier = (council: Council) =>
   council.turns
     .filter((t) => t.verdict)
     .slice(-4)
-    .map((t) => `They asked: ${t.question}\nThe council said: ${t.verdict!.recommendation} ${t.verdict!.because}`)
+    // The chair's own question goes along, or an answer to it would reach members who never heard it asked.
+    .map(
+      (t) =>
+        `They asked: ${t.question}\nThe council said: ${t.verdict!.recommendation} ${t.verdict!.because}` +
+        (t.verdict!.ask ? `\nThe council then asked them: ${t.verdict!.ask}` : ''),
+    )
     .join('\n\n')
 const decided = () =>
   getState()

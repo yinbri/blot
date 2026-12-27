@@ -151,7 +151,7 @@ This is an early personal project. So far it has been used on a Mac and on Windo
 - a session with Worktree off, or a team session, started from the app's window (both have run for real on Windows through the same agent loop, without the window)
 - _With my setup_ and command approvals from the app's window (both ran for real through the same code on Windows, without the window: a refusal, a yes after four minutes, and a skill loaded)
 - carrying a session on in Claude Code or Codex from the app's window, and the command that lets them read your notes when Blot is installed (it works when Blot is run from its source)
-- an agent using the browser in a real session (the window itself has been driven for real on Windows: clicks, typing, Enter, links)
+- the browser from the app's window (a real Claude session on Windows did fix a button, open its page, click twice and read the result through the same code)
 - several attempts at one step (two sessions at once have run for real on Windows through the same loop; the tabs that compare attempts haven't been used yet)
 
 On Windows, an agent that isn't given full access can edit files but can't run commands.

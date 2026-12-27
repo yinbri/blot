@@ -52,7 +52,7 @@ Each step runs in its own copy of your code. A problem raised in review only cou
 
 ### Quick sessions
 
-Not everything needs a plan. In Build, press **New session**, say what you want, and an agent works on it in a copy of your code. Run it alone, or as a team with a reviewer and a tester. Keep it open beside a note while you write.
+Not everything needs a plan. In Build, press **New session**, say what you want, and an agent works on it in a copy of your code, or, with Worktree off, in your folder itself with an Undo for each turn. Run it alone, or as a team with a reviewer and a tester. Keep it open beside a note while you write.
 
 ### A board for what inspires you
 

@@ -205,7 +205,7 @@ describe('the loop', { concurrency: 3 }, () => {
     const { state, done } = begin()
     await until(() => state.asking)
     assert.match(state.asking.text, /limit/)
-    assert.throws(() => begin(), /still running/)
+    assert.throws(() => begin(), /already running/)
     runs.answer(state.id, 'continue', job('codex'))
     await until(() => calls.length === 3)
     assert.equal(calls[1].provider, 'codex')
@@ -814,4 +814,155 @@ test('what a run did is kept in a file of its own, and found again', async (t) =
   await again.discard(project, state.id)
   assert.ok(!existsSync(file(state.id, 'log.jsonl')))
   assert.deepEqual(again.list(project).find((r) => r.id === state.id).log, [])
+})
+
+describe('several at once', () => {
+  const quick = (goal, more = {}) => ({
+    quick: true,
+    plan: undefined,
+    step: undefined,
+    title: '',
+    check: undefined,
+    goal,
+    jobs: { write: job('claude') },
+    ...more,
+  })
+  /** Something to wait on, and to let go of. */
+  const gate = () => {
+    let open
+    const wait = new Promise((ok) => (open = ok))
+    return { wait, open }
+  }
+  /** A writer that makes the file its message names, once it's let go or stopped. */
+  const writer = (gates) =>
+    Array(8).fill(async ({ put, prompt, signal }) => {
+      const name = /\b(alpha|beta|gamma|delta)\b/.exec(prompt)[1]
+      await Promise.race([gates[name]?.wait, new Promise((_, no) => signal?.addEventListener('abort', () => no(new Error('Stopped'))))])
+      put(`${name}.txt`, name)
+      return wrote(`Made ${name}`)
+    })
+
+  test('each works in a copy of its own, one ending leaves the others going, and a merge marks the rest as behind', async (t) => {
+    const gates = { alpha: gate(), beta: gate() }
+    const { runs, begin, project, repo, calls } = setup(t, { write: writer(gates) })
+    const a = begin(quick('Make alpha'))
+    const b = begin(quick('Make beta'))
+    await until(() => calls.length === 2)
+    assert.notEqual(calls[0].cwd, calls[1].cwd)
+    assert.throws(() => runs.tell(project, a.state.id, ''), /Write a message/)
+    gates.alpha.open()
+    await a.done
+    assert.equal(a.state.status, 'ready')
+    // The other is still working, and can still be talked to and stopped.
+    assert.equal(b.state.status, 'running')
+    assert.ok(runs.busy)
+    await assert.rejects(runs.discard(project, b.state.id), /Stop it first/)
+    await runs.merge(project, a.state.id)
+    assert.equal(readFileSync(path.join(repo, 'alpha.txt'), 'utf8'), 'alpha')
+    // It started from the code as it was before that merge.
+    assert.equal(b.state.behind, true)
+    gates.beta.open()
+    await b.done
+    assert.equal(b.state.status, 'ready')
+    assert.ok(!runs.busy)
+    // Two merges asked for together go in one after the other.
+    await Promise.all([runs.merge(project, b.state.id), assert.rejects(runs.merge(project, b.state.id), /finished/)])
+    assert.equal(readFileSync(path.join(repo, 'beta.txt'), 'utf8'), 'beta')
+    assert.equal(runs.list(project).find((r) => r.id === b.state.id).status, 'merged')
+  })
+
+  test('only so many work at once, and quitting stops them all', async (t) => {
+    const gates = { alpha: gate(), beta: gate(), gamma: gate() }
+    const { runs, begin, project } = setup(t, { write: writer(gates) }, { most: 2 })
+    const a = begin(quick('Make alpha'))
+    const b = begin(quick('Make beta'))
+    assert.throws(() => begin(quick('Make gamma')), /Two sessions are already working/)
+    gates.alpha.open()
+    await a.done
+    // Picking one up again counts too.
+    const c = begin(quick('Make gamma'))
+    assert.throws(() => runs.tell(project, a.state.id, 'Make delta too'), /already working/)
+    await runs.stopAll()
+    assert.deepEqual([b.state.status, c.state.status], ['stopped', 'stopped'])
+    assert.ok(!runs.busy)
+  })
+
+  test('one session at a time in your folder itself, and nothing is merged into it meanwhile', async (t) => {
+    const gates = { alpha: gate(), beta: gate() }
+    const { runs, begin, project, repo } = setup(t, { write: writer(gates) })
+    const here = begin(quick('Make alpha', { inplace: true }))
+    assert.throws(() => begin(quick('Make gamma', { inplace: true })), /already working in this folder/)
+    // One in a copy of its own is no trouble.
+    const copy = begin(quick('Make beta'))
+    gates.beta.open()
+    await copy.done
+    assert.equal(copy.state.status, 'ready')
+    await assert.rejects(runs.merge(project, copy.state.id), /working in this folder itself/)
+    gates.alpha.open()
+    await here.done
+    assert.equal(readFileSync(path.join(repo, 'alpha.txt'), 'utf8'), 'alpha')
+    // Writing to it twice in a hurry wakes it once.
+    gates.delta = gate()
+    const now = () => runs.list(project).find((r) => r.id === here.state.id)
+    runs.tell(project, here.state.id, 'Make delta')
+    await until(() => now().status === 'running')
+    assert.throws(() => begin(quick('Make gamma', { inplace: true })), /already working in this folder/)
+    gates.delta.open()
+    await until(() => now().status === 'ready' && !runs.busy)
+    assert.equal(readFileSync(path.join(repo, 'delta.txt'), 'utf8'), 'delta')
+    await runs.merge(project, copy.state.id)
+    assert.equal(readFileSync(path.join(repo, 'beta.txt'), 'utf8'), 'beta')
+  })
+
+  test('a plan’s steps still go in order, beside anything else', async (t) => {
+    const hold = gate()
+    const { runs, begin } = setup(t, {
+      write: Array(4).fill(async ({ signal }) => {
+        await Promise.race([hold.wait, new Promise((_, no) => signal?.addEventListener('abort', () => no(new Error('Stopped'))))])
+        return wrote('Nothing')
+      }),
+      review: [],
+    })
+    begin()
+    assert.throws(() => begin(), /already running/)
+    assert.throws(() => begin({ step: 's2' }), /Another step of this plan/)
+    // Another plan's step and a session with no plan don't wait for it.
+    begin({ plan: 'plan-2' })
+    begin(quick('Something else'))
+    await runs.stopAll()
+  })
+
+  test('the checks of two sessions on the same code take turns', async (t) => {
+    let now = 0
+    let most = 0
+    const tries = new Map()
+    const { begin } = setup(
+      t,
+      {
+        write: Array(4).fill(({ put, cwd }) => {
+          tries.set(cwd, (tries.get(cwd) ?? 0) + 1)
+          if (tries.get(cwd) === 1) return writeTest({ put })
+          put('usage.mjs', FIXED)
+          return wrote('Rounds')
+        }),
+        review: Array(2).fill(() => ({ rule: '', findings: [] })),
+      },
+      {
+        command: async (command, more) => {
+          most = Math.max(most, ++now)
+          try {
+            await new Promise((ok) => setTimeout(ok, 30))
+            return await runCommand(command, more)
+          } finally {
+            now--
+          }
+        },
+      },
+    )
+    const a = begin()
+    const b = begin({ plan: 'plan-2' })
+    await Promise.all([a.done, b.done])
+    assert.deepEqual([a.state.status, b.state.status], ['ready', 'ready'], a.state.problem || b.state.problem)
+    assert.equal(most, 1)
+  })
 })

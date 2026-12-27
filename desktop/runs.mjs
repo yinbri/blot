@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { askAgent, runCommand, SHELLS } from './agents.mjs'
 import { Copies, InPlace } from './copies.mjs'
@@ -82,9 +82,34 @@ function toSpec(from) {
   return spec
 }
 
-/** Every run in every open project. One works at a time, to be kind to your computer and your limits. */
+/** The top of the Git folder a path is in, so a subfolder and its parent count as the same code. */
+function codeOf(dir) {
+  let at = path.resolve(dir || '.')
+  for (let d = at; ; d = path.dirname(d)) {
+    if (existsSync(path.join(d, '.git'))) {
+      at = d
+      break
+    }
+    if (path.dirname(d) === d) break
+  }
+  try {
+    at = realpathSync(at)
+  } catch {
+    // A folder that has gone is still told apart by its name.
+  }
+  return process.platform === 'win32' ? at.toLowerCase() : at
+}
+const count = (n) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][n] ?? String(n)
+
+/**
+ * Every run in every open project. A few can work at once, each in a copy of its own. What they'd share is kept
+ * in turn: one session at a time in your folder itself, one merge at a time, and one check command at a time.
+ */
 export class Runs {
-  #live = null
+  /** The sessions working now, by id. */
+  #live = new Map()
+  /** What takes turns, by code folder: a merge or a removal, and the commands Blot runs itself. */
+  #turns = new Map()
   #known = new Map()
   /** How much of each run's log is on disk, and how much the page has been sent. */
   #saved = new Map()
@@ -99,11 +124,40 @@ export class Runs {
     github = { createPull, pullState },
     // Only macOS can box a reviewer's command in. Elsewhere each one waits for you.
     boxed = process.platform === 'darwin',
+    // More than this and they mostly wait on each other, and on your plan's limits.
+    most = 3,
   }) {
-    Object.assign(this, { home, onChange, ask, command, eyes, github, boxed })
+    Object.assign(this, { home, onChange, ask, command, eyes, github, boxed, most })
   }
   get busy() {
-    return !!this.#live
+    return this.#live.size > 0
+  }
+  /** One thing at a time for each code folder and kind of work, in the order they were asked for. */
+  #turn(key, work) {
+    const next = (this.#turns.get(key) ?? Promise.resolve()).then(work, work)
+    const quiet = next.catch(() => {})
+    this.#turns.set(key, quiet)
+    void quiet.then(() => this.#turns.get(key) === quiet && this.#turns.delete(key))
+    return next
+  }
+  /** Whether one more may start working, and what would stop it. */
+  #room({ id, repo, inplace, plan, step, quick }) {
+    if (this.#live.has(id)) throw new Error('It’s already working')
+    if (this.#live.size >= this.most)
+      throw new Error(
+        `${count(this.#live.size)} ${this.#live.size === 1 ? 'session is' : 'sessions are'} already working. Stop one or let one finish first`,
+      )
+    const others = [...this.#live.values()]
+    const code = codeOf(repo)
+    // Two agents editing the same real files would undo each other.
+    if (inplace && others.some((o) => o.run.state.inplace && o.code === code))
+      throw new Error('Another session is already working in this folder itself. Turn Worktree on for this one, or wait for that one')
+    // A plan's steps build on each other, so each starts from what the last one finished.
+    if (!quick && plan && others.some((o) => !o.run.state.quick && o.run.state.plan === plan && o.run.state.step !== step))
+      throw new Error('Another step of this plan is still running. Steps go in order, so stop it or let it finish first')
+    if (!quick && plan && others.some((o) => !o.run.state.quick && o.run.state.plan === plan && o.run.state.step === step))
+      throw new Error('This step is already running')
+    return code
   }
   rules(project, next) {
     const file = path.join(project, 'rules.md')
@@ -204,19 +258,20 @@ export class Runs {
   async undo(project, id) {
     const state = this.#get(project, id)
     if (!state.inplace || !state.base) throw new Error('Only a session that worked in your own folder can be undone')
-    if (this.#live?.run.state.id === id) throw new Error('Stop it first')
+    if (this.#live.has(id)) throw new Error('Stop it first')
     await this.#partial(state)
     const copies = this.#copies(state)
     await copies.undoLast()
     this.#keep(project, { ...state, head: copies.tip, steps: copies.steps, files: await copies.changed(), undone: true })
   }
   /** Runs one session to its end, saving it as it goes. */
-  #begin(project, make, go) {
+  #begin(project, code, make, go) {
     let timer = 0
     const run = make({
       rules: this.rules(project),
       ask: this.ask,
-      command: this.command,
+      // Sessions on the same code often run the same check, and two at once would fight over its port and its files.
+      command: (command, more) => this.#turn(`run ${code}`, () => this.command(command, more)),
       eyes: this.eyes,
       boxed: this.boxed,
       // Agents report many times a second; the disk and the page don't need every one. Waiting for a quiet moment
@@ -229,13 +284,15 @@ export class Runs {
         }, 150)
       },
     })
-    this.#live = { run, project }
+    const { id } = run.state
+    this.#live.set(id, { run, project, code })
     this.#keep(project, run.state)
     run.done = go(run)
       .then(async (out) => (await this.#partial(run.state).catch(() => {}), out))
       .finally(() => {
         clearTimeout(timer)
-        this.#live = null
+        // Only its own place: the others are still working.
+        if (this.#live.get(id)?.run === run) this.#live.delete(id)
         this.#keep(project, run.state)
       })
     return { state: run.state, done: run.done }
@@ -248,7 +305,6 @@ export class Runs {
   }
 
   start(project, repo, from) {
-    if (this.#live) throw new Error('Another step is still running. Stop it or let it finish first')
     if (!repo || !existsSync(repo)) throw new Error('Pick your code folder first')
     const spec = {
       ...toSpec(from),
@@ -259,6 +315,7 @@ export class Runs {
           .replace(/^-|-$/g, '') || 'step'
       }-${randomBytes(3).toString('hex')}`,
     }
+    const code = this.#room({ ...spec, repo })
     const folder = this.#folder(spec.id)
     mkdirSync(folder, { recursive: true })
     spec.pictures = savePictures(
@@ -272,6 +329,7 @@ export class Runs {
       .join('\n\n')
     return this.#begin(
       project,
+      code,
       (more) => new Run({ ...more, spec, repo, folder }),
       (run) => run.go(),
     )
@@ -281,7 +339,7 @@ export class Runs {
   tell(project, id, from) {
     const text = words(from, 20_000)
     if (!text) throw new Error('Write a message first')
-    if (this.#live?.run.state.id === id) return this.#live.run.tell(text)
+    if (this.#live.has(id)) return this.#live.get(id).run.tell(text)
     const state = this.#get(project, id)
     if (['merged', 'discarded'].includes(state.status))
       throw new Error(
@@ -290,22 +348,26 @@ export class Runs {
           : 'This step is finished. Start it again, or add a new step for this',
       )
     // A turn that Blot was closed in the middle of is settled first, so what it left is counted as its own.
-    if (state.inplace && state.open) return this.#partial(state).then(() => void this.#again(project, state, (run) => run.resume(text)))
+    if (state.inplace && state.open)
+      return this.#partial(state).then(() =>
+        // Sent twice in a hurry: the second one goes to the session the first one woke.
+        this.#live.has(id) ? this.#live.get(id).run.tell(text) : void this.#again(project, state, (run) => run.resume(text)),
+      )
     this.#again(project, state, (run) => run.resume(text))
   }
   /** Picks up a session that had ended, for one more thing. */
   #again(project, state, go) {
-    if (this.#live) throw new Error('Another step is still running. Try again when it’s done')
     const { copies } = state.saved ?? {}
     if (!copies?.write || !state.base || !Object.values(copies).every((c) => existsSync(c.dir)))
       throw new Error('This session can’t be picked up again. Start the step again instead')
-    return this.#begin(project, (more) => new Run({ ...more, state, folder: this.#folder(state.id) }), go)
+    const code = this.#room(state)
+    return this.#begin(project, code, (more) => new Run({ ...more, state, folder: this.#folder(state.id) }), go)
   }
 
   /* ---- Pull requests. Drafting stays here; only `open` and `push` send anything, and only you can ask for them. ---- */
   #finished(project, id) {
     const state = this.#get(project, id)
-    if (state.status !== 'ready' || this.#live?.run.state.id === id) throw new Error('Only finished work can go in a pull request')
+    if (state.status !== 'ready' || this.#live.has(id)) throw new Error('Only finished work can go in a pull request')
     if (state.inplace) throw new Error('This session worked in your own folder. Commit it yourself, then open the pull request')
     return state
   }
@@ -384,12 +446,12 @@ export class Runs {
     if (['merged', 'discarded'].includes(state.status)) throw new Error('This session is finished')
     if (job.provider !== state.jobs.write.provider)
       throw new Error('A session stays with the agent it started with. Start a new session to use another one')
-    if (this.#live?.run.state.id === id) return this.#live.run.setModel(job)
+    if (this.#live.has(id)) return this.#live.get(id).run.setModel(job)
     this.#keep(project, { ...state, jobs: { ...state.jobs, write: job } })
   }
   answer(id, value, job) {
-    const run = this.#live?.run
-    if (run?.state.id !== id) throw new Error('That run has already ended')
+    const run = this.#live.get(id)?.run
+    if (!run) throw new Error('That run has already ended')
     if (value === 'stop') return run.stop()
     if (job && ['write', 'tests', 'review', 'final', 'pull'].includes(run.state.asking?.role))
       run.setJob(run.state.asking.role, { provider: words(job.provider, 20), model: words(job.model, 80), effort: words(job.effort, 10) })
@@ -397,8 +459,9 @@ export class Runs {
     run.answer(value === 'continue' ? 'continue' : 'enough')
   }
   async stopAll() {
-    this.#live?.run.stop()
-    await this.#live?.run.done
+    const all = [...this.#live.values()]
+    for (const { run } of all) run.stop()
+    await Promise.allSettled(all.map(({ run }) => run.done))
   }
 
   async diff(project, id) {
@@ -422,24 +485,46 @@ export class Runs {
     const { copies, commit } = this.#at(project, id)
     return copies.show(commit, String(file))
   }
+  /** One merge at a time into each code folder, so two can't both think they went in first. */
   async merge(project, id) {
-    const state = this.#get(project, id)
-    if (state.status !== 'ready') throw new Error('Only a finished run can be merged')
-    if (state.pull?.url) throw new Error('This has a pull request. Merge it on GitHub')
-    if (state.inplace) throw new Error('This session worked in your own folder, so there’s nothing to merge')
-    const copies = this.#copies(state)
-    await copies.merge(state.on, state.title)
-    await copies.remove({ branch: true })
-    this.#keep(project, { ...state, status: 'merged' })
+    return this.#turn(`git ${codeOf(this.#get(project, id).repo)}`, async () => {
+      const state = this.#get(project, id)
+      if (state.status !== 'ready' || this.#live.has(id)) throw new Error('Only a finished run can be merged')
+      if (state.pull?.url) throw new Error('This has a pull request. Merge it on GitHub')
+      if (state.inplace) throw new Error('This session worked in your own folder, so there’s nothing to merge')
+      const code = codeOf(state.repo)
+      // A merge rewrites the very files that session's agent is editing.
+      if ([...this.#live.values()].some((o) => o.run.state.inplace && o.code === code))
+        throw new Error('A session is working in this folder itself. Stop it or let it finish, then merge')
+      const copies = this.#copies(state)
+      await copies.merge(state.on, state.title)
+      await copies.remove({ branch: true })
+      this.#keep(project, { ...state, status: 'merged' })
+      this.#moved(project, code, state)
+    })
+  }
+  /** Everything else that started from the code as it was has been checked against code that has since moved on. */
+  #moved(project, code, merged) {
+    for (const other of this.list(project)) {
+      if (other.id === merged.id || other.inplace || other.behind || !other.base || other.on !== merged.on) continue
+      if (['merged', 'discarded'].includes(other.status) || codeOf(other.repo) !== code) continue
+      const live = this.#live.get(other.id)?.run
+      if (live) {
+        live.state.behind = true
+        this.#tell(project, live.state)
+      } else this.#keep(project, { ...other, behind: true })
+    }
   }
   async discard(project, id) {
-    const state = this.#get(project, id)
-    if (this.#live?.run.state.id === id) throw new Error('Stop it first')
-    await this.#copies(state).remove({ branch: true })
-    // What it did goes with it; the record stays, to say it was discarded.
-    rmSync(this.#logFile(project, id), { force: true })
-    this.#saved.set(id, 0)
-    this.#keep(project, { ...state, status: 'discarded', log: [] })
+    return this.#turn(`git ${codeOf(this.#get(project, id).repo)}`, async () => {
+      const state = this.#get(project, id)
+      if (this.#live.has(id)) throw new Error('Stop it first')
+      await this.#copies(state).remove({ branch: true })
+      // What it did goes with it; the record stays, to say it was discarded.
+      rmSync(this.#logFile(project, id), { force: true })
+      this.#saved.set(id, 0)
+      this.#keep(project, { ...state, status: 'discarded', log: [] })
+    })
   }
   /** Where the changed code is, to open in an editor. */
   place(project, id) {

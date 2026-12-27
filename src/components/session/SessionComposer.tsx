@@ -5,7 +5,7 @@ import { FolderMenu } from '@/components/run/FolderMenu'
 import { ACCESS, AccessMenu, JobMenu } from '@/components/run/menus'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
 import { desktop } from '@/lib/desktop'
-import { attempt, effortName, modelName, refreshCode, startFrom, useRuns, type Access, type Job, type Run } from '@/lib/runs'
+import { attempt, effortName, modelName, refreshCode, setInPlace, startFrom, useRuns, type Access, type Job, type Run } from '@/lib/runs'
 import { isLive, quickSetup, startQuick, teamFor, usualJob } from '@/lib/sessions'
 
 /*
@@ -18,6 +18,7 @@ import { isLive, quickSetup, startQuick, teamFor, usualJob } from '@/lib/session
 function Place({ run }: { run?: Run }) {
   const code = useRuns((s) => s.code)
   const from = useRuns((s) => s.from)
+  const inplace = useRuns((s) => s.inplace)
   const [branches, setBranches] = useState<string[]>([])
   useEffect(refreshCode, [])
   if (!desktop)
@@ -35,11 +36,17 @@ function Place({ run }: { run?: Run }) {
         <span title={run.repo}>
           <Folder /> {run.repo?.split(/[\\/]/).filter(Boolean).at(-1) ?? code?.name}
         </span>
-        <span title={`Its own copy, on ${run.branch}. Nothing reaches ${run.on || 'your code'} until you merge.`}>
-          <Workflow /> Worktree
-        </span>
+        {run.inplace ? (
+          <span title="It works in your folder itself. Its changes are already there, and Undo takes the last one back.">
+            <Laptop /> Your folder
+          </span>
+        ) : (
+          <span title={`Its own copy, on ${run.branch}. Nothing reaches ${run.on || 'your code'} until you merge.`}>
+            <Workflow /> Worktree
+          </span>
+        )}
         {run.on && (
-          <span title="The branch it started from and is merged into">
+          <span title={run.inplace ? 'The branch your folder was on' : 'The branch it started from and is merged into'}>
             <GitBranch /> {run.on}
           </span>
         )}
@@ -53,9 +60,13 @@ function Place({ run }: { run?: Run }) {
         <Menu onOpenChange={(open) => open && void desktop!.branches().then(setBranches, () => setBranches([]))}>
           <MenuTrigger
             className="qs-pick"
-            title="Each session works in a copy of its own (a Git worktree). Nothing reaches your branch until you merge."
+            title={
+              inplace
+                ? 'The session works in your folder itself, like a terminal agent. Undo takes back its last change.'
+                : 'The session works in a copy of its own (a Git worktree). Nothing reaches your branch until you merge.'
+            }
           >
-            <Workflow /> Worktree <ChevronDown />
+            {inplace ? <Laptop /> : <Workflow />} {inplace ? 'Your folder' : 'Worktree'} <ChevronDown />
           </MenuTrigger>
           <MenuContent align="start" side="top">
             <p className="menu-label">Runs on</p>
@@ -64,29 +75,44 @@ function Place({ run }: { run?: Run }) {
               <Check className="menu-check" />
             </MenuItem>
             <hr />
-            <MenuSub label="Branch" value={branch || 'none'} Icon={GitBranch}>
-              {branches.length === 0 && <p className="menu-label">No branches yet</p>}
-              {branches.map((b) => (
-                <MenuItem key={b} onSelect={() => startFrom(b)}>
-                  <GitBranch /> {b}
-                  {b === branch && <Check className="menu-check" />}
-                </MenuItem>
-              ))}
-            </MenuSub>
-            <div
-              className="menu-item menu-fixed"
+            {inplace ? (
+              // In your own folder it works on whatever branch the folder is on.
+              <MenuItem disabled title="Turn Worktree on to start from another branch">
+                <GitBranch /> Branch
+                <span className="menu-value">{code.branch || 'none'}</span>
+              </MenuItem>
+            ) : (
+              <MenuSub label="Branch" value={branch || 'none'} Icon={GitBranch}>
+                {branches.length === 0 && <p className="menu-label">No branches yet</p>}
+                {branches.map((b) => (
+                  <MenuItem key={b} onSelect={() => startFrom(b)}>
+                    <GitBranch /> {b}
+                    {b === branch && <Check className="menu-check" />}
+                  </MenuItem>
+                ))}
+              </MenuSub>
+            )}
+            <MenuItem
               role="menuitemcheckbox"
-              aria-checked
-              aria-disabled
-              title="Sessions always work in a copy of their own for now"
+              aria-checked={!inplace}
+              title={
+                inplace
+                  ? 'Off: it edits your folder itself. Turn on to work in a copy and merge when you’re happy'
+                  : 'On: it works in a copy of its own. Turn off to edit your folder itself'
+              }
+              onSelect={(e) => {
+                // The menu stays open, so the switch is seen to move.
+                e.preventDefault()
+                setInPlace(!inplace)
+              }}
             >
               <Workflow /> Worktree
-              <i className="menu-switch" data-on />
-            </div>
+              <i className="menu-switch" data-on={!inplace || undefined} />
+            </MenuItem>
           </MenuContent>
         </Menu>
       )}
-      {from && (
+      {from && !inplace && (
         <span title={`It starts from ${from}. To merge it, your folder has to be on ${from}.`}>
           <GitBranch /> {from}
         </span>
@@ -129,7 +155,10 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
   const [busy, setBusy] = useState(false)
   const [picked, setPicked] = useState<Job | null>(null)
   const [access, setAccess] = useState<Access>(() => quickSetup().access ?? 'auto')
-  const [team, setTeam] = useState(() => !!quickSetup().team)
+  const [wantsTeam, setTeam] = useState(() => !!quickSetup().team)
+  // A team needs copies to test and review in, so in your own folder it's one agent.
+  const inplace = useRuns((s) => s.inplace)
+  const team = wantsTeam && !inplace
   const input = useRef<HTMLTextAreaElement>(null)
   // Read afresh each time, because the agents arrive a moment after the page does.
   const job = picked ?? usualJob()
@@ -224,12 +253,15 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
                 type="button"
                 className="qs-team press"
                 aria-pressed={team}
+                disabled={inplace}
                 title={
-                  team
-                    ? 'Others test and review what it writes. Press for one agent alone'
-                    : 'One agent alone. Press to have others test and review it'
+                  inplace
+                    ? 'A team tests and reviews in copies of your code. Turn Worktree on to use one'
+                    : team
+                      ? 'Others test and review what it writes. Press for one agent alone'
+                      : 'One agent alone. Press to have others test and review it'
                 }
-                onClick={() => setTeam(!team)}
+                onClick={() => setTeam(!wantsTeam)}
               >
                 {team ? <Users /> : <User />} {team ? 'Team' : 'Alone'}
               </button>

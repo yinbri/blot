@@ -2636,27 +2636,36 @@
   .qs-pick:is(:hover, [data-state='open']) {
     background: var(--accent);
   }
-  .menu-fixed {
-    cursor: default;
-  }
   .menu-switch {
     position: relative;
     width: 28px;
     height: 16px;
     margin-left: auto;
     border-radius: 999px;
+    background: color-mix(in oklab, var(--foreground) 22%, transparent);
+    transition: background 0.15s;
+  }
+  .menu-switch[data-on] {
     background: var(--blue);
-    opacity: 0.75;
   }
   .menu-switch::after {
     position: absolute;
     top: 2px;
-    right: 2px;
+    left: 2px;
     width: 12px;
     height: 12px;
     border-radius: 50%;
     background: #fff;
     content: '';
+    transition: translate 0.15s;
+  }
+  .menu-switch[data-on]::after {
+    translate: 12px 0;
+  }
+  .qs-card-note {
+    margin: 8px 0 0;
+    color: var(--chat-faint);
+    font-size: 12px;
   }
   @media (hover: hover) {
     .qs-place button:hover {

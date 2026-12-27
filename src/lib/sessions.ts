@@ -37,7 +37,8 @@ export function quickStatus(run: Run, short = false): { tone: Tone; label: strin
   if (run.status === 'asking') return { tone: 'needs', label: 'Needs you' }
   if (run.status === 'running') return { tone: 'working', label: 'Working' }
   if (run.status === 'failed') return { tone: 'failed', label: short ? 'Failed' : 'Couldn’t finish' }
-  if (run.status === 'ready' && run.files.length) return { tone: 'ready', label: short ? 'Ready' : 'Ready to merge' }
+  // In your own folder there's nothing to merge: the change is already there.
+  if (run.status === 'ready' && run.files.length && !run.inplace) return { tone: 'ready', label: short ? 'Ready' : 'Ready to merge' }
   return { tone: 'quiet', label: run.status === 'merged' ? 'Merged' : run.status === 'stopped' ? 'Stopped' : 'Done' }
 }
 
@@ -120,8 +121,8 @@ export async function startQuick(goal: string, job: Job, access: Access, team = 
       goal,
       access,
       shell: lastSetup().shell ?? code.shells[0].id,
-      from: getRuns().from,
-      ...(team ? teamFor(job) : { jobs: { write: job } }),
+      ...(getRuns().inplace ? { inplace: true } : { from: getRuns().from }),
+      ...(team && !getRuns().inplace ? teamFor(job) : { jobs: { write: job } }),
     }),
   )
   if (!run) return false

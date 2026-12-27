@@ -73,6 +73,7 @@ export type QuickAsk = {
   access: Access
   /** The branch to start from, when it isn't the one the folder is on. */
   from?: string
+  inplace?: boolean
   /** With a reviewer it's a team; a tester joins when there's a check to run. */
   check?: string
   jobs: { write: Job; review?: Job; tests?: Job; final?: Job }
@@ -144,6 +145,9 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   branch: string
   /** The code folder it started in. */
   repo?: string
+  /** It works in that folder itself, not a copy. Each turn that changed something left a point to go back to. */
+  inplace?: boolean
+  points?: string[]
   on?: string
   problem?: string
   clean?: boolean
@@ -158,8 +162,11 @@ type State = {
   openers: { id: string; name: string }[]
   /** The branch the next session starts from, when it isn't the one the folder is on. */
   from: string
+  /** The next session works in your folder itself, not a copy (Worktree off). */
+  inplace: boolean
 }
-let state: State = { runs: [], agents: null, code: null, openers: [], from: '' }
+const INPLACE = 'blot:session-inplace'
+let state: State = { runs: [], agents: null, code: null, openers: [], from: '', inplace: localStorage.getItem(INPLACE) === '1' }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch }
@@ -249,6 +256,11 @@ export const pickCode = () => attempt('That folder can’t be used', async () =>
 export const chooseCode = (dir: string) =>
   attempt('That folder can’t be used', async () => set({ code: await desktop!.code(dir), from: '' }))
 export const startFrom = (branch: string) => set({ from: branch === state.code?.branch ? '' : branch })
+/** Worktree on: a copy of its own. Off: your folder itself, where a branch can't be chosen. */
+export const setInPlace = (inplace: boolean) => {
+  localStorage.setItem(INPLACE, inplace ? '1' : '0')
+  set({ inplace, ...(inplace && { from: '' }) })
+}
 
 /** Starts with each company's model in the job it suits, skipping any you don't have. */
 const WISH: Record<Role, [string, string | null, Effort][]> = {

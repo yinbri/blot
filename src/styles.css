@@ -7533,6 +7533,253 @@
   .tip[data-state='delayed-open'] {
     animation: pop 150ms var(--ease-out);
   }
+  /* The model picker. Its measures are T3 Code's: a 44px rail, a 360px list, a 192px column, 346px tall. */
+  .mp {
+    z-index: 60;
+    overflow: hidden;
+    max-width: calc(100vw - 16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: 0 12px 32px -10px rgb(0 0 0 / 0.28);
+    font-family: var(--font-sans);
+    transform-origin: var(--radix-popper-transform-origin);
+  }
+  .mp[data-state='open'] {
+    animation: pop 150ms var(--ease-out);
+  }
+  .mp-body {
+    display: flex;
+    height: 346px;
+    max-height: var(--radix-popper-available-height);
+  }
+  .mp-pick {
+    display: flex;
+    width: 360px;
+    min-width: 0;
+  }
+  .mp-rail {
+    flex: none;
+    width: 44px;
+    overflow-y: auto;
+    background: color-mix(in oklab, var(--raised) 30%, transparent);
+    scrollbar-width: none;
+  }
+  .mp-rail-in {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+  }
+  .mp-rail button {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 6px;
+    color: var(--foreground);
+    transition: background 0.15s;
+  }
+  .mp-rail button:focus-visible {
+    background: color-mix(in oklab, var(--foreground) 10%, transparent);
+    outline: none;
+  }
+  .mp-rail button[data-off] {
+    opacity: 0.5;
+  }
+  .mp-rail svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mp-star-on {
+    fill: currentColor;
+  }
+  .mp-rail hr {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  }
+  .mp-mark {
+    position: absolute;
+    right: 4px;
+    z-index: 1;
+    width: 3px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--foreground);
+    transition: top 0.2s var(--ease-out);
+    pointer-events: none;
+  }
+  .mp-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    border-left: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+    background: color-mix(in oklab, var(--raised) 40%, transparent);
+  }
+  .mp-pick[data-searching] .mp-main {
+    border-left: 0;
+  }
+  .mp-search {
+    display: block;
+    flex: none;
+    padding: 10px 12px 0;
+    cursor: text;
+  }
+  .mp-search > span {
+    position: relative;
+    display: block;
+    padding-bottom: 6px;
+    border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+    transition: border-color 0.15s;
+  }
+  .mp-search > span:focus-within {
+    border-color: var(--blue);
+  }
+  .mp-search svg {
+    position: absolute;
+    top: 5px;
+    left: 0;
+    width: 16px;
+    height: 16px;
+    color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  }
+  .mp-search input {
+    width: 100%;
+    height: 26px;
+    padding-left: 22px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+  .mp-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 8px;
+    scrollbar-gutter: stable;
+  }
+  .mp-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    margin-bottom: 2px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1.375;
+    text-align: left;
+    cursor: pointer;
+  }
+  .mp-row[data-active],
+  .mp-effort .mp-row:focus-visible {
+    background: color-mix(in oklab, var(--foreground) 9%, transparent);
+    outline: none;
+  }
+  .mp-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mp-check {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: var(--muted-foreground);
+  }
+  .mp-end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .mp-fave {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: var(--muted-foreground);
+  }
+  .mp-fave svg {
+    width: 12px;
+    height: 12px;
+    opacity: 0;
+  }
+  .mp-fave[data-starred] svg {
+    fill: currentColor;
+    color: var(--yellow);
+  }
+  .mp-fave[data-on] svg,
+  .mp-row[data-active] .mp-fave svg,
+  .mp-fave:focus-visible svg {
+    opacity: 1;
+  }
+  .mp-row kbd {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--foreground) 8%, transparent);
+    color: var(--muted-foreground);
+    font-family: var(--font-sans);
+    font-size: 11px;
+  }
+  .mp-empty {
+    padding: 24px 8px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    text-align: center;
+  }
+  .mp-effort {
+    flex: none;
+    width: 192px;
+    overflow-y: auto;
+    padding: 4px;
+    border-left: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+    background: color-mix(in oklab, var(--raised) 40%, transparent);
+  }
+  .mp-effort p {
+    padding: 6px 8px 4px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .mp-effort .mp-check {
+    margin-left: auto;
+  }
+  @media (hover: hover) {
+    .mp-rail button:not([data-off]):hover,
+    .mp-fave:hover {
+      background: color-mix(in oklab, var(--foreground) 10%, transparent);
+    }
+    .mp-effort .mp-row:hover {
+      background: color-mix(in oklab, var(--foreground) 9%, transparent);
+    }
+  }
+  @media (max-width: 640px) {
+    .mp-body {
+      flex-direction: column;
+      height: auto;
+    }
+    .mp-pick {
+      width: 100%;
+      height: 224px;
+    }
+    .mp-effort {
+      width: 100%;
+      border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+      border-left: 0;
+    }
+  }
   /* Menus are dark on either theme, so they read as sitting on top of the page. */
   .menu {
     --gray: #a8a8a8;

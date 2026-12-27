@@ -587,14 +587,18 @@ export const openFolder = (id: string) => {
   if (state.split !== 'board') go('board')
 }
 
-/** The next ticket number. One is never given out again while a later ticket is still there. */
-const nextNumber = (tasks: Task[]) => tasks.reduce((most, t) => Math.max(most, t.n ?? 0), 0) + 1
+/**
+ * The highest ticket number given out while this window has been open. A ticket that was moved or removed can still
+ * be put back with Undo, so its number stays taken even while it's missing from the list.
+ */
+let highest = 0
+/** The next ticket number: one more than any in the list, and than any given out since the window opened. */
+const nextNumber = (tasks: Task[]) => (highest = tasks.reduce((most, t) => Math.max(most, t.n ?? 0), highest) + 1)
 /** Tasks made before tickets had numbers get them, oldest first. The list keeps the newest on top. */
 function numbered(tasks: Task[]): Task[] {
   if (tasks.every((t) => t.n)) return tasks
-  let n = nextNumber(tasks)
   const given = new Map<string, number>()
-  for (const t of [...tasks].reverse()) if (!t.n) given.set(t.id, n++)
+  for (const t of [...tasks].reverse()) if (!t.n) given.set(t.id, nextNumber(tasks))
   return tasks.map((t) => (given.has(t.id) ? { ...t, n: given.get(t.id) } : t))
 }
 

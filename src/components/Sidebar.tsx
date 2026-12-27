@@ -30,7 +30,18 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { openAppearance } from '@/components/Appearance'
 import { pickIcon } from '@/components/IconPicker'
-import { BoardIcon, DecisionsIcon, DocIcon, JournalIcon, PageIcon, Side, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
+import {
+  BoardIcon,
+  CouncilIcon,
+  DecisionsIcon,
+  DocIcon,
+  JournalIcon,
+  PageIcon,
+  Side,
+  TasksIcon,
+  WorkIcon,
+  WriteIcon,
+} from '@/components/icons'
 import { ProjectMenu } from '@/components/ProjectMenu'
 import { canRemove, RemoveDialog } from '@/components/session/Remove'
 import { RulesDialog } from '@/components/run/dialogs'
@@ -77,6 +88,8 @@ export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }
   { id: 'tasks', label: 'Tasks', Icon: TasksIcon, tone: 'tasks' },
   { id: 'decisions', label: 'Decisions', Icon: DecisionsIcon, tone: 'decisions' },
   { id: 'session', label: 'New session', Icon: SquareTerminal },
+  // Kept last: the lists below are picked out by where they sit.
+  { id: 'council', label: 'Council', Icon: CouncilIcon, tone: 'council' },
 ]
 /** A phone keeps these two as tabs. */
 const PLACES = VIEWS.slice(0, 2)
@@ -206,7 +219,7 @@ export function Sidebar({
                   <Lists part="work" />
                 </>
               ) : space === 'track' ? (
-                <ul className="views">{VIEWS.slice(4, 6).map(row)}</ul>
+                <ul className="views">{[...VIEWS.slice(4, 6), VIEWS[7]].map(row)}</ul>
               ) : (
                 <>
                   <ul className="views">

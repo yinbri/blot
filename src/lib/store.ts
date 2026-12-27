@@ -3,13 +3,14 @@ import { get, set } from 'idb-keyval'
 import { toast } from 'sonner'
 import { useSyncExternalStore } from 'react'
 import type { Drawing } from './drawing'
+import type { Job } from './runs'
 import { desktop, type Changes, type Loaded } from './desktop'
 import { seed } from './seed'
 import { branches, isWork, parentOf, plansOf, unfold, workOf } from './tree'
 import { dayKey, uid } from './utils'
 
 /** 'board' is Inspiration, everything you've kept. 'refs' is the board of one piece of work. */
-export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'decisions' | 'session'
+export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'decisions' | 'session' | 'council'
 /** Views of the piece of work opened last, which have no page of their own. */
 export const ofWork = (v: View) => v === 'refs' || v === 'drawing' || v === 'sessions'
 export type Status = 'idea' | 'next' | 'doing' | 'done'
@@ -43,6 +44,43 @@ export type Task = {
   kind?: 'task' | 'bug' | 'feature'
 }
 export type Decision = { id: string; title: string; why: string; rejected: string; source?: Source }
+/** A way of looking at things that a seat on a council keeps to. Their words are in desktop/council.mjs. */
+export type PersonaId = 'skeptic' | 'builder' | 'advocate' | 'dreamer' | 'historian' | 'minimalist'
+export type Seat = { id: string; persona: PersonaId; job: Job }
+/** What one seat said in one round. `failed` is why it couldn't. */
+export type Said = {
+  position: string
+  text: string
+  mind?: string
+  moved?: boolean
+  agrees?: string[]
+  disputes?: string[]
+  failed?: string
+}
+/** Where the council came out. Members are named by letter: A is the first seat. */
+export type Verdict = {
+  agreed: string[]
+  split: { point: string; views: { who: string[]; says: string }[] }[]
+  recommendation: string
+  because: string
+  instead: string
+  votes: { who: string; stands: 'for' | 'against' | 'unsure'; note: string }[]
+  ask: string
+}
+/** One question put to a council: each seat alone, each seat again after reading the others, then the chair. */
+export type Turn = {
+  id: string
+  question: string
+  at: number
+  first: Record<string, Said>
+  second: Record<string, Said>
+  verdict?: Verdict
+  state: 'first' | 'second' | 'chair' | 'done' | 'stopped' | 'failed'
+  problem?: string
+  /** The decision you saved from it. */
+  decided?: string
+}
+export type Council = { id: string; seats: Seat[]; chair: Job; turns: Turn[]; started: number }
 export type SketchKind = 'thread' | 'cards' | 'form' | 'halftone' | 'rings' | 'waves' | 'poster' | 'stairs' | 'letters' | 'faces'
 export type Folder = { id: string; name: string; about?: string; pinned?: boolean }
 export type BoardLook = 'small' | 'medium' | 'large' | 'free'
@@ -161,6 +199,9 @@ export type State = {
   treeOpen: string[]
   tasks: Task[]
   decisions: Decision[]
+  councils: Council[]
+  /** The council open on its page, or '' for a new one. */
+  councilId: string
   messages: Message[]
   context: Context[]
   askOpen: boolean
@@ -202,6 +243,8 @@ function openToday(s: State): State {
     planId: open('plan', s.planId),
     workId: isWork(docs, s.workId) ? s.workId : '',
     sessionId: typeof s.sessionId === 'string' ? s.sessionId : '',
+    councils: Array.isArray(s.councils) ? s.councils : [],
+    councilId: typeof s.councilId === 'string' ? s.councilId : '',
     view: 'today',
     split: null,
     context: [],
@@ -220,7 +263,7 @@ function withFolders(saved: State): State {
 }
 
 /** What you made, as opposed to how this window happens to be arranged. */
-const CONTENT = ['docs', 'board', 'folders', 'drawings', 'tasks', 'decisions', 'messages'] as const
+const CONTENT = ['docs', 'board', 'folders', 'drawings', 'tasks', 'decisions', 'messages', 'councils'] as const
 let stored: State | null = null
 let unsaved = false
 /** Set when saved notes exist but couldn't be read, so the examples never replace them. */
@@ -266,7 +309,7 @@ export async function load() {
   document.documentElement.classList.toggle('dark', state.theme === 'dark')
 }
 
-const EMPTY = { docs: {}, board: [], folders: [], drawings: {}, tasks: [], decisions: [], messages: [] }
+const EMPTY = { docs: {}, board: [], folders: [], drawings: {}, tasks: [], decisions: [], messages: [], councils: [] }
 async function loadProject(read: () => Promise<Loaded>) {
   project = await read()
   const { content, view, examples, missing, problem } = project
@@ -296,7 +339,8 @@ function changesFor(now: State): Changes {
   if (now.board !== stored?.board || now.folders !== stored?.folders) Object.assign(changes, { board: now.board, folders: now.folders })
   const drawn = Object.entries(now.drawings).filter(([id, d]) => stored?.drawings[id] !== d)
   if (drawn.length) changes.drawings = Object.fromEntries(drawn)
-  for (const k of ['tasks', 'decisions', 'messages'] as const) if (now[k] !== stored?.[k]) Object.assign(changes, { [k]: now[k] })
+  for (const k of ['tasks', 'decisions', 'messages', 'councils'] as const)
+    if (now[k] !== stored?.[k]) Object.assign(changes, { [k]: now[k] })
   return changes
 }
 

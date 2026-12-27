@@ -56,6 +56,7 @@ import {
   go,
   newInside,
   newPage,
+  openDay,
   openDoc,
   openFolder,
   update,
@@ -66,7 +67,6 @@ import {
   ofWork,
 } from '@/lib/store'
 import { above, branches, canMove, fold, isWork, moveDoc, parentOf, plansOf, rename, unfold } from '@/lib/tree'
-import { dayKey } from '@/lib/utils'
 import { finishWork, makeWork, newWork, openSide, plainNote, putOn, workHere } from '@/lib/work'
 
 export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }[] = [
@@ -121,7 +121,7 @@ export function Sidebar({
   const tasks = useStore((s) => s.tasks.filter((t) => t.status !== 'done').length)
   const decisions = useStore((s) => s.decisions.length)
   const count: Partial<Record<View, number>> = { tasks, decisions }
-  const place = (id: View) => () => (id === 'board' ? openFolder('') : id === 'today' ? openDoc(dayKey()) : go(id))
+  const place = (id: View) => () => (id === 'board' ? openFolder('') : id === 'today' ? openDay() : go(id))
   const row = ({ id, label, Icon, tone }: (typeof VIEWS)[number]) => (
     <li key={id}>
       <button

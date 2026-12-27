@@ -1,7 +1,6 @@
 import { getRuns } from './runs'
 import { isLive, openQuick, quickRuns } from './sessions'
-import { go, openDoc, openFolder, type State } from './store'
-import { dayKey } from './utils'
+import { go, openDay, openFolder, type State } from './store'
 import { workHere } from './work'
 
 /**
@@ -21,7 +20,7 @@ export const spaceOf = (s: State): Space =>
 
 /** Where each space starts. Build opens on whatever is working, or a new session. */
 export function openSpace(space: Space) {
-  if (space === 'write') return openDoc(dayKey())
+  if (space === 'write') return openDay()
   if (space === 'board') return openFolder('')
   if (space === 'track') return go('tasks')
   openQuick(quickRuns(getRuns().runs).find(isLive)?.id)

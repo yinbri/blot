@@ -7,8 +7,7 @@ import { kindOf, titleOf } from '@/board/find'
 import { newPlan } from '@/lib/plan'
 import { desktop } from '@/lib/desktop'
 import { saveCopy } from '@/lib/copy'
-import { getState, go, newPage, openDoc, showSource, update, useStore } from '@/lib/store'
-import { dayKey } from '@/lib/utils'
+import { getState, go, newPage, openDay, openDoc, showSource, update, useStore } from '@/lib/store'
 import { besideWork, newWork, workHere } from '@/lib/work'
 
 /** Opens instantly on purpose: it is used too often to make anyone wait for it. */
@@ -32,7 +31,7 @@ export function CommandMenu({ open, onOpenChange, onTheme }: { open: boolean; on
             <Command.List>
               <Command.Empty>Nothing matches that.</Command.Empty>
               <Command.Group heading="Go to">
-                <Command.Item onSelect={run(() => openDoc(dayKey()))}>
+                <Command.Item onSelect={run(openDay)}>
                   <JournalIcon data-tone="journal" /> Today
                 </Command.Item>
                 <Command.Item onSelect={run(() => go('board'))}>

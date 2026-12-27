@@ -356,6 +356,14 @@ export const go = (view: View) => update((s) => ({ view, split: s.split === view
 /** Where each kind of note opens, and which one is open there. */
 export const PLACE = { day: ['today', 'docId'], page: ['pages', 'pageId'], plan: ['plans', 'planId'] } as const
 
+/** Today's page. It's made when the app opens, but the app can stay open past midnight, so it's made here too. */
+export function openDay() {
+  const id = dayKey()
+  if (!state.docs[id])
+    update((s) => ({ docs: { ...s.docs, [id]: { id, kind: 'day' as const, title: '', html: '', updated: Date.now() } } }))
+  openDoc(id)
+}
+
 export function openDoc(id: string) {
   const doc = state.docs[id]
   if (!doc) return

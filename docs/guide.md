@@ -95,7 +95,7 @@ If your code is on GitHub, a finished step also has a **Pull request** button. A
 - Agents can only write in their copy, with no internet. On a Mac they also can't read places like `~/.ssh`, your Chrome data or your keychain. They can still read other files on your computer.
 - Claude and Codex have one tool from Blot (Gemini doesn't yet): a screenshot of a web page. It can open the agent's own page on your computer, or a link that's written in the step, and nothing else. What it saw is shown in the session.
 - Your own Claude and Codex settings, plugins, skills and tools aren't loaded for these jobs.
-- An agent may hand part of its job to subagents. They work in the same copy under the same limits. For Claude's, the session shows what each was asked, what it did and what it reported. Codex only says that a subagent started and finished.
+- An agent may hand part of its job to subagents (Claude needs Claude Code 2.1.211 or newer). They work in the same copy under the same limits. For Claude's, the session shows what each was asked, what it did and what it reported. Codex only says that a subagent started and finished.
 - **Full access** lifts those limits for the writer. It's never remembered from one step to the next.
 - Copies are kept in `~/.blot/copies` and removed when you merge or discard.
 - On Windows, your check runs without these limits, and you're asked before anything a reviewer wrote is run.

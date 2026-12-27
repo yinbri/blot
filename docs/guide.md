@@ -91,6 +91,14 @@ For a quick fix or a question about your code, open **Build** and press **New se
 
 A session that only answered a question isn't reviewed.
 
+### Carrying on in Claude Code or Codex
+
+A finished session can be picked up in the agent's own program. In the session's **Open in** menu, choose **Carry on in Claude Code** (or Codex). A terminal opens in the session's folder with the same conversation, so it knows everything that was done. From then on the session says it was carried on there: Blot hasn't checked anything changed outside it. This works until the session is merged or removed, since its files go then.
+
+### Your own agent can read your notes
+
+Claude Code and Codex, run by you outside Blot, can read a project's notes, plans, board, tasks and decisions. In **Settings**, choose **Copy the command for Claude Code** (or Codex) and paste it in a terminal once. Blot doesn't run it and doesn't touch their settings; their own `mcp remove` takes it out again. What they get is read-only: nothing in the project is changed from outside the app.
+
 ### Several at once
 
 Up to three sessions can work at the same time, each in a copy of its own. Start another while one is working, and switch between them in the sidebar. A few things still take turns, so they can't trip each other up:

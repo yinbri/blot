@@ -97,6 +97,9 @@ const actions: Record<string, (a: Args, who: string) => string> = {
   },
   append_to_note(a, who) {
     const doc = find(words(a.id, 200))
+    // A plan is made of steps, and loose words after them would be lost the next time it's opened.
+    if (doc.kind === 'plan')
+      throw new Error('A plan can’t be added to from outside. Tick its steps with tick_step, or add a note beside it')
     const more = htmlOf(words(a.text, 40_000))
     if (!more) throw new Error('Give some text to add')
     // Marked, so it's plain later which part wasn't yours.

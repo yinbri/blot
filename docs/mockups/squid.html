@@ -196,16 +196,21 @@
     <main>
       <h1>Blot the squid</h1>
       <p>
-        A squid, because that is where ink comes from. Pixel art in a few tones of one colour: a tall pointed mantle with two fins, a paler
-        head with eyes that stick out at the sides, and six arms that curl at the tips.
+        A squid, because that is where ink comes from. Pixel art kept to two or three colours: a pointed mantle with two fins, a head and
+        six curling arms, and two small dark eyes set wide apart. Shown two ways: in two flat tones, and in one gradient that runs from the
+        tip of his mantle to the ends of his arms.
       </p>
       <div class="grid" id="hero" style="--n: 2"></div>
 
-      <h2>Colours</h2>
+      <h2>In a gradient</h2>
       <p>
-        Each is five tones of one ink, dark to light, with the same white eyes. Blue is my pick: it is the colour of ink, and it holds on
-        both themes.
+        The gradients from the first colour mockups. Each row of blocks takes the next step of the gradient, so he stays crisp. Tide is my
+        pick.
       </p>
+      <div class="grid" id="gradients" style="--n: 4"></div>
+
+      <h2>In two tones</h2>
+      <p>A darker mantle and a paler head and arms, plus the dark of his eyes. Calmer, and it holds up better when he is small.</p>
       <div class="grid" id="colours" style="--n: 6"></div>
 
       <h2>Sizes</h2>
@@ -216,7 +221,7 @@
       <div class="two" id="sizes"></div>
 
       <h2>Moods</h2>
-      <p>The eyes change, he blushes when he is pleased, and when he writes he lets out a little ink.</p>
+      <p>Only the eyes change, and when he writes he lets out a little ink.</p>
       <div class="grid" id="moods" style="--n: 5"></div>
 
       <h2>In place</h2>
@@ -232,25 +237,34 @@
     </main>
 
     <script>
-      // Dark to light: d shade, f fins, m mantle, t arms, s arms in shade, h head, l highlight, b belly. p eye white, e pupil, k blush.
+      // Two tones and a pair of eyes: [name, mantle, head and arms, eyes].
       const COLOURS = {
-        blue: [
-          'Ink blue',
-          { d: '#1d3f8c', f: '#2f5cb8', m: '#3f73d6', s: '#3a62b4', t: '#6c95e8', h: '#8db2f4', l: '#86c0ff', b: '#c6defd' },
-        ],
-        violet: [
-          'Violet',
-          { d: '#3a2390', f: '#5136b8', m: '#6a4ad8', s: '#5a43b4', t: '#8f79ea', h: '#ab99f5', l: '#b7a4ff', b: '#dcd3ff' },
-        ],
-        coral: [
-          'Coral',
-          { d: '#8f2424', f: '#b83a34', m: '#d94e42', s: '#b04a44', t: '#ea7d6c', h: '#f5a493', l: '#ff9c7a', b: '#ffd8cc' },
-        ],
-        teal: ['Teal', { d: '#0f5a55', f: '#178078', m: '#1f9c90', s: '#22827a', t: '#4dbfae', h: '#84d8c8', l: '#7fe6d2', b: '#cdf5ec' }],
-        plum: ['Plum', { d: '#6b1f6b', f: '#8f338d', m: '#ad46a8', s: '#90408c', t: '#c97bc4', h: '#dca3d8', l: '#e79ae0', b: '#f6d8f3' }],
-        ink: ['Ink', { d: '#17181d', f: '#2b2c34', m: '#3d3e48', s: '#34353e', t: '#62636f', h: '#8b8c98', l: '#7c7d8a', b: '#c9c9d2' }],
+        blue: ['Ink blue', '#3f6fd8', '#8fb4f6', '#10131c'],
+        violet: ['Violet', '#6a4ad8', '#b3a2f7', '#141021'],
+        coral: ['Coral', '#d9503f', '#f6a593', '#1e100e'],
+        teal: ['Teal', '#1f9c90', '#86dccc', '#0c1a18'],
+        plum: ['Plum', '#ad46a8', '#e2a8dd', '#1c0f1b'],
+        ink: ['Ink', '#4a4b57', '#a3a4b0', '#101116'],
       }
-      const FIXED = { p: '#ffffff', e: '#10131c', k: '#ff9db0' }
+      // One gradient from the tip of his mantle to the ends of his arms, stepped a row at a time: [name, stops].
+      const GRADIENTS = {
+        dusk: ['Dusk', ['#3a4bb0', '#7f8ff0', '#c3c8ff', '#ff7a3d']],
+        tide: ['Tide', ['#1f49d6', '#5a9bff', '#bfe0ff', '#fff5df']],
+        sun: ['Sun', ['#e8380d', '#ff5a1f', '#ff8a1f', '#ffc21f', '#ffe9a8']],
+        berry: ['Berry', ['#b01566', '#ef2d82', '#f563b0', '#c79cf5', '#e7d2ff']],
+        mint: ['Mint', ['#0c3b31', '#37a58c', '#8ff0d2', '#dcfff3']],
+        plum2: ['Plum', ['#5d1f4f', '#b0456b', '#f09a8a', '#ffe6cf']],
+        ember: ['Ember', ['#7a3a05', '#e8850c', '#ffb81f', '#ffe08a']],
+        moss: ['Moss', ['#0f4d2c', '#1f7a43', '#4fae68', '#b9dfb6']],
+      }
+      const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
+      /** The colour a share t (0 to 1) of the way along a list of stops. */
+      function along(stops, t) {
+        const at = Math.min(Math.max(t, 0), 1) * (stops.length - 1)
+        const i = Math.min(Math.floor(at), stops.length - 2)
+        const [a, b] = [hex(stops[i]), hex(stops[i + 1])]
+        return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * (at - i))).join(' ')})`
+      }
       const W = 26
       const H = 28
       const flip = (x) => W - 1 - x
@@ -373,49 +387,44 @@
         for (let y = 17; y <= 19; y++) for (let x = 11; x <= 12; x++) both(x, y, 'b')
         both(8, 19, 't')
 
-        // Eyes: they stick out a block at each side.
-        for (let y = 16; y <= 18; y++) (both(7, y, 'p'), both(8, y, 'p'))
-        if (mood === 'asleep') {
-          for (let y = 16; y <= 18; y++) (both(7, y, 'h'), both(8, y, 'h'))
-          ;(both(7, 17, 'd'), both(8, 17, 'd'))
-        } else if (mood === 'thinking') (both(8, 16, 'e', 'p'), both(8, 17, 'e', 'p'), put(flip(7), 16, 'e'), put(flip(7), 17, 'e'))
-        else if (mood === 'writing') (both(8, 17, 'e'), both(8, 18, 'e'), both(7, 18, 'e'))
-        else if (mood === 'happy') {
-          ;(both(8, 16, 'e'), both(8, 17, 'e'), both(7, 17, 'e'), both(7, 18, 'h'), both(8, 18, 'h'))
-          ;(both(9, 18, 'k'), both(10, 18, 'k'))
-        } else (both(8, 17, 'e'), both(8, 18, 'e'))
+        // Eyes: two small dark blocks, two tall, set wide apart.
+        if (mood === 'asleep') (both(9, 18, 'e'), both(10, 18, 'e'))
+        else if (mood === 'happy') (both(10, 17, 'e'), both(9, 18, 'e'), both(11, 18, 'e'))
+        else if (mood === 'thinking') (both(10, 16, 'e', 'h'), both(10, 17, 'e', 'h'), put(flip(9), 16, 'e'), put(flip(9), 17, 'e'))
+        else if (mood === 'writing') (both(10, 18, 'e'), both(10, 19, 'e'))
+        else (both(10, 17, 'e'), both(10, 18, 'e'))
         return cells
       }
 
       // The small drawing, for the sidebar. Two frames of arms.
       const SMALL = [
         [
-          '.....lm.....',
-          '....lmmd....',
-          '..fmlmmmdf..',
-          '.ffmlmmmdff.',
-          '...mlmmmd...',
-          '...llllll...',
-          '..pdhhhhdp..',
-          '..ehhbbhhe..',
-          '...hhbbhh...',
-          '...tsttst...',
-          '..t.s..s.t..',
-          '.l..l..l..l.',
+          '.....mm.....',
+          '....mmmm....',
+          '..mmmmmmmm..',
+          '.mmmmmmmmmm.',
+          '...mmmmmm...',
+          '...hhhhhh...',
+          '...hehheh...',
+          '...hehheh...',
+          '...hhhhhh...',
+          '...hmhhmh...',
+          '..h.m..m.h..',
+          '.h..h..h..h.',
         ],
         [
-          '.....lm.....',
-          '....lmmd....',
-          '..fmlmmmdf..',
-          '.ffmlmmmdff.',
-          '...mlmmmd...',
-          '...llllll...',
-          '..pdhhhhdp..',
-          '..ehhbbhhe..',
-          '...hhbbhh...',
-          '...tsttst...',
-          '...ts..st...',
-          '..l.l..l.l..',
+          '.....mm.....',
+          '....mmmm....',
+          '..mmmmmmmm..',
+          '.mmmmmmmmmm.',
+          '...mmmmmm...',
+          '...hhhhhh...',
+          '...hehheh...',
+          '...hehheh...',
+          '...hhhhhh...',
+          '...hmhhmh...',
+          '...hm..mh...',
+          '..h.h..h.h..',
         ],
       ]
 
@@ -436,7 +445,11 @@
 
       /** mood: idle | thinking | writing | happy | asleep */
       function blot(colour = 'blue', { size = 120, mood = 'idle' } = {}) {
-        const tones = { ...COLOURS[colour][1], ...FIXED }
+        const stops = GRADIENTS[colour]?.[1]
+        const [, main, light, eye = '#14121a'] = COLOURS[colour] ?? []
+        const tones = { d: main, f: main, m: main, s: main, t: light, h: light, l: light, b: light, e: eye }
+        // In a gradient the row decides the colour; in two tones the part of him does.
+        const paint = (c, y, rows) => (c === 'e' || !stops ? tones[c] : along(stops, (y / (rows - 1)) * 0.8))
         const small = size < 40
         const w = small ? 12 : W
         const h = small ? 12 : H
@@ -445,12 +458,12 @@
           if (small)
             SMALL[frame].forEach((row, y) => {
               for (let x = 0; x < row.length; x++)
-                if (row[x] !== '.') g.append(svg('rect', { x, y, width: 1, height: 1, fill: tones[row[x]] }))
+                if (row[x] !== '.') g.append(svg('rect', { x, y, width: 1, height: 1, fill: paint(row[x], y, 12) }))
             })
           else
             for (const [at, c] of big(frame, mood)) {
               const [x, y] = at.split(',').map(Number)
-              g.append(svg('rect', { x, y, width: 1, height: 1, fill: tones[c] }))
+              g.append(svg('rect', { x, y, width: 1, height: 1, fill: paint(c, y, H) }))
             }
           return g
         })
@@ -463,7 +476,7 @@
                 [0, 17, 1],
                 [2, 18, 1],
                 [3, 13, 1],
-              ].map(([x, y, n]) => svg('rect', { x, y, width: n, height: n, fill: tones.d, opacity: 0.8 }))
+              ].map(([x, y, n]) => svg('rect', { x, y, width: n, height: n, fill: paint('d', 4, H), opacity: 0.8 }))
             : []
         return svg(
           'svg',
@@ -480,11 +493,28 @@
         )
       }
       const $ = (id) => document.getElementById(id)
-      const PICK = 'blue'
+      const PICK = 'tide'
 
       $('hero').append(
-        el('div', { className: 'card', data: { pick: '' } }, blot(PICK, { size: 280 }), el('b', { textContent: 'On the dark theme' })),
-        el('div', { className: 'card', data: { paper: '' } }, blot(PICK, { size: 280 }), el('b', { textContent: 'On the light theme' })),
+        el(
+          'div',
+          { className: 'card', data: { pick: '' } },
+          blot('tide', { size: 280 }),
+          el('b', { textContent: 'Tide gradient' }),
+          el('em', { textContent: 'My pick' }),
+        ),
+        el('div', { className: 'card' }, blot('blue', { size: 280 }), el('b', { textContent: 'Two tones' })),
+      )
+
+      Object.keys(GRADIENTS).forEach((id, i) =>
+        $('gradients').append(
+          el(
+            'div',
+            { className: 'card', data: i % 4 === 1 || i % 4 === 2 ? { paper: '' } : {} },
+            blot(id, { size: 132 }),
+            el('b', { textContent: GRADIENTS[id][0] }),
+          ),
+        ),
       )
 
       Object.keys(COLOURS).forEach((id, i) =>
@@ -511,8 +541,8 @@
         el('header', {}, blot(PICK, { size: 22 }), 'Blot'),
         el('div', {}, 'New session'),
         el('div', {}, blot(PICK, { size: 18 }), 'Blot', el('small', { textContent: 'Lead' })),
-        el('div', {}, blot('coral', { size: 18 }), 'Composer cleanup', el('small', { textContent: 'Building' })),
-        el('div', {}, blot('teal', { size: 18 }), 'Count the controls', el('small', { textContent: 'Proved' })),
+        el('div', {}, blot('sun', { size: 18 }), 'Composer cleanup', el('small', { textContent: 'Building' })),
+        el('div', {}, blot('mint', { size: 18 }), 'Count the controls', el('small', { textContent: 'Proved' })),
       )
       $('hello').append(
         blot(PICK, { size: 120 }),

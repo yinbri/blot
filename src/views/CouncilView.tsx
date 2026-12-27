@@ -1,5 +1,5 @@
 import { Check, ChevronDown, CircleAlert, CircleHelp, History, Plus, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Blot } from '@/components/blot/Blot'
 import { Brand } from '@/components/Brand'
 import { CouncilIcon, DecisionsIcon } from '@/components/icons'
@@ -335,13 +335,16 @@ export function CouncilView() {
   const council = councils.find((c) => c.id === id)
   const agents = useRuns((s) => s.agents)
   const running = useLive()
-  const [setup, setSetup] = useState(lineup)
+  // The agents arrive a moment after the page does, and the usual line-up is made from them. Yours replaces it.
+  // lineup() reads the agents from their own store, so it has to be worked out again when they arrive.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const usual = useMemo(() => lineup(), [agents])
+  const [chosen, setSetup] = useState<ReturnType<typeof lineup> | null>(null)
+  const setup = chosen ?? usual
   const [text, setText] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => void findAgents(), [])
-  // The agents arrive a moment after the page does, and the usual line-up is made from them.
-  useEffect(() => setSetup(lineup()), [agents])
   const live = !!council?.turns.some(isLive)
   const marks = council ? `${council.turns.length} ${council.turns.at(-1)?.state} ${running}` : ''
   useEffect(() => void (marks && end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })), [marks])

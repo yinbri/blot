@@ -226,8 +226,14 @@ function Column({ status, tasks, dragging, onDrag }: { status: Status; tasks: Ta
               onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
               onBlur={() => (add(), setAdding(false))}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.preventDefault(), add())
-                if (e.key === 'Escape') (setTitle(''), setAdding(false))
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  add()
+                }
+                if (e.key === 'Escape') {
+                  setTitle('')
+                  setAdding(false)
+                }
               }}
             />
           </li>

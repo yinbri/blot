@@ -145,6 +145,8 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   branch: string
   /** The code folder it started in. */
   repo?: string
+  /** Something else was merged after it started, so it was checked against code that has since moved on. */
+  behind?: boolean
   /** It works in that folder itself, not a copy. Each turn that changed something can be taken back, newest first. */
   inplace?: boolean
   steps?: { from: string; to: string }[]

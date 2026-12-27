@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { desktop } from '@/lib/desktop'
 import { showPane } from '@/lib/panes'
 import { attempt, findAgents, useRuns, type Job, type Run } from '@/lib/runs'
-import { isLive, openQuick, quickStatus, showQuick } from '@/lib/sessions'
+import { BEHIND, isLive, openQuick, quickStatus, showQuick } from '@/lib/sessions'
 import { update, useStore } from '@/lib/store'
 
 /** It has stopped for you: a change to look at, a choice to make, or an agent that fell over. A question is answered in the box below. */
@@ -213,6 +213,7 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
               <CircleAlert /> {run.problem}
             </p>
           )}
+          {run.behind && run.status === 'ready' && run.files.length > 0 && <p className="qs-behind">{BEHIND}</p>}
           <Changes run={run} onRead={read} />
           <div ref={end} className="qs-end-mark" />
         </div>

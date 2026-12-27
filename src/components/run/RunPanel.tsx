@@ -19,7 +19,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { entryWords } from '@/lib/sessions'
+import { BEHIND, entryWords } from '@/lib/sessions'
 import { Brand, hasBrand } from '@/components/Brand'
 import { FolderIcon } from '@/components/icons'
 import { jobLook } from '@/components/run/jobs'
@@ -196,6 +196,7 @@ export function RunPanel({
   const who = (role: Role) => modelName(agents, run.jobs[role] ?? run.jobs.write)
   const by = (role: Role) => (run.jobs[role] ?? run.jobs.write).provider
   const [preparing, setPreparing] = useState(false)
+  const behind = !!run.behind && run.status === 'ready'
   const answer = (value: 'continue' | 'enough' | 'stop') =>
     void attempt('That didn’t work', () => desktop!.run('answer', run.id, { value }))
   const act = async (title: string, work: () => Promise<unknown>) => {
@@ -361,11 +362,12 @@ export function RunPanel({
       <Shots run={run} />
 
       <Founds run={run} />
-      {run.notes.length > 0 && (
+      {(run.notes.length > 0 || behind) && (
         <ul className="run-notes">
           {run.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
+          {behind && <li>{BEHIND}</li>}
         </ul>
       )}
 

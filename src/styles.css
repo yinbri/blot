@@ -2401,6 +2401,11 @@
   .qs-problem svg {
     color: var(--red);
   }
+  .qs-behind {
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
   .qs-card pre {
     max-height: 160px;
     overflow: auto;

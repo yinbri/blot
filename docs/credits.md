@@ -4,7 +4,8 @@ Blot is built on [Electron](https://www.electronjs.org), [React](https://react.d
 
 - **Fonts:** Inter, Noto Sans, Source Serif 4 and Geist Mono, under the SIL Open Font License. The drawing fonts come with Excalidraw.
 - **Company logos:** the X and Pinterest marks come from [Simple Icons](https://simpleicons.org) (CC0). The others come from [Lobe Icons](https://github.com/lobehub/lobe-icons), under the licence below.
-- **Ideas for the look** are listed in [design.md](design.md).
+- **Code, diagrams and formulas in a note:** [lowlight](https://github.com/wooorm/lowlight) and [highlight.js](https://highlightjs.org) (MIT and BSD 3-Clause) colour code, [Mermaid](https://mermaid.js.org) (MIT) draws diagrams and [KaTeX](https://katex.org) (MIT) sets formulas. All three ship inside the app; none is fetched from the internet.
+- **Ideas for the look** are listed in [design.md](design.md). The agent-facing notes, work statuses and code blocks follow ideas from [Inkdrop](https://www.inkdrop.app).
 
 The logos belong to their companies. They only show which tool or site something came from. Blot isn't made or endorsed by any of them.
 

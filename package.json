@@ -109,5 +109,11 @@
       "onlyLoadAppFromAsar": true
     }
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@tiptap/extension-code-block-lowlight": "^3.35.3",
+    "katex": "^0.19.4",
+    "lowlight": "^3.3.0",
+    "mermaid": "^13.0.0"
+  }
 }

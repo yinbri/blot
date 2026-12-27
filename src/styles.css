@@ -3668,6 +3668,139 @@
     background: none;
     font-size: 0.9em;
   }
+  .prose .code {
+    position: relative;
+    margin: 6px 0;
+  }
+  .prose .code pre {
+    display: flex;
+    margin: 0;
+  }
+  .prose .code pre code,
+  .prose .code pre .code-lines {
+    line-height: 1.55;
+  }
+  .prose .code pre code {
+    flex: 1;
+    min-width: 0;
+    white-space: pre;
+  }
+  /* The file and language sit on the block's top edge, and only show while you're at it or when they say something. */
+  .code-about {
+    display: flex;
+    gap: 6px;
+    padding: 6px 12px 0;
+    border-radius: var(--round) var(--round) 0 0;
+    background: var(--box);
+    font: 12px var(--mono, ui-monospace, monospace);
+  }
+  .code-about + pre {
+    border-radius: 0 0 var(--round) var(--round);
+    padding-top: 10px;
+  }
+  .code-about input {
+    min-width: 0;
+    max-width: 60%;
+    padding: 1px 4px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--muted-foreground);
+    font: inherit;
+  }
+  .code-about input:first-child {
+    color: var(--foreground);
+  }
+  .code-about input[aria-label='Language'] {
+    margin-left: auto;
+    text-align: right;
+  }
+  .code-about input:placeholder-shown {
+    opacity: 0;
+  }
+  .code:hover .code-about input,
+  .code:focus-within .code-about input {
+    opacity: 1;
+  }
+  .code-about input:focus {
+    outline: 1px solid var(--border);
+  }
+  /* The editor resets spacing on anything that can't be typed in, so this says it again, louder. */
+  .prose .code pre .code-lines {
+    flex: none;
+    margin-right: 16px;
+    color: var(--muted-foreground);
+    font-size: 0.9em;
+    text-align: right;
+    white-space: pre;
+    opacity: 0.6;
+    user-select: none;
+  }
+  .code-drawn {
+    margin-top: 6px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--round);
+    overflow-x: auto;
+    text-align: center;
+  }
+  .code-drawn svg {
+    max-width: 100%;
+    height: auto;
+  }
+  .code-problem {
+    color: var(--muted-foreground);
+    font-size: 13px;
+    text-align: left;
+  }
+  /* Code is coloured with the same inks as the rest of the app, so it follows light and dark. */
+  .hljs-comment,
+  .hljs-quote,
+  .hljs-meta {
+    color: var(--muted-foreground);
+    font-style: italic;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-built_in,
+  .hljs-doctag {
+    color: var(--purple);
+  }
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition,
+  .hljs-attribute {
+    color: var(--green);
+  }
+  .hljs-number,
+  .hljs-literal,
+  .hljs-symbol,
+  .hljs-bullet {
+    color: var(--orange);
+  }
+  .hljs-title,
+  .hljs-section,
+  .hljs-name,
+  .hljs-selector-id,
+  .hljs-selector-class {
+    color: var(--teal);
+  }
+  .hljs-type,
+  .hljs-attr,
+  .hljs-variable,
+  .hljs-template-variable,
+  .hljs-params {
+    color: var(--yellow);
+  }
+  .hljs-deletion {
+    color: var(--red);
+  }
+  .hljs-emphasis {
+    font-style: italic;
+  }
+  .hljs-strong {
+    font-weight: 600;
+  }
   .prose a {
     color: var(--link);
     text-decoration: underline;

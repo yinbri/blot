@@ -883,6 +883,8 @@ export class Run {
     try {
       const { copies, spec, rules } = this
       const { on } = this.state
+      // Carried on in the agent's own program: what was changed there is saved first, so the pull request has it.
+      if (this.state.handed && !copies.inplace) await copies.commit('write', 'Carried on outside Blot')
       this.#set({ doing: { kind: 'note', text: 'Checking what’s on GitHub' } })
       const { remote, repo } = await copies.github(on)
       const latest = await copies.latest(remote, on)

@@ -1014,7 +1014,7 @@ describe('several at once', () => {
 
   test('a finished session can be carried on in the agent’s own program, and says so', async (t) => {
     const gates = { alpha: gate() }
-    const { runs, begin, project, calls } = setup(t, { write: writer(gates) })
+    const { runs, begin, project, calls, repo } = setup(t, { write: writer(gates) })
     const run = begin(quick('Make alpha'))
     await until(() => calls.length === 1)
     // Not while it's still working.
@@ -1026,8 +1026,12 @@ describe('several at once', () => {
     assert.equal(command, 'claude --resume write-1')
     assert.equal(dir, runs.place(project, run.state.id))
     assert.equal(runs.list(project)[0].handed, 'claude')
-    // Once it's merged its files are gone, so there's nothing to carry on with.
+    // What's changed there and never saved still comes along when it's merged.
+    writeFileSync(path.join(dir, 'later.txt'), 'made in Claude Code')
     await runs.merge(project, run.state.id)
+    assert.equal(readFileSync(path.join(repo, 'later.txt'), 'utf8'), 'made in Claude Code')
+    assert.equal(readFileSync(path.join(repo, 'alpha.txt'), 'utf8'), 'alpha')
+    // Once it's merged its files are gone, so there's nothing to carry on with.
     assert.throws(() => runs.handOff(project, run.state.id), /Those files are gone/)
   })
 

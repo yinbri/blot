@@ -3,13 +3,14 @@ import { get, set } from 'idb-keyval'
 import { toast } from 'sonner'
 import { useSyncExternalStore } from 'react'
 import type { Drawing } from './drawing'
+import type { Job } from './runs'
 import { desktop, type Changes, type Loaded } from './desktop'
 import { seed } from './seed'
 import { branches, isWork, parentOf, plansOf, unfold, workOf } from './tree'
 import { dayKey, uid } from './utils'
 
 /** 'board' is Inspiration, everything you've kept. 'refs' is the board of one piece of work. */
-export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'decisions' | 'session'
+export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'decisions' | 'session' | 'council'
 /** Views of the piece of work opened last, which have no page of their own. */
 export const ofWork = (v: View) => v === 'refs' || v === 'drawing' || v === 'sessions'
 export type Status = 'idea' | 'next' | 'doing' | 'done'
@@ -35,8 +36,57 @@ export type Doc = {
   /** Who wrote it, when it wasn't you: an agent of yours working outside Blot. */
   by?: string
 }
-export type Task = { id: string; title: string; status: Status; source?: Source; by?: string }
+export type Task = {
+  id: string
+  title: string
+  status: Status
+  source?: Source
+  /** Its ticket number, which it keeps for good. */
+  n?: number
+  priority?: 'urgent' | 'high' | 'medium' | 'low'
+  /** A plain task unless said otherwise. */
+  kind?: 'task' | 'bug' | 'feature'
+  /** Who added it, when it wasn't you. */
+  by?: string
+}
 export type Decision = { id: string; title: string; why: string; rejected: string; source?: Source; by?: string }
+/** A way of looking at things that a seat on a council keeps to. Their words are in desktop/council.mjs. */
+export type PersonaId = 'skeptic' | 'builder' | 'advocate' | 'dreamer' | 'historian' | 'minimalist'
+export type Seat = { id: string; persona: PersonaId; job: Job }
+/** What one seat said in one round. `failed` is why it couldn't. */
+export type Said = {
+  position: string
+  text: string
+  mind?: string
+  moved?: boolean
+  agrees?: string[]
+  disputes?: string[]
+  failed?: string
+}
+/** Where the council came out. Members are named by letter: A is the first seat. */
+export type Verdict = {
+  agreed: string[]
+  split: { point: string; views: { who: string[]; says: string }[] }[]
+  recommendation: string
+  because: string
+  instead: string
+  votes: { who: string; stands: 'for' | 'against' | 'unsure'; note: string }[]
+  ask: string
+}
+/** One question put to a council: each seat alone, each seat again after reading the others, then the chair. */
+export type Turn = {
+  id: string
+  question: string
+  at: number
+  first: Record<string, Said>
+  second: Record<string, Said>
+  verdict?: Verdict
+  state: 'first' | 'second' | 'chair' | 'done' | 'stopped' | 'failed'
+  problem?: string
+  /** The decision you saved from it. */
+  decided?: string
+}
+export type Council = { id: string; seats: Seat[]; chair: Job; turns: Turn[]; started: number }
 export type SketchKind = 'thread' | 'cards' | 'form' | 'halftone' | 'rings' | 'waves' | 'poster' | 'stairs' | 'letters' | 'faces'
 export type Folder = { id: string; name: string; about?: string; pinned?: boolean }
 export type BoardLook = 'small' | 'medium' | 'large' | 'free'
@@ -155,6 +205,9 @@ export type State = {
   treeOpen: string[]
   tasks: Task[]
   decisions: Decision[]
+  councils: Council[]
+  /** The council open on its page, or '' for a new one. */
+  councilId: string
   messages: Message[]
   context: Context[]
   askOpen: boolean
@@ -196,6 +249,8 @@ function openToday(s: State): State {
     planId: open('plan', s.planId),
     workId: isWork(docs, s.workId) ? s.workId : '',
     sessionId: typeof s.sessionId === 'string' ? s.sessionId : '',
+    councils: Array.isArray(s.councils) ? s.councils : [],
+    councilId: typeof s.councilId === 'string' ? s.councilId : '',
     view: 'today',
     split: null,
     context: [],
@@ -214,7 +269,7 @@ function withFolders(saved: State): State {
 }
 
 /** What you made, as opposed to how this window happens to be arranged. */
-const CONTENT = ['docs', 'board', 'folders', 'drawings', 'tasks', 'decisions', 'messages'] as const
+const CONTENT = ['docs', 'board', 'folders', 'drawings', 'tasks', 'decisions', 'messages', 'councils'] as const
 let stored: State | null = null
 let unsaved = false
 /** Set when saved notes exist but couldn't be read, so the examples never replace them. */
@@ -251,7 +306,9 @@ export async function load() {
     localStorage.setItem(CHARCOAL, '1')
     state = { ...state, theme: 'dark' }
   }
-  state = { ...state, notes: tidyNotes(state.notes) }
+  // A project's numbers start from what it holds, not from the project that was open before.
+  highest = 0
+  state = { ...state, notes: tidyNotes(state.notes), tasks: numbered(taken(state.tasks)) }
   // The panels got slimmer. Only widths nobody had changed follow.
   if (state.askWidth === 372) state = { ...state, askWidth: 320 }
   if (state.navWidth === 272) state = { ...state, navWidth: 248 }
@@ -260,7 +317,7 @@ export async function load() {
   document.documentElement.classList.toggle('dark', state.theme === 'dark')
 }
 
-const EMPTY = { docs: {}, board: [], folders: [], drawings: {}, tasks: [], decisions: [], messages: [] }
+const EMPTY = { docs: {}, board: [], folders: [], drawings: {}, tasks: [], decisions: [], messages: [], councils: [] }
 async function loadProject(read: () => Promise<Loaded>) {
   project = await read()
   const { content, view, examples, missing, problem } = project
@@ -290,7 +347,8 @@ function changesFor(now: State): Changes {
   if (now.board !== stored?.board || now.folders !== stored?.folders) Object.assign(changes, { board: now.board, folders: now.folders })
   const drawn = Object.entries(now.drawings).filter(([id, d]) => stored?.drawings[id] !== d)
   if (drawn.length) changes.drawings = Object.fromEntries(drawn)
-  for (const k of ['tasks', 'decisions', 'messages'] as const) if (now[k] !== stored?.[k]) Object.assign(changes, { [k]: now[k] })
+  for (const k of ['tasks', 'decisions', 'messages', 'councils'] as const)
+    if (now[k] !== stored?.[k]) Object.assign(changes, { [k]: now[k] })
   return changes
 }
 
@@ -341,6 +399,7 @@ otherTabs?.addEventListener('message', async () => {
   if (!saved || unsaved) return
   const content = Object.fromEntries(CONTENT.map((k) => [k, saved[k]])) as Pick<State, (typeof CONTENT)[number]>
   stored = state = { ...state, ...content, synced: Date.now() }
+  taken(state.tasks)
   listeners.forEach((l) => l())
 })
 
@@ -531,9 +590,30 @@ export const openFolder = (id: string) => {
   if (state.split !== 'board') go('board')
 }
 
-export function addTask(title: string, source?: Source, status: Status = 'next') {
+/**
+ * The highest ticket number this window has seen, in the list or given out. A ticket that was moved or removed can
+ * still be put back with Undo, so its number stays taken even while it's missing from the list.
+ */
+let highest = 0
+/** Notes the numbers in a list as taken, whether they were given out here or came with the project. */
+function taken(tasks: Task[]) {
+  highest = tasks.reduce((most, t) => Math.max(most, t.n ?? 0), highest)
+  return tasks
+}
+/** The next ticket number: one more than any this window has seen. */
+const nextNumber = (tasks: Task[]) => (taken(tasks), ++highest)
+/** Tasks made before tickets had numbers get them, oldest first. The list keeps the newest on top. */
+function numbered(tasks: Task[]): Task[] {
+  if (tasks.every((t) => t.n)) return tasks
+  const given = new Map<string, number>()
+  for (const t of [...tasks].reverse()) if (!t.n) given.set(t.id, nextNumber(tasks))
+  return tasks.map((t) => (given.has(t.id) ? { ...t, n: given.get(t.id) } : t))
+}
+
+/** Every new task comes through here, so each gets its number as it's made. `by` is who added it, when it wasn't you. */
+export function addTask(title: string, source?: Source, status: Status = 'next', by?: string) {
   const id = uid()
-  update((s) => ({ tasks: [{ id, title, status, source }, ...s.tasks] }))
+  update((s) => ({ tasks: [{ id, title, status, source, n: nextNumber(s.tasks), ...(by && { by }) }, ...s.tasks] }))
   return id
 }
 

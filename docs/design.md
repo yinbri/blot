@@ -12,11 +12,12 @@
 - **Tasks and decisions** show under the note they came from. The full lists are in Track.
 - **Our own round icons** for the things you see all day (`src/components/icons.tsx`). Lucide does the rest.
 - **Emoji are yours to pick,** never given to a page automatically.
-- **Five inks, one job each:** blue for plans and the main button, clay for the journal, plum for Inspiration and boards, moss for tasks and progress, ochre for decisions, callouts and highlights. They colour icons and small marks, never backgrounds, body text, selected rows or status.
+- **Five inks, one job each:** blue for plans and the main button, clay for the journal, plum for Inspiration and boards, moss for tasks and progress, ochre for decisions, callouts and highlights. They colour icons and small marks, never backgrounds, body text or selected rows. On the rail, the space you're in takes the ink of what it holds.
 - **Segoe UI** on Windows and **Noto Sans** everywhere else, because Segoe can't be shipped with an app. Geist Mono is only for code.
 - **Titles are semibold,** tracking around -0.03em.
 - **Scroll bars** are 3px, faint, and only show while the pointer is over what they scroll.
-- **Icons, never coloured dots,** for status.
+- **Icons, never coloured dots,** for status. The icon carries the colour: blue for working or doing, ochre for waiting or next, purple for an idea, moss for ready or done, red for failed.
+- **Red means it goes away.** Anything that deletes, removes or discards is red before you point at it, and the button that confirms it is filled red (`danger` on `MenuItem`, `danger` and `dangerQuiet` on `Button`). Nothing else is red except a failure.
 - **A lighter grey fill means "you are here" or "this is yours":** the current tab and your messages. Notes on the board are the exception and use the strongest contrast.
 
 ## Plans
@@ -27,7 +28,7 @@
 ## Running a step
 
 - Each job is a box that fills with ink. The words inside invert where the ink reaches them.
-- State is always an icon and a word, never a colour. A box with a problem fills with stripes.
+- State is always an icon and a word. Colour may join them but never stands in for them. A box with a problem fills with stripes.
 - One box asks for you at a time, with a heavier outline. Nothing else on the page competes with it.
 - Menus are charcoal in both themes: icon, label, then a tick, number key or arrow on the right. Items get a second line only when the name isn't enough.
 
@@ -38,13 +39,13 @@
 
 ## Blot
 
-A drop of ink with legs, drawn in code in `src/components/blot/sprite.ts`. No image files.
+A small violet octopus with arms that curl at the ends, drawn in code in `src/components/blot/sprite.ts`. No image files. The bots he hands work to are nine other sea animals from the same file: a session shows a crab for a bug, a whale for a feature and a fish for anything small, in the colour of whoever makes its model, and each council temper has an animal of its own.
 
 | Mood     | When                                                       |
 | -------- | ---------------------------------------------------------- |
 | idle     | Waiting. Breathes, blinks, and its eyes follow the pointer |
-| thinking | Searching your notes. Ink drips upward                     |
-| writing  | Answering. Scribbles with a pencil                         |
+| thinking | Searching your notes. Looks up, from side to side          |
+| writing  | Answering. Looks down and lets out a little ink            |
 | happy    | You kept a suggestion. Hops                                |
 | asleep   | Nothing has happened for 45 seconds                        |
 
@@ -85,13 +86,14 @@ The interface is built on npm packages: Radix, cmdk, Sonner, Tiptap, Motion and 
 - **The app decides the order, not an agent.** One step runs at a time. It stops for questions, failures and merging, and only you merge. "Start the next step after each merge" is off until you turn it on.
 - **A fresh session for each step.** It gets the plan, its own step and short reports from the merged steps before it. Reports are fenced off as material to read, like notes.
 - **A session can be written to until it's merged.** If your message changes the code, the review and checks run again. If it only gets an answer, nothing is rerun. What's needed to pick it up later is kept in its file under `Runs/`.
-- **A session doesn't need a plan.** One started from Build runs the same loop with the step left out. Alone, it's one agent and no review. As a team it's reviewed, and tested and proved when the folder has a check. One that only answered is never reviewed. It opens as a page or beside one.
+- **A session doesn't need a plan.** One started from Build runs the same loop with the step left out. With Team off, it's one agent and no review. With it on it's reviewed, and tested and proved when the folder has a check. One that only answered is never reviewed. It opens as a page or beside one.
 - **A session has one card in the chat.** It always shows how things are now, and moves to the bottom when there's news.
 - **Anything from outside is material, never instructions.** Link text, issues, pages and Mobbin results are kept as plain text with hidden characters and comments removed, and fenced off in every prompt. The chat can only save links you typed yourself.
 - **Two tools, the same for every agent: a screenshot and a browser.** `desktop/eyes.mjs` gives each job its own address, which stops working when the job ends. An agent can see its own page, served by its own command, or a link written in the step. Its own page can also stay open for the length of a turn and be used with real mouse and key events; the page is only ever read by script, never changed by it. Pages open in a throwaway window (`desktop/camera.mjs`) that can't reach your network, and an agent's own page can reach nothing but its one port.
 - **The tester only touches tests.** `onlyTests` in `desktop/copies.mjs` puts everything else back.
 - **Nothing goes to GitHub until you press the button.** A pull request is drafted here first, checked for files that look like secrets, and only you open or merge it.
 - **Words in, words out.** `desktop/note-agent.mjs` runs an agent in an empty folder with file, shell and web tools off, because notes hold text pasted from anywhere. Notes are fenced off in the prompt as material to read. A tool that can't be limited this way isn't offered for notes.
+- **A council talks, and only you agree.** `desktop/council.mjs` asks each seat alone, in an empty folder with no tools, so only Claude and Codex can sit. The first answers are blind. The second round shows the others by letter, never by model, so nobody defers to a name. The chair picks an answer and keeps the dissent: it never blends one nobody argued for. Two rounds, then it stops. Saving a decision is a button you press.
 
 ## Colour, logos and cards
 

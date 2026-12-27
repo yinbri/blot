@@ -17,7 +17,7 @@ export const ACCESS: { id: Access; name: string; about: string; Icon: typeof Eye
 ]
 export function AccessItems({ access, onChange }: { access: Access; onChange: (a: Access) => void }) {
   return ACCESS.map(({ id, name, about, Icon }) => (
-    <MenuChoice key={id} chosen={access === id} about={about} Icon={Icon} onSelect={() => onChange(id)}>
+    <MenuChoice key={id} chosen={access === id} about={about} mark={<Icon data-access={id} />} onSelect={() => onChange(id)}>
       {name}
     </MenuChoice>
   ))
@@ -27,7 +27,7 @@ export function AccessMenu({ access, onChange }: { access: Access; onChange: (a:
   return (
     <Menu>
       <MenuTrigger className="pill press">
-        <Icon /> {name} <ChevronDown />
+        <Icon data-access={access} /> {name} <ChevronDown />
       </MenuTrigger>
       <MenuContent align="start" className="menu-wide">
         <p className="menu-label">How should agents work?</p>

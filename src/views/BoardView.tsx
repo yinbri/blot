@@ -244,7 +244,7 @@ function FolderHead({ folder, count }: { folder: Folder; count: number }) {
             </Button>
           </MenuTrigger>
           <MenuContent align="end">
-            <MenuItem onSelect={() => deleteFolder(folder.id)}>
+            <MenuItem danger onSelect={() => deleteFolder(folder.id)}>
               <Trash2 /> Delete folder
             </MenuItem>
           </MenuContent>
@@ -544,7 +544,12 @@ export function BoardView({ work = '', quiet }: { work?: string; quiet?: boolean
               </Menu>
             )}
             <Tip label={work ? 'Take off this board' : 'Delete'} side="top">
-              <Button variant="ghost" size="icon" aria-label={work ? 'Take off this board' : 'Delete'} onClick={() => remove(picked)}>
+              <Button
+                variant={work ? 'ghost' : 'dangerQuiet'}
+                size="icon"
+                aria-label={work ? 'Take off this board' : 'Delete'}
+                onClick={() => remove(picked)}
+              >
                 <Trash2 />
               </Button>
             </Tip>

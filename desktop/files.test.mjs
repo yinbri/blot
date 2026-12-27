@@ -29,7 +29,7 @@ test('notes, pictures and lists come back exactly as they were', (t) => {
     { id: 'b', type: 'image', src: PIXEL, text: 'x' },
     { id: 'n', type: 'note', text: 'hi' },
   ]
-  const lists = { folders: [{ id: 'f', name: 'F' }], tasks: [{ id: 't' }], decisions: [], messages: [{ id: 'm' }] }
+  const lists = { folders: [{ id: 'f', name: 'F' }], tasks: [{ id: 't' }], decisions: [], messages: [{ id: 'm' }], councils: [{ id: 'c' }] }
   new Project(dir).write({ docs: [page(), day, plan], board, ...lists })
   assert.equal(readdirSync(path.join(dir, 'Pictures')).length, 1)
   assert.ok(!readFileSync(path.join(dir, 'board.json'), 'utf8').includes('base64'))

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" width="96" height="96" alt="Blot, a small pixel ink blot with legs">
+<img src="docs/images/logo.svg" width="96" height="96" alt="Blot, a small violet pixel octopus with curling arms">
 
 # Blot
 

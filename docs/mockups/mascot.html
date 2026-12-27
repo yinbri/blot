@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Blot mascot mockups</title>
+    <style>
+      :root {
+        --bg: #161616;
+        --panel: #101010;
+        --line: #2a2a2a;
+        --text: #ececec;
+        --dim: #a3a3a3;
+        --paper: #f1ece3;
+        --gold: #e8c268;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        overflow-x: clip;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 56px 28px 96px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 30px;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        margin: 64px 0 6px;
+        font-size: 18px;
+      }
+      p {
+        max-width: 580px;
+        margin: 0;
+        color: var(--dim);
+      }
+      svg {
+        display: block;
+        overflow: visible;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .card {
+        display: grid;
+        justify-items: center;
+        align-content: start;
+        gap: 6px;
+        min-width: 0;
+        padding: 26px 16px 20px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        text-align: center;
+      }
+      .card svg {
+        margin-bottom: 8px;
+      }
+      .card[data-paper],
+      .strip[data-paper] {
+        background: var(--paper);
+        border-color: #e2dbce;
+        color: #1c1c1c;
+      }
+      .card[data-paper] span,
+      .strip[data-paper] small {
+        color: #6d675c;
+      }
+      .card[data-pick] {
+        border-color: var(--gold);
+        box-shadow: 0 0 0 1px var(--gold);
+      }
+      .card b {
+        font-size: 14px;
+      }
+      .card span {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .card em {
+        padding: 2px 9px;
+        border-radius: 99px;
+        background: #e9dcb4;
+        color: #6f5200;
+        font-style: normal;
+        font-size: 12px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        justify-content: center;
+        gap: 26px;
+        min-width: 0;
+        padding: 30px 24px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .strip > div {
+        display: grid;
+        justify-items: center;
+        gap: 8px;
+      }
+      .strip small {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .side {
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .side[data-paper] {
+        background: #f6f3ec;
+        border-color: #e2dbce;
+        color: #1c1c1c;
+      }
+      .side header {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 10px;
+        font-weight: 600;
+      }
+      .side > div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 9px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .side > div:first-of-type {
+        background: #242424;
+      }
+      .side[data-paper] > div:first-of-type {
+        background: #e9e4d9;
+      }
+      .side small {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .side[data-paper] small,
+      .side[data-paper] figcaption {
+        color: #6d675c;
+      }
+      .side figure {
+        display: grid;
+        justify-items: center;
+        gap: 8px;
+        margin: 12px 0 0;
+        padding: 26px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #1a1a1a;
+        text-align: center;
+      }
+      .side[data-paper] figure {
+        background: var(--paper);
+        border-color: #e2dbce;
+      }
+      .side figcaption {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .icons {
+        display: flex;
+        flex-wrap: wrap;
+        align-content: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        width: 104px;
+        height: 104px;
+        border-radius: 24px;
+      }
+      .word {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 30px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        font-size: 60px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+      .word[data-paper] {
+        background: var(--paper);
+        border-color: #e2dbce;
+        color: #232224;
+      }
+      footer {
+        margin-top: 64px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--dim);
+      }
+      @media (max-width: 860px) {
+        .grid {
+          --n: 2 !important;
+        }
+        .two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      Ink on paper. The edge is pushed about so it bleeds, the wash is thinner in some places than others, there is a
+      little grain in it, and the ink pools darker along the rim, the way a wet blot dries.
+    -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="ink" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="4" seed="4" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="11" xChannelSelector="R" yChannelSelector="G" result="rough" />
+        <feGaussianBlur in="rough" stdDeviation="0.55" result="body" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="4" seed="11" result="wash" />
+        <feColorMatrix in="wash" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.1 0 0 0 -0.2" result="thin" />
+        <feComposite in="body" in2="thin" operator="in" result="washed" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="2" result="grain" />
+        <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.45 0 0 0 0.72" result="speck" />
+        <feComposite in="washed" in2="speck" operator="in" result="grained" />
+        <feMorphology in="body" operator="erode" radius="2.4" result="inner" />
+        <feGaussianBlur in="inner" stdDeviation="2.2" result="core" />
+        <feComposite in="body" in2="core" operator="out" result="rim" />
+        <feColorMatrix in="rim" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.55 0" result="pool" />
+        <feMerge>
+          <feMergeNode in="grained" />
+          <feMergeNode in="pool" />
+        </feMerge>
+      </filter>
+      <!-- Small, he keeps the bleed and the uneven wash and drops the grain, which would only be noise. -->
+      <filter id="ink-small" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="warp" />
+        <feDisplacementMap in="SourceGraphic" in2="warp" scale="7" xChannelSelector="R" yChannelSelector="G" result="rough" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="wash" />
+        <feColorMatrix in="wash" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 0.15" result="thin" />
+        <feComposite in="rough" in2="thin" operator="in" />
+      </filter>
+    </svg>
+
+    <main>
+      <h1>Blot, in ink</h1>
+      <p>
+        Ink on paper, the grey of the old test cards: thin in places, bleeding at the edge, darker where it pooled at the rim. Two tall pale
+        eyes, close together, make him someone. Twenty shapes below: eight folded blots, then twelve drops, drips and spills.
+      </p>
+
+      <h2>Folded</h2>
+      <p>Ink dropped on paper and the paper folded, so each is the same on both sides of a crease.</p>
+      <div class="grid" id="shapes" style="--n: 4"></div>
+
+      <h2>Dropped, dripped and spilled</h2>
+      <p>What ink does when nobody folds it: falls, runs, splashes, smears, feathers and pools.</p>
+      <div class="grid" id="spills" style="--n: 4"></div>
+
+      <h2>Inks</h2>
+      <p>The picked shape in six inks. Charcoal is the card’s own grey; the others keep the same wash and only change the pigment.</p>
+      <div class="grid" id="inks" style="--n: 6"></div>
+
+      <h2>On the dark theme</h2>
+      <p>The app is dark by default, where grey ink would vanish. There he is the other way round: a pale wash on black, with dark eyes.</p>
+      <div class="grid" id="dark" style="--n: 4"></div>
+
+      <h2>Sizes</h2>
+      <p>18px in the sidebar, 66px at the top of his panel, 88px on an empty page.</p>
+      <div class="two" id="sizes"></div>
+
+      <h2>Moods</h2>
+      <p>The five he already has. Only the eyes change.</p>
+      <div class="grid" id="moods" style="--n: 5"></div>
+
+      <h2>In place</h2>
+      <div class="two">
+        <div class="side" id="side"></div>
+        <div class="side" id="side-paper" data-paper></div>
+      </div>
+      <div class="two">
+        <div class="word" data-paper>Bl<span id="word1"></span>t</div>
+        <div class="word">Bl<span id="word2"></span>t</div>
+      </div>
+      <div class="icons" id="icons" style="margin-top: 12px"></div>
+
+      <h2>One for each council member</h2>
+      <p>
+        The council is the part of Blot that most resembles the test: several readers, one blot, different answers. Each gets a fold of its
+        own.
+      </p>
+      <div class="grid" id="seats" style="--n: 6"></div>
+
+      <footer>
+        Drawn as SVG: a few circles, mirrored across the crease for the folded ones, and one filter for the ink. No image files. To adopt
+        one,
+        <code>src/components/blot/</code> would draw this instead of the pixel sprite; the moods and sizes stay as they are.
+      </footer>
+    </main>
+
+    <script>
+      /**
+       * Each shape is its left half, on a 100 by 100 square: round parts the ink filter runs together. It is mirrored
+       * across x = 50, so it is always a folded blot. c = [cx, cy, r], e = [cx, cy, rx, ry], d = a path.
+       * `eyes` is how far down the eyes sit and `gap` how far each is from the crease.
+       */
+      const SHAPES = {
+        fold: {
+          name: 'Fold',
+          says: 'Two rounded halves and a little spill at each side. The plainest folded blot.',
+          parts: [{ c: [34, 42, 20] }, { c: [44, 62, 24] }, { c: [20, 66, 10] }, { c: [44, 24, 8] }],
+          eyes: 54,
+          gap: 11,
+        },
+        moth: {
+          name: 'Moth',
+          says: 'Wings out to the sides and two feelers: the one everybody sees first.',
+          parts: [
+            { e: [44, 54, 12, 22] },
+            { e: [24, 50, 20, 13] },
+            { c: [9, 60, 7] },
+            { e: [28, 68, 13, 8] },
+            { e: [44, 22, 3, 12] },
+            { c: [40, 11, 3.5] },
+          ],
+          eyes: 50,
+          gap: 8,
+        },
+        drop: {
+          name: 'Drop',
+          says: 'The drop he is now, pressed flat. Closest to today’s Blot.',
+          parts: [{ d: 'M50 10 C42 30 16 44 16 62 A34 30 0 0 0 50 92 Z' }],
+          eyes: 62,
+          gap: 10,
+        },
+        splat: {
+          name: 'Splat',
+          says: 'A drop that landed hard, with the splash still round it.',
+          parts: [
+            { c: [40, 52, 26] },
+            { c: [18, 36, 9] },
+            { c: [14, 62, 8] },
+            { c: [28, 80, 10] },
+            { c: [46, 20, 9] },
+            { c: [6, 46, 3] },
+            { c: [16, 90, 2.6] },
+          ],
+          eyes: 52,
+          gap: 10,
+        },
+        peaks: {
+          name: 'Crown',
+          says: 'Ink that ran upward into points. A little proud.',
+          parts: [{ e: [42, 62, 26, 22] }, { e: [20, 40, 8, 16] }, { e: [36, 30, 7, 16] }, { c: [48, 34, 8] }, { c: [18, 22, 4] }],
+          eyes: 62,
+          gap: 11,
+        },
+        thought: {
+          name: 'Thought',
+          says: 'Round on every side, like a cloud: where plans start.',
+          parts: [{ c: [42, 54, 24] }, { c: [22, 60, 15] }, { c: [34, 34, 16] }, { c: [48, 30, 12] }],
+          eyes: 56,
+          gap: 10,
+        },
+        lantern: {
+          name: 'Lantern',
+          says: 'Tall, with a stem above and below, the way ink runs along the crease.',
+          parts: [{ e: [40, 50, 20, 26] }, { e: [47, 14, 4, 12] }, { e: [47, 86, 4, 10] }, { c: [18, 50, 8] }],
+          eyes: 48,
+          gap: 9,
+        },
+        wing: {
+          name: 'Wing',
+          says: 'Low and wide, sweeping down at the tips.',
+          parts: [{ e: [42, 50, 14, 18] }, { e: [26, 54, 20, 12] }, { e: [10, 68, 10, 6] }, { c: [44, 30, 7] }, { e: [45, 80, 3, 9] }],
+          eyes: 50,
+          gap: 8,
+        },
+        // Spills: drawn whole, because ink that falls, runs or splashes is not the same on both sides.
+        falling: {
+          name: 'Falling',
+          says: 'A drop on its way down, leaning into the fall, with two that broke off behind it.',
+          parts: [
+            { d: 'M50 8 C58 30 84 44 84 62 A34 30 0 1 1 16 62 C16 44 42 30 50 8 Z', t: 'rotate(22 50 60)' },
+            { c: [80, 12, 4.5] },
+            { c: [89, 3, 2.4] },
+          ],
+          eyes: 64,
+          cx: 46,
+          lean: 10,
+          whole: true,
+        },
+        drip: {
+          name: 'Drip',
+          says: 'A blot on a wall: it holds at the top and runs at the bottom.',
+          parts: [
+            { e: [50, 36, 35, 24] },
+            { e: [29, 64, 6, 17] },
+            { c: [29, 82, 6.5] },
+            { e: [53, 68, 7, 20] },
+            { c: [53, 90, 8] },
+            { e: [72, 58, 5, 11] },
+            { c: [72, 70, 5] },
+          ],
+          eyes: 36,
+          whole: true,
+        },
+        crown: {
+          name: 'Splash',
+          says: 'The instant after a drop lands: a rim thrown up, and beads above it.',
+          parts: [
+            { e: [50, 74, 37, 15] },
+            { c: [50, 64, 21] },
+            { e: [24, 50, 5.5, 15], t: 'rotate(-22 24 50)' },
+            { e: [50, 40, 5.5, 15] },
+            { e: [76, 50, 5.5, 15], t: 'rotate(22 76 50)' },
+            { c: [14, 28, 5] },
+            { c: [50, 16, 5.5] },
+            { c: [86, 28, 5] },
+          ],
+          eyes: 68,
+          whole: true,
+        },
+        smear: {
+          name: 'Smear',
+          says: 'Ink dragged by a sleeve before it dried, thick at one end and streaked at the other.',
+          parts: [
+            { e: [46, 52, 36, 19], t: 'rotate(-7 46 52)' },
+            { c: [20, 58, 14] },
+            { e: [84, 40, 13, 3.6], t: 'rotate(-7 84 40)' },
+            { e: [88, 49, 10, 2.8], t: 'rotate(-7 88 49)' },
+            { e: [82, 58, 11, 3.2], t: 'rotate(-7 82 58)' },
+          ],
+          eyes: 52,
+          cx: 40,
+          lean: -8,
+          whole: true,
+        },
+        spatter: {
+          name: 'Spatter',
+          says: 'Flicked off a nib: one blot and everything that flew with it.',
+          parts: [
+            { c: [44, 56, 25] },
+            { c: [76, 34, 8.5] },
+            { c: [88, 20, 4.5] },
+            { c: [95, 10, 2.4] },
+            { c: [80, 72, 6] },
+            { c: [92, 82, 3] },
+            { c: [18, 26, 6] },
+            { c: [9, 15, 3] },
+            { c: [18, 86, 5] },
+            { c: [62, 90, 4] },
+            { c: [64, 14, 3.4] },
+          ],
+          eyes: 56,
+          cx: 44,
+          whole: true,
+        },
+        squid: {
+          name: 'Squid',
+          says: 'Where ink comes from. A round head and four runs for arms.',
+          parts: [
+            { c: [50, 36, 28] },
+            { e: [50, 50, 28, 14] },
+            { e: [28, 72, 5.5, 17] },
+            { c: [26, 90, 5.5] },
+            { e: [43, 78, 5.5, 18] },
+            { e: [57, 78, 5.5, 18] },
+            { e: [72, 72, 5.5, 17] },
+            { c: [74, 90, 5.5] },
+          ],
+          eyes: 40,
+          whole: true,
+        },
+        plume: {
+          name: 'Plume',
+          says: 'A drop let into a glass of water, billowing as it sinks.',
+          parts: [
+            { e: [50, 34, 37, 22] },
+            { c: [22, 44, 13] },
+            { c: [78, 44, 13] },
+            { c: [36, 52, 12] },
+            { c: [64, 52, 12] },
+            { e: [50, 66, 9, 20] },
+            { c: [46, 88, 8] },
+            { c: [58, 94, 4] },
+          ],
+          eyes: 34,
+          whole: true,
+        },
+        comma: {
+          name: 'Comma',
+          says: 'A blot with a flick to it, the mark a pen leaves when it lifts.',
+          parts: [{ c: [54, 44, 29] }, { d: 'M34 58 C34 80 26 92 10 96 C22 84 24 70 28 56 Z' }, { c: [30, 62, 12] }],
+          eyes: 44,
+          cx: 54,
+          lean: 8,
+          whole: true,
+        },
+        beads: {
+          name: 'Beads',
+          says: 'Three drops that landed close and are running into one.',
+          parts: [{ c: [24, 62, 17] }, { c: [50, 50, 23] }, { c: [77, 63, 15] }, { e: [50, 64, 30, 10] }],
+          eyes: 50,
+          whole: true,
+        },
+        bleed: {
+          name: 'Bleed',
+          says: 'A blot on wet paper, feathering out all the way round.',
+          parts: [
+            { c: [50, 52, 25] },
+            { c: [76.5, 57.4, 8] },
+            { c: [70.2, 69.9, 5.5] },
+            { c: [58.6, 77.6, 9.5] },
+            { c: [44.6, 78.5, 6] },
+            { c: [32.1, 72.2, 8] },
+            { c: [24.4, 60.6, 5.5] },
+            { c: [23.5, 46.6, 9.5] },
+            { c: [29.8, 34.1, 6] },
+            { c: [41.4, 26.4, 8] },
+            { c: [55.4, 25.5, 5.5] },
+            { c: [67.9, 31.8, 9.5] },
+            { c: [75.6, 43.4, 6] },
+          ],
+          eyes: 52,
+          whole: true,
+        },
+        nibdrop: {
+          name: 'Bead',
+          says: 'The drop that gathers on the end of a nib, just before it lets go.',
+          parts: [
+            { d: 'M32 2 L68 2 L56 34 L44 34 Z' },
+            { e: [50, 40, 7, 10] },
+            { d: 'M50 38 C56 50 76 56 76 70 A26 24 0 1 1 24 70 C24 56 44 50 50 38 Z' },
+          ],
+          eyes: 70,
+          whole: true,
+        },
+        puddle: {
+          name: 'Puddle',
+          says: 'Spilled and settled, with one run heading for the edge of the desk.',
+          parts: [{ e: [48, 68, 42, 17] }, { c: [32, 54, 19] }, { c: [62, 50, 23] }, { e: [90, 78, 8, 5] }, { c: [97, 84, 3] }],
+          eyes: 58,
+          whole: true,
+        },
+      }
+      // [name, ink on paper]
+      const INKS = {
+        charcoal: ['Charcoal', '#3d3b3f'],
+        black: ['Lamp black', '#17181b'],
+        sepia: ['Sepia', '#5b4433'],
+        indigo: ['Indigo', '#2a3260'],
+        oxblood: ['Oxblood', '#7c2a2c'],
+        moss: ['Moss', '#3c4a36'],
+      }
+      const PAPER = '#f1ece3'
+      const NS = 'http://www.w3.org/2000/svg'
+      const svg = (tag, attrs = {}, ...kids) => {
+        const e = document.createElementNS(NS, tag)
+        for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v)
+        e.append(...kids)
+        return e
+      }
+      const el = (tag, props = {}, ...kids) => {
+        const e = Object.assign(document.createElement(tag), props)
+        for (const [k, v] of Object.entries(props.data ?? {})) e.dataset[k] = v
+        e.append(...kids)
+        return e
+      }
+      let made = 0
+
+      /**
+       * mood: idle | thinking | writing | happy | asleep.
+       * On paper he is ink with pale eyes. `pale` turns him round for a dark ground.
+       */
+      function blot(shape = 'fold', ink = 'charcoal', { size = 120, mood = 'idle', pale = false, ground = pale ? '#101010' : PAPER } = {}) {
+        const s = SHAPES[shape]
+        const id = `half${made++}`
+        const small = size < 40
+        const fill = pale ? '#dedad2' : INKS[ink][1]
+        const wash = svg(
+          'g',
+          { fill, filter: `url(#${small ? 'ink-small' : 'ink'})` },
+          ...s.parts.map((p) => {
+            const node = p.d
+              ? svg('path', { d: p.d })
+              : p.c
+                ? svg('circle', { cx: p.c[0], cy: p.c[1], r: p.c[2] })
+                : svg('ellipse', { cx: p.e[0], cy: p.e[1], rx: p.e[2], ry: p.e[3] })
+            if (p.t) node.setAttribute('transform', p.t)
+            return node
+          }),
+        )
+        // A folded blot keeps only what is left of the crease; the other side is its reflection. A spill is drawn whole.
+        const body = s.whole
+          ? [wash]
+          : [
+              svg('clipPath', { id: `${id}-left` }, svg('rect', { x: -40, y: -40, width: 90.2, height: 180 })),
+              svg('g', { id, 'clip-path': `url(#${id}-left)` }, wash),
+              svg('use', { href: `#${id}`, transform: 'translate(100 0) scale(-1 1)' }),
+            ]
+        const y = s.eyes
+        // Two tall pills, close together. They lean when he thinks, drop when he writes, and curve when he is pleased.
+        const mid = s.cx ?? 50
+        const gap = small ? 8 : 6.6
+        const w = small ? 6 : 4.8
+        const h = small ? 12 : 11.5
+        const light = pale ? ground : '#fbf8f2'
+        const line = { fill: 'none', stroke: light, 'stroke-width': 3.6, 'stroke-linecap': 'round' }
+        const lean = mood === 'thinking' ? 14 : mood === 'writing' ? -8 : (s.lean ?? 0)
+        const dy = mood === 'thinking' ? -2.5 : mood === 'writing' ? 2.5 : 0
+        const eyes = [mid - gap, mid + gap].map((x) =>
+          mood === 'happy'
+            ? svg('path', { d: `M${x - 4.4} ${y + 2.5} Q${x} ${y - 6.5} ${x + 4.4} ${y + 2.5}`, ...line })
+            : mood === 'asleep'
+              ? svg('path', { d: `M${x - 4.2} ${y} Q${x} ${y + 4.6} ${x + 4.2} ${y}`, ...line })
+              : svg('rect', {
+                  x: x - w / 2,
+                  y: y - h / 2 + dy,
+                  width: w,
+                  height: h,
+                  rx: w / 2,
+                  fill: light,
+                  transform: `rotate(${lean} ${x} ${y + dy})`,
+                }),
+        )
+        return svg('svg', { viewBox: '0 0 100 100', width: size, height: size, role: 'img', 'aria-label': 'Blot' }, ...body, ...eyes)
+      }
+      const $ = (id) => document.getElementById(id)
+      const PICK = 'fold'
+
+      const SPILL_INKS = ['indigo', 'charcoal', 'oxblood', 'black', 'sepia', 'moss']
+      Object.keys(SHAPES).forEach((id, i) =>
+        $(SHAPES[id].whole ? 'spills' : 'shapes').append(
+          el(
+            'div',
+            { className: 'card', data: id === PICK ? { pick: '', paper: '' } : { paper: '' } },
+            blot(id, SHAPES[id].whole ? SPILL_INKS[i % SPILL_INKS.length] : 'charcoal', { size: 150 }),
+            el('b', { textContent: SHAPES[id].name }),
+            el('span', { textContent: SHAPES[id].says }),
+            ...(id === PICK ? [el('em', { textContent: 'My pick' })] : []),
+          ),
+        ),
+      )
+
+      for (const id of Object.keys(INKS))
+        $('inks').append(
+          el('div', { className: 'card', data: { paper: '' } }, blot(PICK, id, { size: 104 }), el('b', { textContent: INKS[id][0] })),
+        )
+
+      for (const id of [PICK, 'falling', 'drip', 'squid'])
+        $('dark').append(
+          el('div', { className: 'card' }, blot(id, 'charcoal', { size: 120, pale: true }), el('b', { textContent: SHAPES[id].name })),
+        )
+
+      for (const pale of [false, true]) {
+        const strip = el('div', { className: 'strip', data: pale ? {} : { paper: '' } })
+        for (const size of [18, 32, 66, 88])
+          strip.append(el('div', {}, blot(PICK, 'charcoal', { size, pale }), el('small', { textContent: `${size}` })))
+        $('sizes').append(strip)
+      }
+
+      for (const mood of ['idle', 'thinking', 'writing', 'happy', 'asleep'])
+        $('moods').append(
+          el(
+            'div',
+            { className: 'card', data: { paper: '' } },
+            blot(PICK, 'charcoal', { size: 100, mood }),
+            el('b', { textContent: mood }),
+          ),
+        )
+
+      for (const pale of [true, false]) {
+        const row = pale ? '#101010' : '#f6f3ec'
+        $(pale ? 'side' : 'side-paper').append(
+          el('header', {}, blot(PICK, 'charcoal', { size: 22, pale, ground: row }), 'Blot'),
+          el('div', {}, 'New session'),
+          el('div', {}, blot(PICK, 'charcoal', { size: 18, pale, ground: row }), 'Blot', el('small', { textContent: 'Lead' })),
+          el(
+            'div',
+            {},
+            blot('moth', 'charcoal', { size: 18, pale, ground: row }),
+            'Composer cleanup',
+            el('small', { textContent: 'Building' }),
+          ),
+          el(
+            'figure',
+            {},
+            blot(PICK, 'charcoal', { size: 88, pale, ground: pale ? '#1a1a1a' : PAPER }),
+            el('b', { textContent: 'No decisions yet' }),
+            el('figcaption', { textContent: 'Select a sentence in your journal and save it as one.' }),
+          ),
+        )
+      }
+      $('word1').append(blot(PICK, 'charcoal', { size: 58 }))
+      $('word2').append(blot(PICK, 'charcoal', { size: 58, pale: true }))
+      for (const [ink, bg, pale] of [
+        ['charcoal', PAPER, false],
+        ['charcoal', '#141414', true],
+        ['indigo', '#e9e6f2', false],
+        ['oxblood', '#f3e6e0', false],
+      ])
+        $('icons').append(el('div', { className: 'icon', style: `background:${bg}` }, blot(PICK, ink, { size: 80, pale, ground: bg })))
+
+      for (const [name, about, shape, ink] of [
+        ['Skeptic', 'Looks for what breaks', 'splat', 'oxblood'],
+        ['Builder', 'The smallest thing that ships', 'drip', 'sepia'],
+        ['Advocate', 'Speaks for whoever uses it', 'plume', 'indigo'],
+        ['Dreamer', 'What it could become', 'moth', 'charcoal'],
+        ['Historian', 'What was tried before', 'squid', 'moss'],
+        ['Minimalist', 'What could be left out', 'drop', 'black'],
+      ])
+        $('seats').append(
+          el(
+            'div',
+            { className: 'card', data: { paper: '' } },
+            blot(shape, ink, { size: 84 }),
+            el('b', { textContent: name }),
+            el('span', { textContent: about }),
+          ),
+        )
+    </script>
+  </body>
+</html>

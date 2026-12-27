@@ -28,6 +28,8 @@ export function seed(): State {
     planId: 'plan-composer',
     workId: 'page-composer',
     sessionId: '',
+    councils: [],
+    councilId: '',
     askOpen: true,
     navOpen: true,
     navWidth: 304,

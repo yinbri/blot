@@ -10,7 +10,7 @@ import { workHere } from './work'
 export type Space = 'write' | 'build' | 'track' | 'board'
 
 export const spaceOf = (s: State): Space =>
-  s.view === 'tasks' || s.view === 'decisions'
+  s.view === 'tasks' || s.view === 'decisions' || s.view === 'council'
     ? 'track'
     : s.view === 'board'
       ? 'board'

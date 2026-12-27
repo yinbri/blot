@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Blot mascot shapes</title>
+    <style>
+      :root {
+        --bg: #161616;
+        --panel: #101010;
+        --line: #2a2a2a;
+        --text: #ececec;
+        --dim: #a3a3a3;
+        --paper: #faf7f0;
+        --gold: #e8c268;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        overflow-x: clip;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 56px 28px 96px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 30px;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        margin: 64px 0 6px;
+        font-size: 18px;
+      }
+      p {
+        max-width: 560px;
+        margin: 0;
+        color: var(--dim);
+      }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .card {
+        display: grid;
+        justify-items: center;
+        align-content: start;
+        gap: 6px;
+        min-width: 0;
+        padding: 26px 16px 20px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        text-align: center;
+      }
+      .card canvas {
+        margin-bottom: 8px;
+      }
+      .card[data-pick] {
+        border-color: var(--gold);
+      }
+      .card[data-now] {
+        border-style: dashed;
+      }
+      .card b {
+        font-size: 14px;
+      }
+      .card span {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .card em {
+        padding: 2px 9px;
+        border-radius: 99px;
+        background: #3a3016;
+        color: var(--gold);
+        font-style: normal;
+        font-size: 12px;
+      }
+      .card i {
+        font-style: normal;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #7d7d7d;
+      }
+      .strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 18px 26px;
+        min-width: 0;
+        margin-top: 12px;
+        padding: 20px 24px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .strip[data-light] {
+        background: var(--paper);
+        border-color: #e6e1d6;
+      }
+      .strip > div {
+        display: flex;
+        align-items: end;
+        gap: 10px;
+      }
+      .rows {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .side {
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .side header {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 12px;
+        font-weight: 600;
+      }
+      .side div {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 9px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .side div:first-of-type {
+        background: #242424;
+      }
+      .side small {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .side figure {
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        margin: 14px 0 0;
+        padding: 26px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #1a1a1a;
+        text-align: center;
+      }
+      .side figcaption {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .icons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 12px;
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        width: 104px;
+        height: 104px;
+        border-radius: 24px;
+      }
+      footer {
+        margin-top: 64px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--dim);
+      }
+      @media (max-width: 860px) {
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .rows {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Blot, in other shapes</h1>
+      <p>
+        The drop says “ink”, and not much about what Blot does: you write notes, they become plans, agents build the steps, and you keep
+        track of what was decided. Eight shapes that say more of that, each with the same two eyes and the Dusk fill from the colour
+        mockups.
+      </p>
+      <div class="grid" id="all"></div>
+
+      <h2>The three I’d take further, in four fills</h2>
+      <p>A shape has to hold up when the fill changes, since each council member and each state may get its own.</p>
+      <div class="grid" id="fills"></div>
+
+      <h2>At the sizes the app uses</h2>
+      <p>
+        18px in the sidebar, 66px at the top of his panel, 88px on an empty page. This is where most shapes fail: fine parts close up at
+        18px.
+      </p>
+      <div id="sizes"></div>
+
+      <h2>Moods, on the pick</h2>
+      <p>The five he already has. Only the eyes change.</p>
+      <div class="grid" id="moods" style="grid-template-columns: repeat(5, minmax(0, 1fr))"></div>
+
+      <h2>In place</h2>
+      <div class="rows" id="place"></div>
+      <div class="icons" id="icons"></div>
+
+      <footer>
+        Drawn in code on a canvas: no image files. Each shape is a small function on a 24 by 24 grid, so any of them can replace the rows in
+        <code>src/components/blot/sprite.ts</code> once drawn out by hand.
+      </footer>
+    </main>
+
+    <script>
+      const N = 24
+      const circle = (x, y, cx, cy, r) => (x - cx) ** 2 + (y - cy) ** 2 < r * r
+      /** A box with rounded corners. */
+      const box = (x, y, x0, y0, x1, y1, r = 0) => {
+        const dx = Math.max(x0 + r - x, 0, x - (x1 - r))
+        const dy = Math.max(y0 + r - y, 0, y - (y1 - r))
+        return x >= x0 && x < x1 && y >= y0 && y < y1 && dx * dx + dy * dy <= r * r
+      }
+      const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t))
+
+      /**
+       * Each shape says where its body is (1), where a darker detail is cut into it (4), where a lighter part sits (3), and
+       * where its eyes and feet go. Coordinates run 0 to 24, y down.
+       */
+      const SHAPES = {
+        drop: {
+          name: 'Drop',
+          says: 'Ink, and nothing else',
+          tag: 'What he is now',
+          at(x, y) {
+            if (y < 9.2) {
+              const up = (9.2 - y) / 6.6
+              return up < 1 && Math.abs(x - (12 + up * 0.8)) < 5.8 * Math.pow(1 - up, 1.7)
+            }
+            return (x - 12) ** 2 + (y - 11.4) ** 2 * 1.1 < 6.8 ** 2
+          },
+          eyes: [
+            [9.2, 11.4],
+            [14.8, 11.4],
+          ],
+          feet: [9, 15, 17.8],
+        },
+        nib: {
+          name: 'Nib',
+          says: 'The drop turned over: ink that writes',
+          tag: 'Write',
+          at(x, y) {
+            if (y < 2.5 || y > 22.2) return 0
+            const half =
+              y < 6.5
+                ? 3.9
+                : y < 10
+                  ? lerp(3.9, 6.9, (y - 6.5) / 3.5)
+                  : y < 12.5
+                    ? 6.9
+                    : 6.9 * Math.pow(Math.max(0, 1 - (y - 12.5) / 9.7), 0.85)
+            if (Math.abs(x - 12) >= half) return 0
+            if (y < 6.5 && !box(x, y, 8.1, 2.5, 15.9, 8, 1.6)) return 0
+            if (circle(x, y, 12, 14.6, 1.05)) return 4
+            if (Math.abs(x - 12) < 0.42 && y > 15 && y < 21.4) return 4
+            return 1
+          },
+          eyes: [
+            [9, 10.2],
+            [15, 10.2],
+          ],
+        },
+        note: {
+          name: 'Note',
+          says: 'A page with its corner turned down',
+          tag: 'Write',
+          at(x, y) {
+            if (!box(x, y, 5.5, 3, 18.5, 20, 2)) return 0
+            if (x - y > 10.6) return 0
+            if (x > 13.6 && y < 7.9) return 3
+            if (box(x, y, 8, 15, 16, 15.9, 0.4) || box(x, y, 8, 17, 13, 17.9, 0.4)) return 4
+            return 1
+          },
+          eyes: [
+            [9.2, 10.6],
+            [14, 10.6],
+          ],
+          feet: [8.6, 14.4, 20],
+        },
+        prompt: {
+          name: 'Prompt',
+          says: 'A terminal with a face: > and a cursor',
+          tag: 'Build',
+          at(x, y) {
+            if (!box(x, y, 3.5, 5, 20.5, 19.5, 3.4)) return 0
+            return 1
+          },
+          eyes: [
+            [8.6, 12.2],
+            [15, 12.2],
+          ],
+          face: 'prompt',
+          feet: [7.6, 15.4, 19.5],
+        },
+        bubble: {
+          name: 'Bubble',
+          says: 'He answers back, and so do the agents',
+          tag: 'Ask',
+          at(x, y) {
+            if (box(x, y, 3.5, 4, 20.5, 17.5, 5.6)) return 1
+            // The tail, down and to the left.
+            if (y >= 17 && y < 21.6 && x > 6.2 && x < 6.2 + (21.6 - y) * 1.15) return 1
+            return 0
+          },
+          eyes: [
+            [9.2, 10.6],
+            [14.8, 10.6],
+          ],
+        },
+        well: {
+          name: 'Inkwell',
+          says: 'Where the ink is kept: your notes in one place',
+          tag: 'Keep',
+          at(x, y) {
+            if (box(x, y, 8.4, 2.6, 15.6, 4.6, 0.8)) return 3
+            if (box(x, y, 9.6, 4.6, 14.4, 7, 0)) return 1
+            if (y >= 6.4 && y < 9.4 && Math.abs(x - 12) < lerp(2.4, 7.2, (y - 6.4) / 2.4)) return 1
+            if (box(x, y, 4.8, 8.6, 19.2, 20.6, 2.6)) return 1
+            return 0
+          },
+          eyes: [
+            [9.2, 13.6],
+            [14.8, 13.6],
+          ],
+        },
+        splat: {
+          name: 'Splat',
+          says: 'A real blot: ink that landed on the page',
+          tag: 'The name',
+          at(x, y) {
+            if ((x - 12) ** 2 + (y - 12.6) ** 2 * 1.15 < 6.3 ** 2) return 1
+            for (const [a, d, r] of [
+              [0.3, 6.6, 2.1],
+              [1.25, 6.4, 1.7],
+              [2.2, 6.9, 2.3],
+              [3.3, 6.5, 1.8],
+              [4.15, 6.7, 2.2],
+              [5.3, 6.6, 1.9],
+            ])
+              if (circle(x, y, 12 + Math.cos(a) * d, 12.6 + Math.sin(a) * d * 0.92, r)) return 1
+            // Drops that got away.
+            return circle(x, y, 3.4, 5.2, 1.15) ||
+              circle(x, y, 20.8, 6.2, 0.95) ||
+              circle(x, y, 20, 20.6, 1.05) ||
+              circle(x, y, 4.6, 20.4, 0.8)
+              ? 1
+              : 0
+          },
+          eyes: [
+            [9.4, 12.2],
+            [14.6, 12.2],
+          ],
+        },
+        fold: {
+          name: 'Fold',
+          says: 'An inkblot folded in two: you and the agent',
+          tag: 'Together',
+          at(x, y) {
+            const a = Math.abs(x - 12)
+            if (a < 0.32 && y > 6 && y < 19) return 4
+            for (const [cx, cy, r] of [
+              [3.6, 9.2, 3.9],
+              [4.8, 15.2, 4.4],
+              [1.2, 12.2, 3.4],
+              [7.9, 5.6, 1.7],
+              [8.4, 19.4, 1.5],
+            ])
+              if (circle(a, y, cx, cy, r)) return 1
+            return 0
+          },
+          eyes: [
+            [7.8, 11.6],
+            [16.2, 11.6],
+          ],
+        },
+        stack: {
+          name: 'Stack',
+          says: 'Note, plan, code: three layers of one piece of work',
+          tag: 'Track',
+          at(x, y) {
+            if (box(x, y, 6.5, 3.6, 16.5, 7.6, 1.6)) return 3
+            if (box(x, y, 4, 8.4, 20, 14.8, 2.2)) return 1
+            if (box(x, y, 6, 15.6, 18.5, 19.6, 1.6)) return 2
+            return 0
+          },
+          eyes: [
+            [9.2, 11.6],
+            [14.8, 11.6],
+          ],
+          feet: [8.6, 14.6, 19.6],
+        },
+      }
+
+      const FILLS = {
+        dusk: { pal: ['#1d2b6b', '#3a4bb0', '#7f8ff0', '#c3c8ff', '#ff7a3d'], eye: '#fff', glow: true },
+        sun: { pal: ['#e8380d', '#ff5a1f', '#ff8a1f', '#ffc21f', '#ffe9a8'], eye: '#fff' },
+        berry: { pal: ['#b01566', '#ef2d82', '#f563b0', '#c79cf5', '#e7d2ff'], eye: '#fff' },
+        mint: { pal: ['#04120e', '#0c3b31', '#37a58c', '#8ff0d2', '#dcfff3'], eye: '#04120e', speck: '#ff4b3a' },
+      }
+      const BAYER = [
+        [0, 8, 2, 10],
+        [12, 4, 14, 6],
+        [3, 11, 1, 9],
+        [15, 7, 13, 5],
+      ]
+      const hash = (x, y) => {
+        const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+        return n - Math.floor(n)
+      }
+      function field(u, v, t, glow) {
+        let f = 0.5 + 0.28 * Math.sin(u * 3.1 + t * 0.7 + Math.sin(v * 2.3 - t * 0.4)) + 0.22 * Math.cos(v * 3.7 - t * 0.5 + u * 1.4)
+        f += 0.25 * (0.5 - v)
+        if (glow) {
+          const dx = u - (0.62 + 0.06 * Math.sin(t * 0.6))
+          const dy = v - (0.3 + 0.03 * Math.cos(t * 0.8))
+          f += 0.75 * Math.exp(-(dx * dx + dy * dy) * 130)
+        }
+        return Math.min(1, Math.max(0, f))
+      }
+
+      const masks = new Map()
+      /** The shape as cells, k to a unit. A cell with nothing below and to its right is in shade. */
+      function mask(id, k) {
+        const key = `${id}/${k}`
+        if (masks.has(key)) return masks.get(key)
+        const shape = SHAPES[id]
+        const n = N * k
+        const cells = Array.from({ length: n }, () => new Uint8Array(n))
+        const at = (x, y) => Number(shape.at(x, y)) || 0
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++) {
+            const sx = (x + 0.5) / k
+            const sy = (y + 0.5) / k
+            let part = at(sx, sy)
+            if (part === 1 && !at(sx + 1, sy + 1)) part = 2
+            cells[y][x] = part
+          }
+        masks.set(key, cells)
+        return cells
+      }
+
+      /** mood: idle | thinking | writing | happy | asleep */
+      function draw(canvas, id, fillId, { size = 120, k = 3, mood = 'idle', t = 8 } = {}) {
+        const shape = SHAPES[id]
+        const fill = FILLS[fillId]
+        const cells = mask(id, k)
+        const n = N * k
+        const px = Math.max(1, Math.round((size * devicePixelRatio) / n))
+        canvas.width = canvas.height = n * px
+        canvas.style.width = canvas.style.height = `${size}px`
+        const g = canvas.getContext('2d')
+        const pal = fill.pal
+        const top = pal.length - (fill.glow ? 2 : 1)
+        const now = mood === 'asleep' ? 0 : t
+        // At sidebar size there is one cell to a unit: no room for the ember, a slit or lines of text.
+        const tiny = k === 1
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++) {
+            const part = tiny && cells[y][x] === 4 ? 1 : cells[y][x]
+            if (!part) continue
+            let f = field(x / n, y / n, now, fill.glow && !tiny)
+            if (part === 2) f *= 0.5
+            if (part === 3) f = Math.min(1, f + 0.4)
+            let c
+            if (part === 4) c = pal[0]
+            else if (fill.glow && !tiny && f > 0.97 && part !== 2) c = pal[pal.length - 1]
+            else c = pal[Math.min(top, Math.max(0, Math.round(f * top + (BAYER[y & 3][x & 3] + 0.5) / 16 - 0.5)))]
+            if (fill.speck && part === 1 && hash(x * 5, y * 3) > 0.975 && f > 0.3) c = fill.speck
+            g.fillStyle = c
+            g.fillRect(x * px, y * px, px, px)
+          }
+        const u = k * px
+        if (shape.feet && mood !== 'asleep') {
+          const [a, b, base] = shape.feet
+          g.fillStyle = pal[1]
+          for (const fx of [a, b])
+            g.fillRect(Math.round(fx * k) * px, Math.round(base * k) * px, Math.round(1.8 * k) * px, Math.round(1.8 * k) * px)
+        }
+        g.fillStyle = g.strokeStyle = fill.eye
+        g.lineCap = g.lineJoin = 'round'
+        const blink = mood === 'asleep' || Math.floor(t * 2) % 23 === 0
+        const lookX = mood === 'thinking' ? (Math.sin(t) > 0 ? 0.6 : -0.6) : mood === 'writing' ? 0.6 : 0
+        const lookY = mood === 'thinking' ? -0.6 : mood === 'writing' ? 0.5 : 0
+        if (shape.face === 'prompt' && mood !== 'asleep' && mood !== 'happy') {
+          // His eyes are what a terminal shows you: a prompt, and a cursor that blinks.
+          const [[ax, ay], [bx, by]] = shape.eyes
+          g.lineWidth = u * 0.95
+          g.beginPath()
+          g.moveTo((ax - 1.2 + lookX) * u, (ay - 1.7 + lookY) * u)
+          g.lineTo((ax + 1 + lookX) * u, (ay + lookY) * u)
+          g.lineTo((ax - 1.2 + lookX) * u, (ay + 1.7 + lookY) * u)
+          g.stroke()
+          if (Math.floor(t * 1.4) % 3 !== 2 || mood === 'writing')
+            g.fillRect((bx - 1.4 + lookX) * u, (by + 0.9 + lookY) * u, 2.8 * u, 0.95 * u)
+          return
+        }
+        for (const [ex, ey] of shape.eyes) {
+          g.beginPath()
+          if (tiny) {
+            // Whole cells, so the eyes stay two crisp marks.
+            g.fillRect(Math.round(ex - 1) * u, Math.round(ey - 1.5) * u, 2 * u, (blink ? 1 : 3) * u)
+            continue
+          }
+          if (mood === 'happy') {
+            g.lineWidth = u * 0.8
+            g.arc(ex * u, (ey + 0.9) * u, 1.15 * u, Math.PI * 1.1, Math.PI * 1.9)
+            g.stroke()
+          } else if (blink) {
+            g.roundRect((ex - 1) * u, (ey + 0.4) * u, 2 * u, 0.75 * u, u * 0.35)
+            g.fill()
+          } else {
+            g.roundRect((ex - 0.9 + lookX) * u, (ey - 1.5 + lookY) * u, 1.8 * u, 3 * u, u * 0.85)
+            g.fill()
+          }
+        }
+      }
+
+      const live = []
+      const el = (tag, props = {}, ...kids) => {
+        const e = Object.assign(document.createElement(tag), props)
+        for (const [k, v] of Object.entries(props.data ?? {})) e.dataset[k] = v
+        e.append(...kids)
+        return e
+      }
+      const blot = (id, fillId, opts) => {
+        const c = document.createElement('canvas')
+        live.push([c, id, fillId, opts])
+        draw(c, id, fillId, opts)
+        return c
+      }
+      const $ = (id) => document.getElementById(id)
+
+      const PICK = 'note'
+      const THREE = ['note', 'nib', 'prompt']
+
+      for (const id of Object.keys(SHAPES)) {
+        const s = SHAPES[id]
+        $('all').append(
+          el(
+            'div',
+            { className: 'card', data: id === PICK ? { pick: '' } : id === 'drop' ? { now: '' } : {} },
+            blot(id, 'dusk', { size: 144 }),
+            el('i', { textContent: s.tag }),
+            el('b', { textContent: s.name }),
+            el('span', { textContent: s.says }),
+            ...(id === PICK ? [el('em', { textContent: 'My pick' })] : []),
+          ),
+        )
+      }
+      $('all').style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))'
+
+      for (const id of THREE)
+        for (const fillId of Object.keys(FILLS)) $('fills').append(el('div', { className: 'card' }, blot(id, fillId, { size: 112 })))
+
+      for (const light of [false, true]) {
+        const strip = el('div', { className: 'strip', data: light ? { light: '' } : {} })
+        for (const id of Object.keys(SHAPES)) {
+          const group = el('div', { title: SHAPES[id].name })
+          for (const [size, k] of [
+            [18, 1],
+            [66, 2],
+            [88, 3],
+          ])
+            group.append(blot(id, 'dusk', { size, k }))
+          strip.append(group)
+        }
+        $('sizes').append(strip)
+      }
+
+      for (const mood of ['idle', 'thinking', 'writing', 'happy', 'asleep'])
+        $('moods').append(el('div', { className: 'card' }, blot(PICK, 'dusk', { size: 104, mood }), el('b', { textContent: mood })))
+
+      for (const id of THREE)
+        $('place').append(
+          el(
+            'div',
+            { className: 'side' },
+            el('header', {}, blot(id, 'dusk', { size: 22, k: 1 }), 'Blot'),
+            el('div', {}, 'New session'),
+            el('div', {}, blot(id, 'dusk', { size: 18, k: 1 }), 'Blot', el('small', { textContent: 'Lead' })),
+            el(
+              'figure',
+              {},
+              blot(id, 'dusk', { size: 88 }),
+              el('b', { textContent: 'No decisions yet' }),
+              el('figcaption', { textContent: 'Select a sentence in your journal and save it as one.' }),
+            ),
+          ),
+        )
+      for (const id of THREE)
+        for (const [fillId, bg] of [
+          ['dusk', '#0d1330'],
+          ['sun', '#fff3dc'],
+        ])
+          $('icons').append(el('div', { className: 'icon', style: `background:${bg}` }, blot(id, fillId, { size: 80, k: 2 })))
+
+      // The fills drift, a few frames a second. Still under reduced motion.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let last = 0
+        const tick = (now) => {
+          if (now - last > 140) {
+            last = now
+            for (const [c, id, fillId, opts] of live) draw(c, id, fillId, { ...opts, t: 8 + now / 1400 })
+          }
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }
+    </script>
+  </body>
+</html>

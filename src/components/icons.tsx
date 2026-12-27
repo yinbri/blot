@@ -42,6 +42,13 @@ export const DecisionsIcon = createLucideIcon('decisions', [
   ['circle', { cx: 18, cy: 5.2, r: 2.2, key: 'b' }],
   ['path', { d: 'M6 7.4c0 5 6 3.6 6 8.6M18 7.4c0 5-6 3.6-6 8.6v4.8', key: 'c' }],
 ])
+/** A round table with three seats at it. */
+export const CouncilIcon = createLucideIcon('council', [
+  ['circle', { cx: 12, cy: 13, r: 4.2, key: 'a' }],
+  ['circle', { cx: 12, cy: 4.4, r: 1.9, key: 'b' }],
+  ['circle', { cx: 4.4, cy: 18.2, r: 1.9, key: 'c' }],
+  ['circle', { cx: 19.6, cy: 18.2, r: 1.9, key: 'd' }],
+])
 export const WriteIcon = createLucideIcon('write', [
   ['path', { d: 'M12 4H9a5 5 0 0 0-5 5v6a5 5 0 0 0 5 5h6a5 5 0 0 0 5-5v-3', key: 'a' }],
   ['path', { d: 'M17.3 4.1a1.9 1.9 0 0 1 2.7 2.7l-6.4 6.4-3.4.7.7-3.4Z', key: 'b' }],

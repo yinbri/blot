@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { BoardIcon, DocIcon, FolderIcon, WorkIcon } from '@/components/icons'
 import { VIEWS } from '@/components/Sidebar'
 import { ofWork, useStore, type Doc, type Folder, type Place } from '@/lib/store'
-import { closeTab, MAX_TABS, newTab, placeOf, switchTab } from '@/lib/tabs'
+import { canClose, closeTab, MAX_TABS, newTab, placeOf, switchTab } from '@/lib/tabs'
 import { useRuns, type Run } from '@/lib/runs'
 import { quickStatus } from '@/lib/sessions'
 import { loud, useWorkStatus } from '@/lib/status'
@@ -47,6 +47,7 @@ export function TabBar() {
   const docs = useStore((s) => s.docs)
   const folders = useStore((s) => s.folders)
   const runs = useRuns((s) => s.runs)
+  const closable = useStore(canClose)
   // The tab in front follows the main pane, so it's read from there.
   const here = useStore((s) => {
     const p = placeOf(s)
@@ -70,7 +71,7 @@ export function TabBar() {
             >
               <Mark place={on ? { view: view as Place['view'], id } : t.place} icon={icon} /> <span>{name}</span>
             </button>
-            {tabs.length > 1 && (
+            {closable && (
               <button className="tab-x" aria-label={`Close ${name}`} title="Close tab" onClick={() => closeTab(t.id)}>
                 <X />
               </button>

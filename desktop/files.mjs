@@ -10,12 +10,12 @@ import path from 'node:path'
  *   Pages/a-title--page-1a2b.html     and Plans/, named after their titles
  *   Drawings/page-1a2b.excalidraw     one per piece of work, and Excalidraw itself can open them
  *   Pictures/<hash>.webp              every picture once, for notes and the board
- *   board.json, tasks.json, decisions.json, chat.json
+ *   board.json, tasks.json, decisions.json, chat.json, councils.json
  *
  * Notes are HTML because that keeps every block exactly, and any browser opens them.
  */
 const FOLDERS = { day: 'Journal', page: 'Pages', plan: 'Plans' }
-const LISTS = { tasks: 'tasks.json', decisions: 'decisions.json', messages: 'chat.json' }
+const LISTS = { tasks: 'tasks.json', decisions: 'decisions.json', messages: 'chat.json', councils: 'councils.json' }
 const TYPES = { webp: 'webp', png: 'png', jpeg: 'jpg', gif: 'gif', avif: 'avif', bmp: 'bmp', 'svg+xml': 'svg' }
 const MIME = Object.fromEntries(Object.entries(TYPES).map(([mime, ext]) => [ext, `image/${mime}`]))
 const DATA_URL = /^data:image\/([a-z0-9.+-]+);base64,([a-z0-9+/=]+)$/i
@@ -309,5 +309,6 @@ export function fromBrowser(text) {
     tasks: list(saved.tasks),
     decisions: list(saved.decisions),
     messages: list(saved.messages),
+    councils: list(saved.councils),
   }
 }

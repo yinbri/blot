@@ -12,8 +12,9 @@ export function MenuContent({ className, ...props }: ComponentProps<typeof M.Con
     </M.Portal>
   )
 }
-export function MenuItem({ className, ...props }: ComponentProps<typeof M.Item>) {
-  return <M.Item className={cn('menu-item', className)} {...props} />
+/** `danger` is for the one that deletes: it is red before you point at it, so it's never pressed by mistake. */
+export function MenuItem({ className, danger, ...props }: ComponentProps<typeof M.Item> & { danger?: boolean }) {
+  return <M.Item className={cn('menu-item', danger && 'menu-danger', className)} {...props} />
 }
 export function MenuCheck({ className, children, ...props }: ComponentProps<typeof M.CheckboxItem>) {
   return (

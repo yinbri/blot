@@ -52,7 +52,7 @@ export function IconPicker() {
       >
         <input aria-label="Any other emoji" placeholder="Or paste any emoji" value={text} onChange={(e) => setText(e.target.value)} />
         {icon && (
-          <Button variant="ghost" size="sm" onClick={() => choose()}>
+          <Button variant="dangerQuiet" size="sm" onClick={() => choose()}>
             Remove
           </Button>
         )}

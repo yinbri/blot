@@ -34,7 +34,18 @@ import { toast } from 'sonner'
 import { openAppearance } from '@/components/Appearance'
 import { Brand } from '@/components/Brand'
 import { pickIcon } from '@/components/IconPicker'
-import { BoardIcon, DecisionsIcon, DocIcon, JournalIcon, PageIcon, Side, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
+import {
+  BoardIcon,
+  CouncilIcon,
+  DecisionsIcon,
+  DocIcon,
+  JournalIcon,
+  PageIcon,
+  Side,
+  TasksIcon,
+  WorkIcon,
+  WriteIcon,
+} from '@/components/icons'
 import { ProjectMenu } from '@/components/ProjectMenu'
 import { canRemove, RemoveDialog } from '@/components/session/Remove'
 import { RulesDialog } from '@/components/run/dialogs'
@@ -50,7 +61,8 @@ import { useWorkStatus } from '@/lib/status'
 import { besideQuick, isLive, openQuick, quickRuns, quickStatus } from '@/lib/sessions'
 import { openSpace, spaceOf, type Space } from '@/lib/spaces'
 import { Blot } from '@/components/blot/Blot'
-import { Bot, Columns2 } from 'lucide-react'
+import { ANIMALS, animalOf, inkOf } from '@/components/blot/sprite'
+import { Columns2 } from 'lucide-react'
 import { Arrows } from '@/components/Arrows'
 import { Status } from '@/components/Status'
 import {
@@ -82,6 +94,8 @@ export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }
   { id: 'tasks', label: 'Tasks', Icon: TasksIcon, tone: 'tasks' },
   { id: 'decisions', label: 'Decisions', Icon: DecisionsIcon, tone: 'decisions' },
   { id: 'session', label: 'New session', Icon: SquareTerminal },
+  // Kept last: the lists below are picked out by where they sit.
+  { id: 'council', label: 'Council', Icon: CouncilIcon, tone: 'council' },
 ]
 /** A phone keeps these two as tabs. */
 const PLACES = VIEWS.slice(0, 2)
@@ -211,7 +225,7 @@ export function Sidebar({
                   <Lists part="work" />
                 </>
               ) : space === 'track' ? (
-                <ul className="views">{VIEWS.slice(4, 6).map(row)}</ul>
+                <ul className="views">{[...VIEWS.slice(4, 6), VIEWS[7]].map(row)}</ul>
               ) : (
                 <>
                   <ul className="views">
@@ -252,6 +266,7 @@ function Rail({ space, tasks, onSearch, onTheme }: { space: Space; tasks: number
         <button
           key={id}
           className="space-item"
+          data-space={id}
           aria-label={label}
           title={label}
           aria-current={space === id ? 'page' : undefined}
@@ -307,7 +322,8 @@ function Sessions() {
                 onClick={(e) => visit(e, () => openQuick(r.id))}
                 onAuxClick={(e) => aside(e) && openInTab(() => openQuick(r.id))}
               >
-                <SquareTerminal /> <span>{r.title}</span>
+                <Blot size={17} kind={animalOf(r.kind)} ink={inkOf(r.jobs?.write?.provider)} mood={isLive(r) ? 'thinking' : 'idle'} />{' '}
+                <span>{r.title}</span>
                 <Status status={quickStatus(r, true)} />
               </button>
               <div className="row-tools">
@@ -323,7 +339,13 @@ function Sessions() {
                   .map((a) => (
                     <li key={a.id}>
                       <button className="nav-item nav-sub" title={a.title} onClick={(e) => visit(e, () => openQuick(r.id))}>
-                        <Bot /> <span>{a.title ?? 'Subagent'}</span>
+                        <Blot
+                          size={13}
+                          kind={ANIMALS[[...a.id].reduce((n, c) => n + c.charCodeAt(0), 0) % ANIMALS.length]}
+                          ink={inkOf(r.jobs?.write?.provider)}
+                          mood="thinking"
+                        />{' '}
+                        <span>{a.title ?? 'Subagent'}</span>
                       </button>
                     </li>
                   ))}
@@ -358,7 +380,7 @@ function SessionMenu({ run, onRemove }: { run: Run; onRemove: () => void }) {
         {canRemove(run) && (
           <>
             <hr />
-            <MenuItem onSelect={onRemove}>
+            <MenuItem danger onSelect={onRemove}>
               <Trash2 /> Remove session
             </MenuItem>
           </>
@@ -601,7 +623,7 @@ function RowMenu({ doc }: { doc: Doc }) {
           <CopyPlus /> Duplicate
         </MenuItem>
         <hr />
-        <MenuItem onSelect={() => deletePage(doc.id)}>
+        <MenuItem danger onSelect={() => deletePage(doc.id)}>
           <Trash2 /> Delete {doc.kind}
         </MenuItem>
       </MenuContent>

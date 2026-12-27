@@ -31,7 +31,7 @@ A rail down the left edge has four places, and the sidebar beside it shows one a
 | ----------- | -------------------------------------------------------- |
 | Write       | New note, Today and your notes                           |
 | Build       | New session, Blot, your sessions and your pieces of work |
-| Track       | Tasks and Decisions                                      |
+| Track       | Tasks, Decisions and Council                             |
 | Inspiration | The folders of everything you've kept                    |
 
 Build shows a number when something is waiting for you and a dot while an agent is working. Track shows how many tasks are open. Search and settings are at the foot of the rail.
@@ -39,6 +39,24 @@ Build shows a number when something is waiting for you and a dot while an agent 
 Every open page is a tab along the top. Press + for a new one, up to twelve. Ctrl-click or middle-click a row in the sidebar to open it in a new tab, or use its menu. Middle-click a tab to close it. Each tab keeps its own back and forward, and tabs are saved with the project.
 
 At the right of the tabs are the page's options (⋯), **Share** and **Open beside**, which puts a second page next to the one you're on.
+
+## Tickets
+
+Every task is a ticket. It has a short code made from the project's name and a number, like `FP-12`, and can carry a priority (urgent, high, medium or low) and a type (task, feature or bug) from its menu.
+
+**List** groups tickets under Doing, Next, Ideas and Done. **Board** shows the same four as columns: drag a card to another column to change its state, or press + on a column to add one there. Blot remembers which of the two you last used.
+
+## Council
+
+Ask a few models the same question and see where they agree. Open **Council** under Track, write the question and press **Call the council**.
+
+1. **Each on their own.** Every member answers without seeing the others.
+2. **After reading each other.** Each one reads the other answers with the names taken off, and says whether it changed its mind.
+3. **The chair sums up.** One model counts the votes, picks the best-argued answer, and lists what everyone agrees on, where they still split and what would settle it.
+
+A council has two to five members. Each has a model and a temper: Skeptic, Builder, Advocate, Dreamer, Historian or Minimalist. Change either from the member's card, and pick the chair beside them. Members are Claude and Codex models only, because Gemini can't be kept away from your files. No member can read files, run anything or go online: they get your question and nothing else.
+
+The council never decides for you. Press **Agree, and save as a decision** to keep the recommendation in Decisions, or **Push back** to ask again. A council uses your plan with each provider, about twice per member plus once for the chair.
 
 ## Plans
 

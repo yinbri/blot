@@ -93,6 +93,7 @@ The interface is built on npm packages: Radix, cmdk, Sonner, Tiptap, Motion and 
 - **The tester only touches tests.** `onlyTests` in `desktop/copies.mjs` puts everything else back.
 - **Nothing goes to GitHub until you press the button.** A pull request is drafted here first, checked for files that look like secrets, and only you open or merge it.
 - **Words in, words out.** `desktop/note-agent.mjs` runs an agent in an empty folder with file, shell and web tools off, because notes hold text pasted from anywhere. Notes are fenced off in the prompt as material to read. A tool that can't be limited this way isn't offered for notes.
+- **A council talks, and only you agree.** `desktop/council.mjs` asks each seat alone, in an empty folder with no tools, so only Claude and Codex can sit. The first answers are blind. The second round shows the others by letter, never by model, so nobody defers to a name. The chair picks an answer and keeps the dissent: it never blends one nobody argued for. Two rounds, then it stops. Saving a decision is a button you press.
 
 ## Colour, logos and cards
 

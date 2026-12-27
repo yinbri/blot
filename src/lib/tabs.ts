@@ -65,11 +65,14 @@ export function newTab(place?: Place) {
     return front(s, [...tabs.slice(0, at + 1), { id, place: place ?? today(s) }, ...tabs.slice(at + 1)], id)
   })
 }
-/** Closing the tab in front shows its neighbour: the one after, else the one before. The last tab stays. */
+/** The only tab left has nothing to close but what's in it. */
+export const canClose = (s: State) => s.tabs.length > 1 || !samePlace(placeOf(s), today(s))
+/** Closing the tab in front shows its neighbour: the one after, else the one before. The last tab stays, and goes back to today. */
 export function closeTab(id: string) {
   update((s) => {
     const at = s.tabs.findIndex((t) => t.id === id)
-    if (at < 0 || s.tabs.length < 2) return {}
+    if (at < 0) return {}
+    if (s.tabs.length < 2) return toPlace(s, today(s))
     const tabs = settled(s).filter((t) => t.id !== id)
     return id === s.tab ? front(s, tabs, tabs[Math.min(at, tabs.length - 1)].id) : { tabs }
   })

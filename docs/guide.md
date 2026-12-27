@@ -104,9 +104,9 @@ When something is merged, any other session that started from the code as it was
 
 ### Attempts
 
-A step can be tried more than one way. In its setup, set **Attempts** to two or three. Each attempt goes to a different agent where you have more than one signed in (Claude, then Codex, then Gemini), and to the same one again if you don't. They work side by side, each through the whole of test, write, review and prove.
+A step can be tried more than one way. In its setup, set **Attempts** to two or three. The first goes to the writer you picked, and the others to your other signed-in agents; with only one agent, it makes them all. Each is told to lean a different way: the most direct change, a different design, the sturdiest version. Whoever writes an attempt doesn't also review it when you have someone else who can. They work side by side, each through the whole of test, write, review and prove.
 
-Under the step there's a tab for each: who made it, how much it changed, and whether it was proved. Open one to read its changes. **Keep this one** merges it and removes the others, after asking. Every attempt has to have finished or been stopped first.
+Under the step there's a tab for each: who made it, how much it changed, and whether it was proved. Open one to read its changes. **Keep this one** merges it and removes the others, after asking. Every attempt has to have finished or been stopped first. For a pull request, discard the attempts you don't want first, and the button comes back on the one that's left.
 
 Each attempt uses your plan again, so the number isn't remembered: the next step starts back at one. Attempts count towards the three that can work at once.
 

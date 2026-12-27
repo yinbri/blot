@@ -1,4 +1,4 @@
-import { Check, ChevronDown, CornerUpRight, Folder, GitBranch, Laptop, MonitorDown, User, Users, Workflow } from 'lucide-react'
+import { Check, ChevronDown, CornerUpRight, Folder, GitBranch, Laptop, MonitorDown, Users, Workflow } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Brand } from '@/components/Brand'
 import { FolderMenu } from '@/components/run/FolderMenu'
@@ -260,22 +260,18 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
             <>
               <JobMenu job={job} label={team ? 'Who writes it' : 'Who does it'} align="start" onChange={setPicked} />
               <AccessMenu access={access} onChange={setAccess} />
-              <button
-                type="button"
-                className="qs-team press"
-                aria-pressed={team}
-                disabled={inplace}
-                title={
-                  inplace
-                    ? 'A team tests and reviews in copies of your code. Turn Worktree on to use one'
-                    : team
-                      ? 'Others test and review what it writes. Press for one agent alone'
-                      : 'One agent alone. Press to have others test and review it'
-                }
-                onClick={() => setTeam(!wantsTeam)}
-              >
-                {team ? <Users /> : <User />} {team ? 'Team' : 'Alone'}
-              </button>
+              {/* A team tests and reviews in copies of your code, so in your own folder there's nothing to offer. */}
+              {!inplace && (
+                <button
+                  type="button"
+                  className="qs-team press"
+                  aria-pressed={team}
+                  title={team ? 'Others test and review what it writes. Press for one agent' : 'Have others test and review what it writes'}
+                  onClick={() => setTeam(!wantsTeam)}
+                >
+                  <Users /> Team
+                </button>
+              )}
             </>
           ) : (
             <span className="qs-fixed">{!desktop ? 'Desktop app only' : agents ? 'No agent is signed in' : 'Looking for your agents'}</span>

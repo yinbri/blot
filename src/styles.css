@@ -2700,10 +2700,13 @@
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.02em;
+    text-align: center;
   }
   .qs-hero > p {
     margin: 8px 0 22px;
     color: var(--muted-foreground);
+    text-align: center;
+    text-wrap: balance;
   }
   /* What a session reports, and what the lead suggests. */
   .report {

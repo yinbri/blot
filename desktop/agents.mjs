@@ -477,7 +477,8 @@ export const readers = {
     }
     if (e.type === 'result') {
       // With subagents in the background there's one of these each time it stops. The last is the answer, and its totals cover them all.
-      got.data = e.structured_output ?? parse(e.result)
+      // A later ending, after a subagent in the background reports, may carry no answer of its own.
+      got.data = e.structured_output ?? parse(e.result) ?? got.data
       got.problem = e.is_error || e.subtype !== 'success' ? String(e.result || e.errors?.[0] || e.subtype) : undefined
       const models = Object.values(e.modelUsage ?? {})
       const sum = (key) => models.reduce((n, m) => n + (m[key] ?? 0), 0)
@@ -504,7 +505,10 @@ export const readers = {
       if (began) emit({ t: 'start', id: item.id, kind: ours ? 'look' : 'tool', text: ours ? url : `${item.server}: ${item.tool}` })
       if (ended) emit({ t: 'end', id: item.id, state: item.status === 'failed' || item.error ? 'failed' : 'ok' })
     }
-    if (ended && item.type === 'web_search') emit({ t: 'start', id: item.id, kind: 'tool', text: `Web search: ${item.query ?? ''}` })
+    if (ended && item.type === 'web_search') {
+      emit({ t: 'start', id: item.id, kind: 'tool', text: `Web search: ${item.query ?? ''}` })
+      emit({ t: 'end', id: item.id, state: 'ok' })
+    }
     if (ended && item.type === 'file_change')
       (item.changes ?? []).forEach((c, i) => {
         emit({ t: 'start', id: `${item.id}-${i}`, kind: 'edit', text: c.path })
@@ -548,6 +552,8 @@ export const readers = {
     if (step?.step_type === 'tool' && step.state === 'ACTIVE') {
       const p = step.tool_info?.parameters ?? {}
       const command = p.command ?? p.CommandLine
+      // It says when a step starts and not when it ends, so each one ends when the next begins.
+      if (got.steps) emit({ t: 'end', id: `step-${got.steps}`, state: 'ok' })
       got.steps = (got.steps ?? 0) + 1
       emit({
         t: 'start',
@@ -557,6 +563,7 @@ export const readers = {
       })
     }
     if (e.result) {
+      if (got.steps) emit({ t: 'end', id: `step-${got.steps}`, state: 'ok' })
       got.data = e.result.structured_output ?? parse(e.result.response)
       if (e.result.status !== 'SUCCESS') got.problem = e.result.error?.message ?? e.result.error ?? e.result.status
     }

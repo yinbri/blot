@@ -133,3 +133,27 @@ test('what is shown loses the folder it works in, and is never longer than is an
   assert.equal(tidyEvent({ t: 'end', out: 'x'.repeat(5000) }, 'C:\\work').out.length, 2001)
   assert.equal(tidyEvent({ t: 'start', kind: 'said', text: 'One.\r\n\r\nTwo.' }, 'C:\\work').text, 'One.\n\nTwo.')
 })
+
+test('an ending with no answer of its own keeps the answer from before, and a step that never says it ended is ended by the next', () => {
+  const got = {}
+  const result = (more) => ({ type: 'result', subtype: 'success', ...more })
+  readers.claude(result({ structured_output: { summary: 'Done' } }), () => {}, got)
+  readers.claude(result({ result: 'Both subagents have finished.' }), () => {}, got)
+  assert.deepEqual(got.data, { summary: 'Done' })
+
+  const seen = []
+  const step = (tool_name) => ({
+    step_update: { step_type: 'tool', state: 'ACTIVE', tool_name, tool_info: { parameters: { path: tool_name } } },
+  })
+  const state = {}
+  for (const e of [step('a.js'), step('b.js'), { result: { status: 'SUCCESS', response: '{}' } }])
+    readers.gemini(e, (x) => seen.push(`${x.t} ${x.id}`), state)
+  assert.deepEqual(seen, ['start step-1', 'end step-1', 'start step-2', 'end step-2'])
+})
+
+test('subagents in the background end the turn more than once, and the last answer is the one kept', () => {
+  const { events, got } = read('claude', 'claude-blot-background.jsonl')
+  assert.match(got.data.summary, /^Both subagents have finished/)
+  const agents = events.filter((e) => e.t === 'agent' && e.status === 'done')
+  assert.equal(new Set(agents.map((a) => a.id)).size, 2)
+})

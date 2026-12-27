@@ -309,7 +309,6 @@ export class Run {
     this.onChange(state)
   }
   /** What an agent reports as it works: each thing it starts and finishes, and news of its subagents. */
-  #asks = 0
   #event(role, ask, e) {
     const { state } = this
     const at = Date.now()
@@ -427,7 +426,8 @@ export class Run {
           links: linksIn(this.spec.goal, this.spec.notes, ...(this.state.talk ?? []).filter((t) => t.from === 'me').map((t) => t.text)),
           taken: (picture, url) => this.#keepShot(role, picture, url),
         })) ?? ''
-      const ask = ++this.#asks
+      // Kept with the run, so a later turn doesn't start counting again.
+      const ask = (this.state.asks = (this.state.asks ?? 0) + 1)
       try {
         const {
           data,

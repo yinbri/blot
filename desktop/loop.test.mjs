@@ -568,7 +568,15 @@ describe('a session without a plan', () => {
 
   test('a question is answered with nothing changed, and a later message starts a new turn', async (t) => {
     const { runs, begin, project } = setup(t, {
-      write: [() => wrote('It floors where it should round'), ({ put }) => (put('usage.mjs', HALF), wrote('Rounds now'))],
+      // Codex numbers what it does from nothing each time it's asked.
+      write: [
+        ({ onEvent }) => (onEvent({ t: 'start', id: 'item_0', kind: 'said', text: 'Looking' }), wrote('It floors where it should round')),
+        ({ put, onEvent }) => (
+          onEvent({ t: 'start', id: 'item_0', kind: 'said', text: 'Fixing' }),
+          put('usage.mjs', HALF),
+          wrote('Rounds now')
+        ),
+      ],
     })
     const { state, done } = begin(quick('Why is the number low?'))
     await done
@@ -587,6 +595,9 @@ describe('a session without a plan', () => {
       ['usage.mjs'],
     )
     assert.equal(after.talk.at(-1).text, 'Rounds now')
+    // The second turn's steps don't take the first turn's names.
+    const ids = after.log.filter((l) => l.kind === 'said').map((l) => l.id)
+    assert.deepEqual(ids, ['1:item_0', '2:item_0'])
   })
 
   const team = (goal, more = {}) => ({

@@ -1,6 +1,7 @@
 import { Check, ChevronDown, CircleAlert, CircleHelp, History, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Blot } from '@/components/blot/Blot'
+import type { Animal } from '@/components/blot/sprite'
 import { Brand } from '@/components/Brand'
 import { CouncilIcon, DecisionsIcon } from '@/components/icons'
 import { JobMenu } from '@/components/run/menus'
@@ -29,11 +30,19 @@ import { findAgents, modelName, NOTE_AGENTS, useRuns, type Job } from '@/lib/run
 import { go, useStore, type Council, type Said, type Seat, type Turn } from '@/lib/store'
 import { ago, uid } from '@/lib/utils'
 
-/** A member's face: Blot, in that member's colour. */
+/** A member's face: the animal of that temper, in its colour. */
+const FACES: Record<string, Animal> = {
+  skeptic: 'shark',
+  builder: 'crab',
+  advocate: 'starfish',
+  dreamer: 'jelly',
+  historian: 'turtle',
+  minimalist: 'fish',
+}
 function Face({ seat, mood, size = 30 }: { seat: Seat; mood?: 'idle' | 'thinking' | 'writing' | 'happy'; size?: number }) {
   return (
     <span className="seat-face" data-ink={PERSONAS[seat.persona].ink}>
-      <Blot size={size} mood={mood} />
+      <Blot size={size} mood={mood} kind={FACES[seat.persona] ?? 'puffer'} />
     </span>
   )
 }

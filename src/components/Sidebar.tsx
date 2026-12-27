@@ -56,7 +56,8 @@ import { useWorkStatus } from '@/lib/status'
 import { besideQuick, isLive, openQuick, quickRuns, quickStatus } from '@/lib/sessions'
 import { openSpace, spaceOf, type Space } from '@/lib/spaces'
 import { Blot } from '@/components/blot/Blot'
-import { Bot, Columns2 } from 'lucide-react'
+import { ANIMALS, animalOf, inkOf } from '@/components/blot/sprite'
+import { Columns2 } from 'lucide-react'
 import { Arrows } from '@/components/Arrows'
 import { Status } from '@/components/Status'
 import {
@@ -315,7 +316,8 @@ function Sessions() {
                 onClick={(e) => visit(e, () => openQuick(r.id))}
                 onAuxClick={(e) => aside(e) && openInTab(() => openQuick(r.id))}
               >
-                <SquareTerminal /> <span>{r.title}</span>
+                <Blot size={17} kind={animalOf(r.kind)} ink={inkOf(r.jobs?.write?.provider)} mood={isLive(r) ? 'thinking' : 'idle'} />{' '}
+                <span>{r.title}</span>
                 <Status status={quickStatus(r, true)} />
               </button>
               <div className="row-tools">
@@ -331,7 +333,13 @@ function Sessions() {
                   .map((a) => (
                     <li key={a.id}>
                       <button className="nav-item nav-sub" title={a.title} onClick={(e) => visit(e, () => openQuick(r.id))}>
-                        <Bot /> <span>{a.title ?? 'Subagent'}</span>
+                        <Blot
+                          size={13}
+                          kind={ANIMALS[[...a.id].reduce((n, c) => n + c.charCodeAt(0), 0) % ANIMALS.length]}
+                          ink={inkOf(r.jobs?.write?.provider)}
+                          mood="thinking"
+                        />{' '}
+                        <span>{a.title ?? 'Subagent'}</span>
                       </button>
                     </li>
                   ))}

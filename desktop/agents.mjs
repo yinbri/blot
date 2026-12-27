@@ -539,7 +539,17 @@ export const shells = () =>
     .map(([id, name]) => ({ id, name }))
 
 function inShell(shell, command) {
-  if (shell === 'powershell') return ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `${command}; exit $LASTEXITCODE`]]
+  // A command PowerShell can't find leaves no exit code behind, which must not count as passing.
+  if (shell === 'powershell')
+    return [
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `${command}; $ok = $?; if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }; if ($ok) { exit 0 } else { exit 1 }`,
+      ],
+    ]
   if (shell === 'cmd') return ['cmd.exe', ['/d', '/s', '/c', command]]
   if (shell === 'gitbash') return [GIT_BASH, ['-c', command]]
   if (shell === 'wsl') return ['wsl.exe', ['--', 'bash', '-c', command]]

@@ -326,7 +326,13 @@ function codex({ model, effort, full, schema, session, temp, pictures, tools }) 
   const box = full
     ? set('sandbox_mode', 'danger-full-access')
     : windows
-      ? [...set('sandbox_mode', 'workspace-write'), ...set('sandbox_workspace_write.exclude_slash_tmp', true)]
+      ? // Your own settings are left out, and with them the one that turns Codex's Windows sandbox on. Without it Codex
+        // can't run or write anything, so every job came back as "the workspace is read-only".
+        [
+          ...set('sandbox_mode', 'workspace-write'),
+          ...set('sandbox_workspace_write.exclude_slash_tmp', true),
+          ...set('windows.sandbox', 'unelevated'),
+        ]
       : [
           ...set('default_permissions', 'workspace'),
           '-c',

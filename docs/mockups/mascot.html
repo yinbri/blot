@@ -279,11 +279,17 @@
     <main>
       <h1>Blot, in ink</h1>
       <p>
-        A blot made the way the old test cards were: ink dropped on paper, the paper folded, and whatever came out. So every one is the same
-        on both sides of a crease, grey rather than black, thin in places, and darker where it pooled at the rim. Two round eyes make him
-        someone.
+        Ink on paper, the grey of the old test cards: thin in places, bleeding at the edge, darker where it pooled at the rim. Two tall pale
+        eyes, close together, make him someone. Twenty shapes below: eight folded blots, then twelve drops, drips and spills.
       </p>
+
+      <h2>Folded</h2>
+      <p>Ink dropped on paper and the paper folded, so each is the same on both sides of a crease.</p>
       <div class="grid" id="shapes" style="--n: 4"></div>
+
+      <h2>Dropped, dripped and spilled</h2>
+      <p>What ink does when nobody folds it: falls, runs, splashes, smears, feathers and pools.</p>
+      <div class="grid" id="spills" style="--n: 4"></div>
 
       <h2>Inks</h2>
       <p>The picked shape in six inks. Charcoal is the card’s own grey; the others keep the same wash and only change the pigment.</p>
@@ -320,7 +326,8 @@
       <div class="grid" id="seats" style="--n: 6"></div>
 
       <footer>
-        Drawn as SVG: a few circles for the left half, mirrored across the crease, and one filter for the ink. No image files. To adopt one,
+        Drawn as SVG: a few circles, mirrored across the crease for the folded ones, and one filter for the ink. No image files. To adopt
+        one,
         <code>src/components/blot/</code> would draw this instead of the pixel sprite; the moods and sizes stay as they are.
       </footer>
     </main>
@@ -375,7 +382,7 @@
           eyes: 52,
           gap: 10,
         },
-        crown: {
+        peaks: {
           name: 'Crown',
           says: 'Ink that ran upward into points. A little proud.',
           parts: [{ e: [42, 62, 26, 22] }, { e: [20, 40, 8, 16] }, { e: [36, 30, 7, 16] }, { c: [48, 34, 8] }, { c: [18, 22, 4] }],
@@ -402,6 +409,173 @@
           parts: [{ e: [42, 50, 14, 18] }, { e: [26, 54, 20, 12] }, { e: [10, 68, 10, 6] }, { c: [44, 30, 7] }, { e: [45, 80, 3, 9] }],
           eyes: 50,
           gap: 8,
+        },
+        // Spills: drawn whole, because ink that falls, runs or splashes is not the same on both sides.
+        falling: {
+          name: 'Falling',
+          says: 'A drop on its way down, leaning into the fall, with two that broke off behind it.',
+          parts: [
+            { d: 'M50 8 C58 30 84 44 84 62 A34 30 0 1 1 16 62 C16 44 42 30 50 8 Z', t: 'rotate(22 50 60)' },
+            { c: [80, 12, 4.5] },
+            { c: [89, 3, 2.4] },
+          ],
+          eyes: 64,
+          cx: 46,
+          lean: 10,
+          whole: true,
+        },
+        drip: {
+          name: 'Drip',
+          says: 'A blot on a wall: it holds at the top and runs at the bottom.',
+          parts: [
+            { e: [50, 36, 35, 24] },
+            { e: [29, 64, 6, 17] },
+            { c: [29, 82, 6.5] },
+            { e: [53, 68, 7, 20] },
+            { c: [53, 90, 8] },
+            { e: [72, 58, 5, 11] },
+            { c: [72, 70, 5] },
+          ],
+          eyes: 36,
+          whole: true,
+        },
+        crown: {
+          name: 'Splash',
+          says: 'The instant after a drop lands: a rim thrown up, and beads above it.',
+          parts: [
+            { e: [50, 74, 37, 15] },
+            { c: [50, 64, 21] },
+            { e: [24, 50, 5.5, 15], t: 'rotate(-22 24 50)' },
+            { e: [50, 40, 5.5, 15] },
+            { e: [76, 50, 5.5, 15], t: 'rotate(22 76 50)' },
+            { c: [14, 28, 5] },
+            { c: [50, 16, 5.5] },
+            { c: [86, 28, 5] },
+          ],
+          eyes: 68,
+          whole: true,
+        },
+        smear: {
+          name: 'Smear',
+          says: 'Ink dragged by a sleeve before it dried, thick at one end and streaked at the other.',
+          parts: [
+            { e: [46, 52, 36, 19], t: 'rotate(-7 46 52)' },
+            { c: [20, 58, 14] },
+            { e: [84, 40, 13, 3.6], t: 'rotate(-7 84 40)' },
+            { e: [88, 49, 10, 2.8], t: 'rotate(-7 88 49)' },
+            { e: [82, 58, 11, 3.2], t: 'rotate(-7 82 58)' },
+          ],
+          eyes: 52,
+          cx: 40,
+          lean: -8,
+          whole: true,
+        },
+        spatter: {
+          name: 'Spatter',
+          says: 'Flicked off a nib: one blot and everything that flew with it.',
+          parts: [
+            { c: [44, 56, 25] },
+            { c: [76, 34, 8.5] },
+            { c: [88, 20, 4.5] },
+            { c: [95, 10, 2.4] },
+            { c: [80, 72, 6] },
+            { c: [92, 82, 3] },
+            { c: [18, 26, 6] },
+            { c: [9, 15, 3] },
+            { c: [18, 86, 5] },
+            { c: [62, 90, 4] },
+            { c: [64, 14, 3.4] },
+          ],
+          eyes: 56,
+          cx: 44,
+          whole: true,
+        },
+        squid: {
+          name: 'Squid',
+          says: 'Where ink comes from. A round head and four runs for arms.',
+          parts: [
+            { c: [50, 36, 28] },
+            { e: [50, 50, 28, 14] },
+            { e: [28, 72, 5.5, 17] },
+            { c: [26, 90, 5.5] },
+            { e: [43, 78, 5.5, 18] },
+            { e: [57, 78, 5.5, 18] },
+            { e: [72, 72, 5.5, 17] },
+            { c: [74, 90, 5.5] },
+          ],
+          eyes: 40,
+          whole: true,
+        },
+        plume: {
+          name: 'Plume',
+          says: 'A drop let into a glass of water, billowing as it sinks.',
+          parts: [
+            { e: [50, 34, 37, 22] },
+            { c: [22, 44, 13] },
+            { c: [78, 44, 13] },
+            { c: [36, 52, 12] },
+            { c: [64, 52, 12] },
+            { e: [50, 66, 9, 20] },
+            { c: [46, 88, 8] },
+            { c: [58, 94, 4] },
+          ],
+          eyes: 34,
+          whole: true,
+        },
+        comma: {
+          name: 'Comma',
+          says: 'A blot with a flick to it, the mark a pen leaves when it lifts.',
+          parts: [{ c: [54, 44, 29] }, { d: 'M34 58 C34 80 26 92 10 96 C22 84 24 70 28 56 Z' }, { c: [30, 62, 12] }],
+          eyes: 44,
+          cx: 54,
+          lean: 8,
+          whole: true,
+        },
+        beads: {
+          name: 'Beads',
+          says: 'Three drops that landed close and are running into one.',
+          parts: [{ c: [24, 62, 17] }, { c: [50, 50, 23] }, { c: [77, 63, 15] }, { e: [50, 64, 30, 10] }],
+          eyes: 50,
+          whole: true,
+        },
+        bleed: {
+          name: 'Bleed',
+          says: 'A blot on wet paper, feathering out all the way round.',
+          parts: [
+            { c: [50, 52, 25] },
+            { c: [76.5, 57.4, 8] },
+            { c: [70.2, 69.9, 5.5] },
+            { c: [58.6, 77.6, 9.5] },
+            { c: [44.6, 78.5, 6] },
+            { c: [32.1, 72.2, 8] },
+            { c: [24.4, 60.6, 5.5] },
+            { c: [23.5, 46.6, 9.5] },
+            { c: [29.8, 34.1, 6] },
+            { c: [41.4, 26.4, 8] },
+            { c: [55.4, 25.5, 5.5] },
+            { c: [67.9, 31.8, 9.5] },
+            { c: [75.6, 43.4, 6] },
+          ],
+          eyes: 52,
+          whole: true,
+        },
+        nibdrop: {
+          name: 'Bead',
+          says: 'The drop that gathers on the end of a nib, just before it lets go.',
+          parts: [
+            { d: 'M32 2 L68 2 L56 34 L44 34 Z' },
+            { e: [50, 40, 7, 10] },
+            { d: 'M50 38 C56 50 76 56 76 70 A26 24 0 1 1 24 70 C24 56 44 50 50 38 Z' },
+          ],
+          eyes: 70,
+          whole: true,
+        },
+        puddle: {
+          name: 'Puddle',
+          says: 'Spilled and settled, with one run heading for the edge of the desk.',
+          parts: [{ e: [48, 68, 42, 17] }, { c: [32, 54, 19] }, { c: [62, 50, 23] }, { e: [90, 78, 8, 5] }, { c: [97, 84, 3] }],
+          eyes: 58,
+          whole: true,
         },
       }
       // [name, ink on paper]
@@ -431,83 +605,84 @@
 
       /**
        * mood: idle | thinking | writing | happy | asleep.
-       * On paper he is ink with paper showing through for eyes. `pale` turns him round for a dark ground.
+       * On paper he is ink with pale eyes. `pale` turns him round for a dark ground.
        */
       function blot(shape = 'fold', ink = 'charcoal', { size = 120, mood = 'idle', pale = false, ground = pale ? '#101010' : PAPER } = {}) {
         const s = SHAPES[shape]
         const id = `half${made++}`
         const small = size < 40
         const fill = pale ? '#dedad2' : INKS[ink][1]
-        const half = svg(
+        const wash = svg(
           'g',
-          { id, 'clip-path': `url(#${id}-left)` },
-          svg(
-            'g',
-            { fill, filter: `url(#${small ? 'ink-small' : 'ink'})` },
-            ...s.parts.map((p) =>
-              p.d
-                ? svg('path', { d: p.d })
-                : p.c
-                  ? svg('circle', { cx: p.c[0], cy: p.c[1], r: p.c[2] })
-                  : svg('ellipse', { cx: p.e[0], cy: p.e[1], rx: p.e[2], ry: p.e[3] }),
-            ),
-          ),
+          { fill, filter: `url(#${small ? 'ink-small' : 'ink'})` },
+          ...s.parts.map((p) => {
+            const node = p.d
+              ? svg('path', { d: p.d })
+              : p.c
+                ? svg('circle', { cx: p.c[0], cy: p.c[1], r: p.c[2] })
+                : svg('ellipse', { cx: p.e[0], cy: p.e[1], rx: p.e[2], ry: p.e[3] })
+            if (p.t) node.setAttribute('transform', p.t)
+            return node
+          }),
         )
-        // Only what is left of the crease is kept; the other side is its reflection.
-        const left = svg('clipPath', { id: `${id}-left` }, svg('rect', { x: -40, y: -40, width: 90.2, height: 180 }))
-        const other = svg('use', { href: `#${id}`, transform: 'translate(100 0) scale(-1 1)' })
-        const y = s.eyes
-        const dx = mood === 'thinking' ? 1.6 : mood === 'writing' ? 1.4 : 0
-        const dy = mood === 'thinking' ? -2.4 : mood === 'writing' ? 2.2 : 0
-        // Round eyes with a pupil in them, so he looks at you. Bare gaps in the ink read as empty sockets.
-        const dark = '#141416'
-        const r = small ? 5 : 4.4
-        const line = { fill: 'none', stroke: pale ? ground : '#fbf8f2', 'stroke-width': 2.8, 'stroke-linecap': 'round' }
-        const eyes = [50 - s.gap, 50 + s.gap].flatMap((x) => {
-          if (mood === 'happy') return [svg('path', { d: `M${x - 4.2} ${y + 2} Q${x} ${y - 5.5} ${x + 4.2} ${y + 2}`, ...line })]
-          if (mood === 'asleep') return [svg('path', { d: `M${x - 4} ${y + 1.5} Q${x} ${y + 4.5} ${x + 4} ${y + 1.5}`, ...line })]
-          // On a dark ground he is pale, and a dark eye with a glint in it is friendly enough on its own.
-          if (pale)
-            return [
-              svg('ellipse', { cx: x + dx, cy: y + dy, rx: r - 0.6, ry: r + 0.4, fill: ground }),
-              ...(small ? [] : [svg('circle', { cx: x + dx + 1.3, cy: y + dy - 1.8, r: 1.25, fill: '#f4f1ea' })]),
+        // A folded blot keeps only what is left of the crease; the other side is its reflection. A spill is drawn whole.
+        const body = s.whole
+          ? [wash]
+          : [
+              svg('clipPath', { id: `${id}-left` }, svg('rect', { x: -40, y: -40, width: 90.2, height: 180 })),
+              svg('g', { id, 'clip-path': `url(#${id}-left)` }, wash),
+              svg('use', { href: `#${id}`, transform: 'translate(100 0) scale(-1 1)' }),
             ]
-          return [
-            svg('circle', { cx: x, cy: y, r, fill: '#fbf8f2' }),
-            svg('circle', { cx: x + dx * 0.9, cy: y + 0.5 + dy * 0.6, r: small ? 3.4 : 3.3, fill: dark }),
-            ...(small ? [] : [svg('circle', { cx: x + dx * 0.9 + 0.9, cy: y - 0.5 + dy * 0.6, r: 1.1, fill: '#fbf8f2' })]),
-          ]
-        })
-        return svg(
-          'svg',
-          { viewBox: '0 0 100 100', width: size, height: size, role: 'img', 'aria-label': 'Blot' },
-          left,
-          half,
-          other,
-          ...eyes,
+        const y = s.eyes
+        // Two tall pills, close together. They lean when he thinks, drop when he writes, and curve when he is pleased.
+        const mid = s.cx ?? 50
+        const gap = small ? 8 : 6.6
+        const w = small ? 6 : 4.8
+        const h = small ? 12 : 11.5
+        const light = pale ? ground : '#fbf8f2'
+        const line = { fill: 'none', stroke: light, 'stroke-width': 3.6, 'stroke-linecap': 'round' }
+        const lean = mood === 'thinking' ? 14 : mood === 'writing' ? -8 : (s.lean ?? 0)
+        const dy = mood === 'thinking' ? -2.5 : mood === 'writing' ? 2.5 : 0
+        const eyes = [mid - gap, mid + gap].map((x) =>
+          mood === 'happy'
+            ? svg('path', { d: `M${x - 4.4} ${y + 2.5} Q${x} ${y - 6.5} ${x + 4.4} ${y + 2.5}`, ...line })
+            : mood === 'asleep'
+              ? svg('path', { d: `M${x - 4.2} ${y} Q${x} ${y + 4.6} ${x + 4.2} ${y}`, ...line })
+              : svg('rect', {
+                  x: x - w / 2,
+                  y: y - h / 2 + dy,
+                  width: w,
+                  height: h,
+                  rx: w / 2,
+                  fill: light,
+                  transform: `rotate(${lean} ${x} ${y + dy})`,
+                }),
         )
+        return svg('svg', { viewBox: '0 0 100 100', width: size, height: size, role: 'img', 'aria-label': 'Blot' }, ...body, ...eyes)
       }
       const $ = (id) => document.getElementById(id)
       const PICK = 'fold'
 
-      for (const id of Object.keys(SHAPES))
-        $('shapes').append(
+      const SPILL_INKS = ['indigo', 'charcoal', 'oxblood', 'black', 'sepia', 'moss']
+      Object.keys(SHAPES).forEach((id, i) =>
+        $(SHAPES[id].whole ? 'spills' : 'shapes').append(
           el(
             'div',
             { className: 'card', data: id === PICK ? { pick: '', paper: '' } : { paper: '' } },
-            blot(id, 'charcoal', { size: 150 }),
+            blot(id, SHAPES[id].whole ? SPILL_INKS[i % SPILL_INKS.length] : 'charcoal', { size: 150 }),
             el('b', { textContent: SHAPES[id].name }),
             el('span', { textContent: SHAPES[id].says }),
             ...(id === PICK ? [el('em', { textContent: 'My pick' })] : []),
           ),
-        )
+        ),
+      )
 
       for (const id of Object.keys(INKS))
         $('inks').append(
           el('div', { className: 'card', data: { paper: '' } }, blot(PICK, id, { size: 104 }), el('b', { textContent: INKS[id][0] })),
         )
 
-      for (const id of [PICK, 'moth', 'drop', 'splat'])
+      for (const id of [PICK, 'falling', 'drip', 'squid'])
         $('dark').append(
           el('div', { className: 'card' }, blot(id, 'charcoal', { size: 120, pale: true }), el('b', { textContent: SHAPES[id].name })),
         )
@@ -563,10 +738,10 @@
 
       for (const [name, about, shape, ink] of [
         ['Skeptic', 'Looks for what breaks', 'splat', 'oxblood'],
-        ['Builder', 'The smallest thing that ships', 'lantern', 'sepia'],
-        ['Advocate', 'Speaks for whoever uses it', 'thought', 'indigo'],
+        ['Builder', 'The smallest thing that ships', 'drip', 'sepia'],
+        ['Advocate', 'Speaks for whoever uses it', 'plume', 'indigo'],
         ['Dreamer', 'What it could become', 'moth', 'charcoal'],
-        ['Historian', 'What was tried before', 'crown', 'moss'],
+        ['Historian', 'What was tried before', 'squid', 'moss'],
         ['Minimalist', 'What could be left out', 'drop', 'black'],
       ])
         $('seats').append(

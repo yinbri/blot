@@ -33,6 +33,8 @@ export type Code = {
   check: string
   shells: { id: string; name: string }[]
   boxed: boolean
+  /** Code folders used lately, newest first. */
+  recent?: { dir: string; name: string; here: boolean }[]
 }
 export type Finding = {
   id: number
@@ -69,6 +71,8 @@ export type QuickAsk = {
   pictures?: string[]
   shell: string
   access: Access
+  /** The branch to start from, when it isn't the one the folder is on. */
+  from?: string
   /** With a reviewer it's a team; a tester joins when there's a check to run. */
   check?: string
   jobs: { write: Job; review?: Job; tests?: Job; final?: Job }
@@ -138,6 +142,8 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   saved?: object
   rule: string
   branch: string
+  /** The code folder it started in. */
+  repo?: string
   on?: string
   problem?: string
   clean?: boolean
@@ -145,8 +151,15 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   ended?: number
 }
 
-type State = { runs: Run[]; agents: Agent[] | null; code: Code | null; openers: { id: string; name: string }[] }
-let state: State = { runs: [], agents: null, code: null, openers: [] }
+type State = {
+  runs: Run[]
+  agents: Agent[] | null
+  code: Code | null
+  openers: { id: string; name: string }[]
+  /** The branch the next session starts from, when it isn't the one the folder is on. */
+  from: string
+}
+let state: State = { runs: [], agents: null, code: null, openers: [], from: '' }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch }
@@ -231,7 +244,11 @@ export const refreshCode = () =>
     (code) => set({ code }),
     () => {},
   )
-export const pickCode = () => attempt('That folder can’t be used', async () => set({ code: await desktop!.code(true) }))
+export const pickCode = () => attempt('That folder can’t be used', async () => set({ code: await desktop!.code(true), from: '' }))
+/** Back to a folder used before. */
+export const chooseCode = (dir: string) =>
+  attempt('That folder can’t be used', async () => set({ code: await desktop!.code(dir), from: '' }))
+export const startFrom = (branch: string) => set({ from: branch === state.code?.branch ? '' : branch })
 
 /** Starts with each company's model in the job it suits, skipping any you don't have. */
 const WISH: Record<Role, [string, string | null, Effort][]> = {

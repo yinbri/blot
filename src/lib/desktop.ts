@@ -40,7 +40,9 @@ type Desktop = {
   paint: (theme: State['theme']) => void
   /** Which agents are installed and signed in. Takes a few seconds. */
   agents: () => Promise<Agent[]>
-  code: (pick?: boolean) => Promise<Code>
+  /** The code folder: as it is, after asking for one (true), or one used before (its path). */
+  code: (pick?: boolean | string) => Promise<Code>
+  branches: () => Promise<string[]>
   openers: () => Promise<{ id: string; name: string }[]>
   /** Opens the code folder itself in one of `openers`. */
   openCode: (id: string) => Promise<void>

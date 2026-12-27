@@ -1,9 +1,10 @@
-import { FolderCode, GitBranch, MonitorDown } from 'lucide-react'
+import { GitBranch, MonitorDown } from 'lucide-react'
 import { useEffect } from 'react'
+import { FolderMenu } from '@/components/run/FolderMenu'
 import { ACCESS } from '@/components/run/menus'
 import { Brand } from '@/components/Brand'
 import { desktop } from '@/lib/desktop'
-import { lastSetup, modelName, pickCode, refreshCode, useRuns } from '@/lib/runs'
+import { lastSetup, modelName, refreshCode, useRuns } from '@/lib/runs'
 
 /** Where a plan's steps are built: the code folder, its branch, and that each step gets a copy of its own. */
 export function Where() {
@@ -19,17 +20,13 @@ export function Where() {
     )
   if (!code?.here)
     return (
-      <p className="where">
-        <button className="chip press" onClick={() => void pickCode()}>
-          <FolderCode /> Pick a code folder
-        </button>
-      </p>
+      <div className="where">
+        <FolderMenu className="chip press" plain />
+      </div>
     )
   return (
-    <p className="where">
-      <button className="chip press" title={`${code.dir}. Press to pick another folder.`} onClick={() => void pickCode()}>
-        <FolderCode /> <code>{code.name}</code>
-      </button>
+    <div className="where">
+      <FolderMenu className="chip press" plain />
       {code.branch && (
         <span className="chip" title="The branch each step starts from and is merged into">
           <GitBranch /> <code>{code.branch}</code>
@@ -38,7 +35,7 @@ export function Where() {
       <span className="chip" title="Your own files aren’t touched until you merge">
         Each step in a copy of its own
       </span>
-    </p>
+    </div>
   )
 }
 

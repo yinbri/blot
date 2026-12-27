@@ -5,6 +5,24 @@ import path from 'node:path'
 
 /** The screenshot tool's name, as each agent knows it. */
 const LOOK = 'mcp__blot__screenshot'
+const BROWSE = 'mcp__blot__browser'
+/** What an agent did in its browser, in a few words. */
+const browsed = (a = {}) =>
+  a.action === 'open'
+    ? `Opened ${a.url ?? 'its page'}`
+    : a.action === 'click'
+      ? `Clicked ${a.text ? `“${String(a.text).slice(0, 60)}”` : `${Math.round(a.x)}, ${Math.round(a.y)}`}`
+      : a.action === 'type'
+        ? `Typed “${String(a.text ?? '').slice(0, 60)}”`
+        : a.action === 'key'
+          ? `Pressed ${a.key}`
+          : a.action === 'scroll'
+            ? 'Scrolled the page'
+            : a.action === 'read'
+              ? 'Read the page'
+              : a.action === 'close'
+                ? 'Closed its page'
+                : 'Looked at its page'
 
 const windows = process.platform === 'win32'
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -282,7 +300,7 @@ function claude({ model, effort, full, schema, session, dirs, check, tools }) {
           filesystem: { denyRead: PRIVATE.map((p) => `~/${p}`) },
         },
       }
-  const allowed = [...(tools ? [LOOK] : []), ...(windows && !full && /^[\w@:./ -]+$/.test(check) ? [`Bash(${check})`] : [])]
+  const allowed = [...(tools ? [LOOK, BROWSE] : []), ...(windows && !full && /^[\w@:./ -]+$/.test(check) ? [`Bash(${check})`] : [])]
   return {
     args: [
       // Safe mode would also turn off our own tool. This leaves out the same things: your settings, hooks, plugins, skills and other tools.
@@ -434,15 +452,17 @@ export const readers = {
             ? ['agent', input.description]
             : c.name === LOOK
               ? ['look', input.url]
-              : c.name === 'Bash'
-                ? ['command', input.command]
-                : c.name === 'Read'
-                  ? ['read', input.file_path]
-                  : input.file_path
-                    ? ['edit', input.file_path]
-                    : c.name === 'Glob' || c.name === 'Grep'
-                      ? ['find', input.pattern]
-                      : ['tool', c.name.replace(/^mcp__(.+?)__/, '$1: ')]
+              : c.name === BROWSE
+                ? ['look', browsed(input)]
+                : c.name === 'Bash'
+                  ? ['command', input.command]
+                  : c.name === 'Read'
+                    ? ['read', input.file_path]
+                    : input.file_path
+                      ? ['edit', input.file_path]
+                      : c.name === 'Glob' || c.name === 'Grep'
+                        ? ['find', input.pattern]
+                        : ['tool', c.name.replace(/^mcp__(.+?)__/, '$1: ')]
         got.tools.set(c.id, kind)
         if (kind === 'agent')
           emit({ t: 'agent', id: c.id, title: input.description, type: input.subagent_type, prompt: input.prompt, status: 'working', by })
@@ -500,9 +520,9 @@ export const readers = {
       if (ended) emit({ t: 'end', id: item.id, state: item.exit_code === 0 ? 'ok' : 'failed', out: item.aggregated_output })
     }
     if (item.type === 'mcp_tool_call') {
-      const url = (typeof item.arguments === 'string' ? parse(item.arguments) : item.arguments)?.url
-      const ours = item.server === 'blot' && url
-      if (began) emit({ t: 'start', id: item.id, kind: ours ? 'look' : 'tool', text: ours ? url : `${item.server}: ${item.tool}` })
+      const given = typeof item.arguments === 'string' ? parse(item.arguments) : item.arguments
+      const ours = item.server === 'blot' && (item.tool === 'browser' ? browsed(given) : given?.url)
+      if (began) emit({ t: 'start', id: item.id, kind: ours ? 'look' : 'tool', text: ours || `${item.server}: ${item.tool}` })
       if (ended) emit({ t: 'end', id: item.id, state: item.status === 'failed' || item.error ? 'failed' : 'ok' })
     }
     if (ended && item.type === 'web_search') {

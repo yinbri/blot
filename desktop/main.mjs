@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import os from 'node:os'
 import { shells, start, status } from './agents.mjs'
 import { Camera } from './camera.mjs'
-import { Eyes, looker } from './eyes.mjs'
+import { browser, Eyes, looker } from './eyes.mjs'
 import { fromBrowser, Project } from './files.mjs'
 import { readLink } from './links.mjs'
 import { Mobbin } from './mobbin.mjs'
@@ -130,7 +130,7 @@ async function importCopy() {
 
 /* ---- Code and agents ---- */
 const camera = new Camera()
-const eyes = new Eyes(looker({ camera }))
+const eyes = new Eyes(looker({ camera }), browser({ camera }))
 const runs = new Runs({
   eyes,
   home:

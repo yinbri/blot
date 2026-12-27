@@ -48,6 +48,18 @@ const checkPart = (s) =>
     ? `Blot will run this to check your work: \`${s.check}\``
     : 'There is no automatic check for this step, so try your change out yourself.') + `\n${LOOKING}`
 
+/** A reply's words without its formatting, for the one-line places that show them as they are. */
+const plain = (text) =>
+  String(text ?? '')
+    .replace(/```[\s\S]*?(```|$)/g, ' ')
+    .replace(/^\s*([-*+]|\d+[.)]|#{1,6}|>)\s+/gm, '')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\s*\n+\s*/g, ' ')
+    .trim()
+
+/** How a reply should read: it's drawn as a chat message, so a little Markdown helps and a lot gets in the way. */
+const REPLY = `Write it as a chat message: the point first, in short paragraphs. When there are several separate things, a short bulleted list. Put file names, commands and code in \`backticks\`, and code worth showing in a fenced block. No headings and no tables.`
 const prompts = {
   reproduce: (
     s,
@@ -75,7 +87,8 @@ ${s.pictures.length ? `Pictures they attached:\n${s.pictures.join('\n')}\n` : ''
 - If they ask for a change, make the smallest one that fully does it. Fix the cause, not the symptom, and try it out yourself.
 - If they only ask something, change nothing and answer in summary.
 ${LOOKING}
-Reply in plain sentences: the answer, or what you changed and why. Leave set_aside empty.
+Reply with the answer, or what you changed and why.
+${REPLY} Leave set_aside empty.
 ${ASIDE}`,
 
   weakTest: (s, out) =>
@@ -185,10 +198,10 @@ ${checkPart(s)}
 Reply with one or two plain sentences.
 ${ASIDE}`,
 
-  told: () => `The person you work for has written to you. Your work so far is saved.
+  told: (chat) => `The person you work for has written to you. Your work so far is saved.
 - If they ask for a change, make it. Keep it small, keep the tests passing, and add a test if behaviour changes.
 - If they only ask something, change nothing and answer in summary.
-Reply in plain sentences. Leave set_aside empty.
+${chat ? REPLY : 'Reply in plain sentences.'} Leave set_aside empty.
 ${ASIDE}`,
 
   said: (messages) =>
@@ -408,7 +421,7 @@ export class Run {
     if (data.heads_up?.trim()) this.#set({ heads_up: tidy(data.heads_up).slice(0, 500) })
     return data
   }
-  #did = (summary) => summary?.trim() && this.#set({ did: [...(this.state.did ?? []), summary.trim().slice(0, 600)].slice(-6) })
+  #did = (summary) => summary?.trim() && this.#set({ did: [...(this.state.did ?? []), plain(summary).slice(0, 600)].slice(-6) })
 
   /** Asks an agent, and offers another go if it hits a limit or falls over. */
   async #once(role, copy, prompt, schema, fresh = prompt) {
@@ -616,7 +629,7 @@ export class Run {
     const before = await copies.head('write')
     this.#stage('write', 'working')
     const brief = spec.quick ? prompts.quick(spec, rules) : prompts.write(spec, rules)
-    const { summary } = await this.#job('write', 'write', prompts.told(), WRITTEN, `${brief}\n\n${prompts.told()}`)
+    const { summary } = await this.#job('write', 'write', prompts.told(spec.quick), WRITTEN, `${brief}\n\n${prompts.told(spec.quick)}`)
     await copies.commit('write', `${spec.title}: after your message`)
     const changed = (await copies.head('write')) !== before
     if (changed) {
@@ -624,7 +637,7 @@ export class Run {
       this.#did(summary)
       await this.#look('Your message is dealt with. Look it over before it’s checked again.')
     }
-    this.#stage('write', 'done', changed ? summary : this.state.did?.at(-1) || summary)
+    this.#stage('write', 'done', plain(changed ? summary : this.state.did?.at(-1) || summary))
     return changed
   }
 
@@ -640,7 +653,7 @@ export class Run {
       this.#did(summary)
       await this.#look('The change is written. Look it over.')
     }
-    this.#stage('write', 'done', summary)
+    this.#stage('write', 'done', plain(summary))
   }
 
   async #reproduce() {

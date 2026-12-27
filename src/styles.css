@@ -7137,7 +7137,6 @@
     --chat-faint: var(--muted-foreground);
     --chat-hint: color-mix(in srgb, var(--chat-faint) 72%, var(--background));
     --chat-user: color-mix(in srgb, var(--foreground) 4%, var(--background));
-    --chat-user-border: color-mix(in srgb, var(--foreground) 7%, transparent);
     --chat-code: color-mix(in srgb, var(--foreground) 2%, var(--background));
     --chat-code-border: color-mix(in srgb, var(--foreground) 7%, transparent);
     --chat-inline: color-mix(in srgb, var(--foreground) 6%, transparent);
@@ -7154,7 +7153,6 @@
     --chat-faint: color-mix(in srgb, var(--muted-foreground) 83%, var(--background));
     --chat-hint: color-mix(in srgb, var(--chat-faint) 67%, var(--background));
     --chat-user: color-mix(in srgb, var(--foreground) 7%, var(--background));
-    --chat-user-border: color-mix(in srgb, var(--foreground) 6%, transparent);
     --chat-code: color-mix(in srgb, var(--foreground) 3.5%, var(--background));
     --chat-inline: color-mix(in srgb, var(--foreground) 10%, transparent);
     --chat-box: color-mix(in srgb, var(--foreground) 4%, var(--background));
@@ -7206,7 +7204,6 @@
     min-width: 0;
     max-width: 80%;
     padding: 10px 14px;
-    border: 1px solid var(--chat-user-border);
     border-radius: 14px;
     background: var(--chat-user);
     color: var(--chat-strong);

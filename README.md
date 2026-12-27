@@ -77,6 +77,11 @@ Not everything needs a plan. In Build, press **New session** and say what you wa
 - **Several at once.** Up to three sessions work at the same time, each in its own copy. Merges go in one at a time.
 - **Attempts.** A plan step can be tried two or three ways at once, by different agents. You compare them and keep one.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/attempts-dark.webp">
+  <img src="docs/images/attempts-light.webp" alt="A plan step with two attempts side by side, one by Claude and one by Codex, and a button to keep one.">
+</picture>
+
 ### A board for what inspires you
 
 <picture>
@@ -91,7 +96,7 @@ Not everything needs a plan. In Build, press **New session** and say what you wa
   <img src="docs/images/drawing-light.webp" alt="A flowchart that Blot drew from a request in the chat.">
 </picture>
 
-<sub>Screenshots use the sample project that comes with the app. The chat, drawing and session show sample results.</sub>
+<sub>Screenshots use the sample project that comes with the app. The chat, drawing, session and attempts show sample results.</sub>
 
 ## Get started
 

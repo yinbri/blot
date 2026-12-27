@@ -1,9 +1,10 @@
-import { ArrowLeft, Bot, Check, FileDiff, Folder, FolderGit2, GitBranch, Info, LoaderCircle, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, Bot, Check, FileDiff, Folder, FolderGit2, GitBranch, Info, LoaderCircle, Plus, Search, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AskPanel } from '@/components/AskPanel'
 import { Blot } from '@/components/blot/Blot'
 import { Brand } from '@/components/Brand'
 import { Diff, readDiff } from '@/components/run/Diff'
+import { canRemove, RemoveDialog } from '@/components/session/Remove'
 import { desktop } from '@/lib/desktop'
 import { modelName, useRuns, type Role, type Run, type StageName } from '@/lib/runs'
 import { isLive, tokens, usedBy } from '@/lib/sessions'
@@ -209,6 +210,7 @@ function DetailsPane({ run, onPane }: { run: Run; onPane: (id: PaneId) => void }
   const live = isLive(run)
   const used = usedBy(run)
   const subs = run.agents ?? []
+  const [removing, setRemoving] = useState(false)
   const roles = ROLES.filter(([role]) =>
     role === 'write' ? true : run.kind !== 'small' && (role !== 'tests' || (run.check && run.jobs.tests)),
   )
@@ -304,7 +306,21 @@ function DetailsPane({ run, onPane }: { run: Run; onPane: (id: PaneId) => void }
             </button>
           </li>
         </ul>
+        {canRemove(run) && (
+          <>
+            <h3>Session</h3>
+            <ul>
+              <li>
+                <button className="spane-link" onClick={() => setRemoving(true)}>
+                  <Trash2 />
+                  <span>Remove this session</span>
+                </button>
+              </li>
+            </ul>
+          </>
+        )}
       </div>
+      {removing && <RemoveDialog run={run} open onOpenChange={setRemoving} />}
     </div>
   )
 }

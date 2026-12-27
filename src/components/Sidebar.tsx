@@ -32,6 +32,7 @@ import { openAppearance } from '@/components/Appearance'
 import { pickIcon } from '@/components/IconPicker'
 import { BoardIcon, DecisionsIcon, DocIcon, JournalIcon, PageIcon, Side, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
 import { ProjectMenu } from '@/components/ProjectMenu'
+import { canRemove, RemoveDialog } from '@/components/session/Remove'
 import { RulesDialog } from '@/components/run/dialogs'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
 import { saveCopy } from '@/lib/copy'
@@ -39,7 +40,7 @@ import { desktop, keys } from '@/lib/desktop'
 import { openInTab } from '@/lib/history'
 import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
-import { useRuns } from '@/lib/runs'
+import { useRuns, type Run } from '@/lib/runs'
 import { useWorkStatus } from '@/lib/status'
 import { besideQuick, isLive, openQuick, quickRuns, quickStatus } from '@/lib/sessions'
 import { openSpace, spaceOf, type Space } from '@/lib/spaces'
@@ -275,6 +276,8 @@ function Sessions() {
   const runs = useRuns((s) => s.runs)
   const every = useMemo(() => quickRuns(runs), [runs])
   const [all, setAll] = useState(false)
+  const [removing, setRemoving] = useState('')
+  const gone = every.find((r) => r.id === removing)
   const here = useStore((s) => (s.view === 'session' ? s.sessionId : ''))
   if (!every.length) return null
   // The latest few, and always the one that's open.
@@ -302,14 +305,7 @@ function Sessions() {
                 <Status status={quickStatus(r, true)} />
               </button>
               <div className="row-tools">
-                <button
-                  className="nav-tool"
-                  aria-label={`Open ${r.title} beside the page`}
-                  title="Open beside the page"
-                  onClick={() => besideQuick(r.id)}
-                >
-                  <Columns2 />
-                </button>
+                <SessionMenu run={r} onRemove={() => setRemoving(r.id)} />
               </div>
             </div>
             {/* Who it has working for it right now. */}
@@ -335,7 +331,34 @@ function Sessions() {
           {all ? 'Show fewer' : `Show ${every.length - list.length} more`}
         </button>
       ) : null}
+      {gone && <RemoveDialog run={gone} open onOpenChange={() => setRemoving('')} />}
     </section>
+  )
+}
+
+function SessionMenu({ run, onRemove }: { run: Run; onRemove: () => void }) {
+  return (
+    <Menu>
+      <MenuTrigger className="nav-tool" aria-label={`Options for ${run.title}`} title="Options">
+        <Ellipsis />
+      </MenuTrigger>
+      <MenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
+        <MenuItem onSelect={() => openInTab(() => openQuick(run.id))}>
+          <SquarePlus /> Open in a new tab
+        </MenuItem>
+        <MenuItem onSelect={() => besideQuick(run.id)}>
+          <Columns2 /> Open beside the page
+        </MenuItem>
+        {canRemove(run) && (
+          <>
+            <hr />
+            <MenuItem onSelect={onRemove}>
+              <Trash2 /> Remove session
+            </MenuItem>
+          </>
+        )}
+      </MenuContent>
+    </Menu>
   )
 }
 

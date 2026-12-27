@@ -150,7 +150,9 @@ This is an early personal project. So far it has been used on a Mac and on Windo
 - signing in to Mobbin
 - a session with Worktree off, or a team session, started from the app's window (both have run for real on Windows through the same agent loop, without the window)
 - _With my setup_ and command approvals from the app's window (both ran for real through the same code on Windows, without the window: a refusal, a yes after four minutes, and a skill loaded)
-- carrying a session on in Claude Code or Codex from the app's window, and the command that lets them read and add to your notes when Blot is installed (it works when Blot is run from its source)
+- carrying a session on in Claude Code or Codex from the app's window, and the command that lets them read your notes when Blot is installed (it works when Blot is run from its source)
+- your own agent adding to a project by the copied command (a real Claude Code has used the tools against a stand-in for the app, and all six changes have gone through the real app on Windows from a script speaking the same protocol)
+- the line in the sidebar that names a connected agent, which hasn't been seen on screen
 - the browser from the app's window (a real Claude session on Windows did fix a button, open its page, click twice and read the result through the same code)
 - several attempts at one step (two sessions at once have run for real on Windows through the same loop; the tabs that compare attempts haven't been used yet)
 

@@ -37,12 +37,40 @@ SOFTWARE.
 
 ## T3 Code
 
-A session's page borrows from [T3 Code](https://github.com/pingdotgg/t3code)'s chat: the working timer, the band of light across what it's doing, the work log, the row for each subagent, and the composer's round button. Sessions are set in Inter, as T3 Code is. The parts were ported and rewritten; they are in `src/components/session` and the `.qs-` rules in `src/styles.css`.
+A session's page borrows from [T3 Code](https://github.com/pingdotgg/t3code)'s chat: the working timer, the band of light across what it's doing, the work log, the row for each subagent, the composer's round button, and the controls under a message (copy, reply, write again, the time). Sessions are set in Inter, as T3 Code is. The parts were ported and rewritten; they are in `src/components/session` and the `.qs-` rules in `src/styles.css`.
 
 ```text
 MIT License
 
 Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Orca
+
+How a session reads follows Orca's chat: the 13px type on a 20px line, the width of the column, the bubble around your own messages, how answers are formatted (lists, headings, quotes, code), the box you write in, and the colours of changed lines. The values were read from its source (`src/renderer/src/components/native-chat`) and written again as plain CSS, with every colour mixed from Blot's own; they are in the "How a session reads" rules in `src/styles.css` and `src/components/session/Markdown.tsx`.
+
+```text
+MIT License
+
+Copyright (c) 2026 Lovecast Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

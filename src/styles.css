@@ -1659,14 +1659,6 @@
     display: flex;
     justify-content: flex-end;
   }
-  .qs-me p {
-    max-width: 80%;
-    padding: 8px 14px;
-    border-radius: 16px;
-    background: var(--accent);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
   .qs-said {
     display: grid;
     gap: 8px;
@@ -1756,7 +1748,7 @@
   }
 
   .qs-said p {
-    white-space: pre-wrap;
+    white-space: pre-line;
   }
   /* What it said along the way: quieter than its answer. */
   .qs-aside {
@@ -1959,7 +1951,6 @@
   .side-tabs {
     font-family: 'Inter Variable', var(--font-sans);
     font-feature-settings: 'cv11', 'ss03';
-    letter-spacing: -0.005em;
   }
 
   /* The panel on the right. Beside a session it has tabs: Blot, what changed, the files, the details. */
@@ -7132,6 +7123,370 @@
     margin-top: -4px;
     border-top: 0;
   }
+
+  /* ---- How a session reads ----
+     The type, spacing and colours of a session's thread follow Orca's chat (MIT; src/renderer/src/components/native-chat),
+     and the controls under a message follow T3 Code's. Every colour is mixed from Blot's own foreground and background,
+     the way Orca mixes its own, so both themes follow. See docs/credits.md. */
+  .qs,
+  .side[data-tabs],
+  .sheet:has(.diff) {
+    --chat-fg: color-mix(in srgb, var(--foreground) 88%, var(--background));
+    --chat-strong: color-mix(in srgb, var(--foreground) 98%, var(--background));
+    --chat-faint: var(--muted-foreground);
+    --chat-hint: color-mix(in srgb, var(--chat-faint) 72%, var(--background));
+    --chat-user: color-mix(in srgb, var(--foreground) 4%, var(--background));
+    --chat-user-border: color-mix(in srgb, var(--foreground) 7%, transparent);
+    --chat-code: color-mix(in srgb, var(--foreground) 2%, var(--background));
+    --chat-code-border: color-mix(in srgb, var(--foreground) 7%, transparent);
+    --chat-inline: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --chat-box: var(--background);
+    --chat-box-border: color-mix(in srgb, var(--foreground) 11%, transparent);
+    --chat-link: color-mix(in srgb, #0969da 70%, var(--foreground));
+    --chat-hover: color-mix(in srgb, var(--accent) 20%, transparent);
+    --diff-added: #587c0c;
+    --diff-removed: #ad0707;
+    --diff-added-row: color-mix(in srgb, var(--diff-added) 13%, transparent);
+    --diff-removed-row: color-mix(in srgb, var(--diff-removed) 11%, transparent);
+  }
+  .dark :is(.qs, .side[data-tabs], .sheet:has(.diff)) {
+    --chat-faint: color-mix(in srgb, var(--muted-foreground) 83%, var(--background));
+    --chat-hint: color-mix(in srgb, var(--chat-faint) 67%, var(--background));
+    --chat-user: color-mix(in srgb, var(--foreground) 7%, var(--background));
+    --chat-user-border: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --chat-code: color-mix(in srgb, var(--foreground) 3.5%, var(--background));
+    --chat-inline: color-mix(in srgb, var(--foreground) 10%, transparent);
+    --chat-box: color-mix(in srgb, var(--foreground) 4%, var(--background));
+    --chat-box-border: color-mix(in srgb, var(--foreground) 9%, transparent);
+    --chat-link: color-mix(in srgb, #4493f8 70%, var(--foreground));
+    --diff-added: #81b88b;
+    --diff-removed: #c74e39;
+    --diff-added-row: color-mix(in srgb, var(--diff-added) 16%, transparent);
+    --diff-removed-row: color-mix(in srgb, var(--diff-removed) 18%, transparent);
+  }
+  .qs,
+  .side[data-tabs] .spane,
+  .side-tabs {
+    letter-spacing: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  .qs {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--chat-fg);
+  }
+  .qs-col,
+  .qs-dock,
+  .qs-hero {
+    max-width: calc(46rem + 32px);
+    padding-inline: 16px;
+  }
+  .qs-col {
+    padding-top: 28px;
+  }
+  .qs-head h1 {
+    font-size: 14px;
+    color: var(--chat-strong);
+  }
+  .qs-thread {
+    gap: 16px;
+  }
+
+  /* Your own words: a quiet bubble on the right. */
+  .qs-me {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .qs-bubble {
+    min-width: 0;
+    max-width: 80%;
+    padding: 10px 14px;
+    border: 1px solid var(--chat-user-border);
+    border-radius: 14px;
+    background: var(--chat-user);
+    color: var(--chat-strong);
+    overflow-wrap: anywhere;
+  }
+  .qs-bubble .md p {
+    white-space: pre-wrap;
+  }
+  .qs-said {
+    display: block;
+  }
+  .qs-aside,
+  .qs-log,
+  .qs-work-head,
+  .qs-used {
+    font-size: 13px;
+    color: var(--chat-faint);
+  }
+  .qs-aside > b {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--chat-fg);
+  }
+  .qs-line {
+    min-height: 26px;
+    color: var(--chat-faint);
+  }
+  .qs-line-icon {
+    width: 20px;
+  }
+  .qs-line-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+  .qs-work[data-live] .qs-work-head > * {
+    color: var(--chat-fg);
+  }
+
+  /* What an agent wrote. */
+  .md {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .md > :first-child {
+    margin-top: 0;
+  }
+  .md > :last-child {
+    margin-bottom: 0;
+  }
+  .md p,
+  .md ul,
+  .md ol {
+    margin: 10px 0;
+  }
+  .md :is(h2, h3, h4) {
+    margin: 20px 0 10px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--chat-strong);
+  }
+  .md h2 {
+    font-size: 1.2857em;
+  }
+  .md h3 {
+    font-size: 1.1429em;
+  }
+  .md h4 {
+    font-size: 1.0714em;
+  }
+  .md strong {
+    font-weight: 700;
+    color: var(--chat-strong);
+  }
+  .md :is(ul, ol) {
+    margin-inline-start: 20px;
+  }
+  .md ul {
+    list-style: disc;
+  }
+  .md ol {
+    list-style: decimal;
+  }
+  .md ul ul {
+    list-style: circle;
+  }
+  .md li + li {
+    margin-top: 3px;
+  }
+  .md li > :is(ul, ol) {
+    margin-block: 3px 0;
+  }
+  .md ol > li::marker {
+    font-variant-numeric: tabular-nums;
+  }
+  .md :not(pre) > code {
+    padding: 1px 4px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--chat-inline);
+    color: inherit;
+    font: 400 0.9em/1 var(--font-mono);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .md a {
+    color: var(--chat-link);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 0.25em;
+  }
+  .md blockquote {
+    margin: 12px 0;
+    padding-inline-start: 12px;
+    border-inline-start: 2px solid color-mix(in srgb, var(--border) 70%, transparent);
+    color: var(--chat-faint);
+  }
+  .md hr {
+    margin: 16px 0;
+    border: 0;
+    border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  }
+  .md-code {
+    position: relative;
+    margin: 12px 0;
+    border: 1px solid var(--chat-code-border);
+    border-radius: 10px;
+    background: var(--chat-code);
+    overflow: hidden;
+  }
+  .md-code pre {
+    margin: 0;
+    padding: 12px 44px 12px 14px;
+    overflow-x: auto;
+    color: color-mix(in srgb, var(--foreground) 85%, var(--background));
+    font: 400 12px/16px var(--font-mono);
+    scrollbar-width: thin;
+  }
+  .md-code pre code {
+    font: inherit;
+    white-space: pre;
+  }
+  .md-code > button {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    opacity: 0;
+  }
+  .md-code:hover > button,
+  .md-code > button:focus-visible {
+    opacity: 1;
+  }
+
+  /* Under a message: small quiet buttons and the time. Older messages show theirs when you point at them. */
+  .qs-meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    color: var(--chat-faint);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    transition: opacity 0.2s;
+  }
+  .qs-said > .qs-meta {
+    margin: 6px 0 0 -5px;
+  }
+  .qs-meta time {
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+  .qs-meta button,
+  .md-code > button {
+    display: grid;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 8px;
+    color: var(--chat-hint);
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      opacity 0.15s;
+  }
+  .qs-meta svg,
+  .md-code > button svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 1.75;
+  }
+  .qs-meta [data-done] {
+    color: var(--moss);
+  }
+  @media (hover: hover) {
+    .qs-me > .qs-meta,
+    .qs-said:not([data-last]) > .qs-meta {
+      opacity: 0;
+    }
+    :is(.qs-me, .qs-said):is(:hover, :focus-within) > .qs-meta {
+      opacity: 1;
+    }
+    .qs-meta button:hover,
+    .md-code > button:hover {
+      background: var(--accent);
+      color: var(--foreground);
+    }
+  }
+
+  /* The box you write in. */
+  .qs-composer {
+    gap: 4px;
+    padding: 6px;
+    border-color: var(--chat-box-border);
+    border-radius: 14px;
+    background: var(--chat-box);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+  .qs-composer:focus-within {
+    border-color: var(--chat-box-border);
+  }
+  .qs-composer textarea {
+    min-height: 48px;
+    padding: 4px 8px;
+    color: var(--chat-strong);
+    line-height: 20px;
+  }
+  .qs-composer textarea::placeholder {
+    color: var(--chat-faint);
+    opacity: 1;
+  }
+  .qs-composer-foot {
+    padding-left: 2px;
+    color: var(--chat-faint);
+  }
+  .qs-send {
+    width: 32px;
+    height: 32px;
+  }
+  .qs-place {
+    font-size: 11px;
+    color: var(--chat-faint);
+  }
+
+  /* Changed lines, in the colours a code editor uses for them. */
+  .qs-count ins,
+  .diff h3 b[data-line='added'],
+  .diff-rows [data-line='added'] b {
+    color: var(--diff-added);
+  }
+  .qs-count del,
+  .diff h3 b[data-line='removed'],
+  .diff-rows [data-line='removed'] b {
+    color: var(--diff-removed);
+  }
+  .diff-rows {
+    font: 400 12px/1.625 var(--font-mono);
+  }
+  .diff-rows [data-line='added'] {
+    background: var(--diff-added-row);
+  }
+  .diff-rows [data-line='removed'] {
+    background: var(--diff-removed-row);
+  }
+  .diff-rows i {
+    color: var(--chat-faint);
+  }
+  .diff h3 {
+    font: 400 12px/1.5 var(--font-sans);
+    color: var(--chat-faint);
+  }
+  .diff h3 span {
+    color: var(--chat-fg);
+  }
+  .qs-card {
+    border-color: var(--chat-code-border);
+    border-radius: 10px;
+    background: var(--chat-code);
+  }
+  .qs-files code,
+  .spane-list code {
+    font-size: 12px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .nav-item .is-running,
     .ink svg,

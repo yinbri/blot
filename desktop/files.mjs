@@ -28,11 +28,15 @@ export const isDrawing = (d) =>
 /** Board items that carry a picture: your own, or the one taken of a link. */
 const pictured = (b) => ['image', 'link'].includes(b.type) && typeof b.src === 'string'
 /** The page it sits in, its emoji, and whether it's a piece of work. Anything odd is left out rather than losing the note over it. */
-const extras = ({ parent, icon, work, finished }) => ({
+const extras = ({ parent, icon, work, finished, status, by }) => ({
   ...(typeof parent === 'string' && ID.test(parent) && { parent }),
   ...(typeof icon === 'string' && icon && icon.length <= 32 && { icon }),
   ...(typeof work === 'boolean' && { work }),
   ...(finished === true && { finished }),
+  // On hold, or dropped. Anything else is told from `finished` alone, as it always was.
+  ...((status === 'hold' || status === 'dropped') && { status }),
+  // Who wrote it, when that wasn't you: the name an outside agent gave.
+  ...(typeof by === 'string' && /^[\w .-]{1,40}$/.test(by) && { by }),
 })
 
 const escape = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -176,8 +180,8 @@ export class Project {
     if (!about) return null // Someone else's file. Leave it be.
     const body = /<body>\n?([\s\S]*?)\n?<\/body>/.exec(page)
     const title = /<title>([\s\S]*?)<\/title>/.exec(page)
-    const { parent, icon, work, finished, ...known } = JSON.parse(unescape(about[1]))
-    const doc = { ...known, ...extras({ parent, icon, work, finished }), title: unescape(title?.[1] ?? ''), html: body?.[1] }
+    const { parent, icon, work, finished, status, by, ...known } = JSON.parse(unescape(about[1]))
+    const doc = { ...known, ...extras({ parent, icon, work, finished, status, by }), title: unescape(title?.[1] ?? ''), html: body?.[1] }
     if (!isDoc(doc)) throw new Error(`${path.basename(file)} is damaged`)
     doc.html = this.#in(doc.html, missing)
     return doc

@@ -923,6 +923,20 @@
     flex-shrink: 2;
   }
   /* A session's name is a whole sentence, so its state is what keeps its room. */
+  .nav-subs {
+    margin-left: 17px;
+    padding-left: 6px;
+    border-left: 1px solid var(--border);
+  }
+  .nav-sub {
+    min-height: 26px;
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+  }
+  .nav-sub svg {
+    width: 13px;
+    height: 13px;
+  }
   .nav-session > .status {
     flex-shrink: 0;
   }
@@ -1735,6 +1749,286 @@
   .qs-place code {
     font-family: var(--font-mono);
     font-size: 0.92em;
+  }
+
+  .qs-said p {
+    white-space: pre-wrap;
+  }
+  /* What it said along the way: quieter than its answer. */
+  .qs-aside {
+    display: grid;
+    gap: 6px;
+    font-size: 13.5px;
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+  }
+  .qs-aside > b {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--foreground);
+  }
+  .qs-log li.qs-aside {
+    padding: 4px 0 4px 30px;
+    white-space: pre-wrap;
+  }
+  .qs-work[data-more] .qs-work-head {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    font-size: 12.5px;
+  }
+  .qs-log li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .qs-line-note {
+    flex-shrink: 0;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    font-size: 11.5px;
+    line-height: 18px;
+  }
+  .qs-log li[data-state='denied'] .qs-line-note {
+    color: var(--ochre);
+  }
+  .qs-log li[data-state='failed'] .qs-line-note {
+    color: var(--clay);
+  }
+  .qs-line-more {
+    display: flex;
+    max-width: 100%;
+    min-width: 0;
+    border-radius: 6px;
+    text-align: left;
+  }
+  @media (hover: hover) {
+    .qs-line-more:hover .qs-line,
+    .qs-agent-head:hover .qs-agent-title {
+      color: var(--foreground);
+    }
+  }
+  .qs-out {
+    width: calc(100% - 30px);
+    max-height: 14rem;
+    margin: 2px 0 6px 30px;
+    padding: 8px 10px;
+    overflow: auto;
+    border-radius: 8px;
+    background: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* A subagent: one row, which opens onto what it was asked, what it did and what it reported. */
+  .qs-log li.qs-agent {
+    align-items: stretch;
+    width: 100%;
+  }
+  .qs-agent-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    min-height: 28px;
+    border-radius: 6px;
+    color: var(--muted-foreground);
+    text-align: left;
+  }
+  .qs-agent-head > svg {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+  }
+  .qs-agent-title {
+    flex-shrink: 0;
+    max-width: 55%;
+    overflow: hidden;
+    color: var(--foreground);
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .qs-agent-meta {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .qs-agent-meta .qs-live {
+    display: inline-flex;
+  }
+  .qs-agent-meta .qs-live-lit {
+    color: var(--foreground);
+  }
+  .qs-agent[data-status='working'] .qs-agent-mark,
+  .qs-side-subs [data-status='working'] svg:last-child {
+    color: var(--blue);
+    animation: turn 1s linear infinite;
+  }
+  .qs-agent[data-status='done'] .qs-agent-mark,
+  .qs-side-subs [data-status='done'] svg:last-child {
+    color: var(--moss);
+  }
+  .qs-agent[data-status='failed'] .qs-agent-mark,
+  .qs-agent[data-status='stopped'] .qs-agent-mark {
+    color: var(--clay);
+  }
+  .qs-agent-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin: 2px 0 8px 11px;
+    padding: 2px 0 2px 16px;
+    border-left: 1px solid var(--border);
+  }
+  .qs-agent-body .qs-log {
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+  }
+  .qs-agent-asked,
+  .qs-agent-report,
+  .qs-agent-none {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--muted-foreground);
+    overflow-wrap: anywhere;
+  }
+  .qs-agent-asked summary {
+    width: fit-content;
+    cursor: pointer;
+    user-select: none;
+  }
+  .qs-agent-asked p,
+  .qs-agent-report p {
+    white-space: pre-wrap;
+  }
+  .qs-agent-report {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--raised) 45%, var(--background));
+    color: var(--foreground);
+  }
+  .qs-agent-report b {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  /* What it used, under the title. */
+  .qs-used {
+    width: fit-content;
+    margin: -6px 0 12px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+
+  /* Who is on the job, beside the thread when there's room for it. */
+  .qs {
+    container: qs / inline-size;
+  }
+  .qs-side {
+    display: none;
+  }
+  /* The thread and the column sit together in the middle, and the box you write in lines up with the thread. */
+  @container qs (min-width: 1010px) {
+    .qs-side {
+      position: sticky;
+      top: 22px;
+      display: block;
+      float: right;
+      width: 204px;
+      margin: 22px max(14px, calc((100% - 984px) / 2)) 0 0;
+      font-size: 13px;
+    }
+    .qs:has(.qs-side) :is(.qs-col, .qs-dock) {
+      margin-left: max(0px, calc((100% - 984px) / 2));
+    }
+  }
+  .qs-side h2 {
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .qs-side > ul {
+    display: grid;
+    gap: 12px;
+  }
+  .qs-side-who {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .qs-side-who b {
+    font-weight: 500;
+  }
+  .qs-side-who span {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .qs-side-how {
+    padding-left: 20px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  .qs-side [data-state='working'] > .qs-side-how {
+    color: var(--blue);
+  }
+  .qs-side-subs {
+    display: grid;
+    gap: 1px;
+    margin: 4px 0 0 6px;
+    padding-left: 10px;
+    border-left: 1px solid var(--border);
+  }
+  .qs-side-subs button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 26px;
+    padding: 0 4px;
+    border-radius: 6px;
+    color: var(--muted-foreground);
+    text-align: left;
+  }
+  .qs-side-subs button span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .qs-side-subs svg {
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+  }
+  @media (hover: hover) {
+    .qs-side-subs button:hover {
+      background: var(--accent);
+      color: var(--foreground);
+    }
+  }
+  .qs .founds,
+  .qs .run-shots {
+    margin-top: 14px;
   }
 
   /* The band of light. The lit copy stays still while the window it shows through slides across. */

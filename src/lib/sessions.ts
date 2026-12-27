@@ -1,6 +1,19 @@
 import { toast } from 'sonner'
 import { desktop } from './desktop'
-import { attempt, getRuns, knowRun, lastSetup, onRunNews, pickCode, usualJobs, type Access, type Doing, type Job, type Run } from './runs'
+import {
+  attempt,
+  getRuns,
+  knowRun,
+  lastSetup,
+  onRunNews,
+  pickCode,
+  usualJobs,
+  type Access,
+  type Job,
+  type LogLine,
+  type Role,
+  type Run,
+} from './runs'
 import type { Tone } from './status'
 import { getState, update } from './store'
 
@@ -119,14 +132,57 @@ export async function startQuick(goal: string, job: Job, access: Access, team = 
 }
 
 /* ---- A session as a thread: what was said, with each stretch of work folded between ---- */
-export type Entry = Doing & { at: number }
+/** One thing it did, from start to finish. Without a `state` it's still going, or was cut off. */
+export type Entry = {
+  key: string
+  at: number
+  kind: NonNullable<LogLine['kind']>
+  text: string
+  id?: string
+  by?: string
+  role?: Role
+  state?: LogLine['end']
+  ended?: number
+  out?: string
+}
 export type Row =
   | { kind: 'me' | 'session'; key: string; text: string }
-  | { kind: 'work'; key: string; at: number; ended?: number; live: boolean; entries: Entry[] }
+  /** Something an agent said along the way. */
+  | { kind: 'aside'; key: string; text: string; role?: Role }
+  /** `first` is the one that carries the turn's timer. */
+  | { kind: 'work'; key: string; at: number; ended?: number; live: boolean; first: boolean; entries: Entry[] }
+
+const folded = new WeakMap<LogLine[], Entry[]>()
+/** The log with each thing's ending joined to its start. */
+export function entriesOf(log: LogLine[] = []): Entry[] {
+  const had = folded.get(log)
+  if (had) return had
+  const entries: Entry[] = []
+  const byId = new Map<string, Entry>()
+  log.forEach((l, i) => {
+    if (l.kind) {
+      const e: Entry = { key: l.id ?? `${l.at}-${i}`, at: l.at, kind: l.kind, text: l.text ?? '', id: l.id, by: l.by, role: l.role }
+      entries.push(e)
+      if (l.id) byId.set(l.id, e)
+    } else if (l.id && l.end) {
+      const e = byId.get(l.id)
+      if (e) Object.assign(e, { state: l.end, ended: l.at, out: l.out })
+    }
+  })
+  folded.set(log, entries)
+  return entries
+}
+/** What each subagent did, by its id. */
+export function workOf(entries: Entry[]) {
+  const kids = new Map<string, Entry[]>()
+  for (const e of entries) if (e.by) kids.set(e.by, [...(kids.get(e.by) ?? []), e])
+  return kids
+}
 
 export function threadOf(run: Run): Row[] {
   const talk = run.talk ?? []
-  const log = run.log ?? []
+  // What a subagent did is shown under the subagent.
+  const log = entriesOf(run.log).filter((e) => !e.by)
   // Sessions from before turns were kept have one, as long as the session.
   const turns = run.turns?.length ? run.turns : [{ at: run.started, ended: run.ended }]
   const rows: Row[] = []
@@ -142,8 +198,36 @@ export function threadOf(run: Run): Row[] {
     const lead = said.filter((m) => m.from === 'me' && m.at <= first)
     const say = (m: (typeof said)[number]) => rows.push({ kind: m.from, key: `${m.from}-${m.at}-${rows.length}`, text: m.text })
     lead.forEach(say)
-    if (entries.length || live || turn.ended)
-      rows.push({ kind: 'work', key: `work-${turn.at}`, at: turn.at, ended: turn.ended, live, entries })
+    // The work comes in stretches, with what it said along the way between them.
+    const stretches: Row[] = []
+    let open: Entry[] | null = null
+    const work = (list: Entry[]) =>
+      stretches.push({
+        kind: 'work',
+        key: `work-${turn.at}-${stretches.length}`,
+        at: turn.at,
+        ended: turn.ended,
+        live: false,
+        first: false,
+        entries: list,
+      })
+    for (const e of entries) {
+      if (e.kind !== 'said') {
+        if (!open) work((open = []))
+        open.push(e)
+      } else {
+        open = null
+        stretches.push({ kind: 'aside', key: `aside-${e.key}`, text: e.text, role: e.role })
+      }
+    }
+    const works = stretches.filter((r) => r.kind === 'work')
+    // While it works there's always a stretch at the end, to say what it's doing now.
+    if ((live && stretches.at(-1)?.kind !== 'work') || (!works.length && turn.ended)) work([])
+    const all = stretches.filter((r) => r.kind === 'work')
+    if (all[0]) all[0].first = true
+    const last = all.at(-1)
+    if (last) last.live = live
+    rows.push(...stretches)
     said.filter((m) => !lead.includes(m)).forEach(say)
   })
   return rows
@@ -157,22 +241,54 @@ export function elapsed(ms: number) {
   return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`
 }
 
-const VERB: Record<Doing['kind'], string> = { command: 'Running', edit: 'Editing', read: 'Reading', look: 'Looking at', note: '' }
-const DID: Record<Doing['kind'], string> = { command: 'Ran', edit: 'Edited', read: 'Read', look: 'Looked at', note: '' }
+type Did = Exclude<Entry['kind'], 'said' | 'agent'>
+const VERB: Record<Did, string> = {
+  command: 'Running',
+  edit: 'Editing',
+  read: 'Reading',
+  look: 'Looking at',
+  find: 'Looking for',
+  tool: 'Using',
+  note: '',
+}
+const DID: Record<Did, string> = {
+  command: 'Ran',
+  edit: 'Edited',
+  read: 'Read',
+  look: 'Looked at',
+  find: 'Looked for',
+  tool: 'Used',
+  note: '',
+}
 /** One thing it did, said as it's happening or once it has. */
-export const entryWords = (e: Doing, now = false) => ({ verb: (now ? VERB : DID)[e.kind], text: e.text })
+export const entryWords = (e: { kind: Entry['kind']; text: string }, now = false) => ({
+  verb: e.kind === 'said' || e.kind === 'agent' ? '' : (now ? VERB : DID)[e.kind],
+  text: e.text,
+})
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-/** A turn's work in a few lines: how many files it read and changed, and what it ran. */
-export function summaryOf(entries: Entry[]): Doing[] {
-  const of = (kind: Doing['kind']) => entries.filter((e) => e.kind === kind)
-  const files = (kind: Doing['kind']) => new Set(of(kind).map((e) => e.text)).size
-  const lines: Doing[] = []
-  const add = (kind: Doing['kind'], n: number, did: string, one: string, many: string) =>
+/** A stretch of work in a few lines: how many files it read and changed, and what it ran. */
+export function summaryOf(entries: Entry[]): { kind: Did; text: string }[] {
+  const of = (kind: Did) => entries.filter((e) => e.kind === kind)
+  const files = (kind: Did) => new Set(of(kind).map((e) => e.text)).size
+  const lines: { kind: Did; text: string }[] = []
+  const add = (kind: Did, n: number, did: string, one: string, many: string) =>
     n && lines.push({ kind, text: `${did} ${count(n, one, many)}` })
   add('read', files('read'), 'Read', 'file', 'files')
+  add('find', of('find').length, 'Searched', 'time', 'times')
   add('edit', files('edit'), 'Edited', 'file', 'files')
   add('command', of('command').length, 'Ran', 'command', 'commands')
   add('look', of('look').length, 'Looked at', 'page', 'pages')
+  add('tool', of('tool').length, 'Used', 'tool', 'tools')
+  const not = entries.filter((e) => e.state === 'denied').length
+  if (not) lines.push({ kind: 'command', text: `${count(not, 'command', 'commands')} not allowed` })
   return lines
+}
+/** 950, then 12k, then 1.2m. */
+export const tokens = (n: number) => (n < 1000 ? `${n}` : n < 999_500 ? `${Math.round(n / 1000)}k` : `${(n / 1_000_000).toFixed(1)}m`)
+/** Everything a session's agents used, added up. */
+export function usedBy(run: Run) {
+  const all = Object.values(run.usage ?? {})
+  const sum = (key: 'in' | 'cached' | 'out' | 'cost') => all.reduce((n, u) => n + (u?.[key] ?? 0), 0)
+  return all.length ? { in: sum('in'), cached: sum('cached'), out: sum('out'), cost: sum('cost') } : null
 }

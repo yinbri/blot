@@ -73,7 +73,40 @@ export type QuickAsk = {
   check?: string
   jobs: { write: Job; review?: Job; tests?: Job; final?: Job }
 }
-export type Doing = { kind: 'command' | 'edit' | 'read' | 'look' | 'note'; text: string }
+export type Doing = { kind: 'command' | 'edit' | 'read' | 'look' | 'note' | 'find' | 'tool'; text: string }
+/**
+ * One line of what a session did. A line with a `kind` is something starting; one with `end` and the same `id` is
+ * that thing finishing. Its own words are `said`, and a subagent it started is `agent`. `by` is the subagent that did it.
+ */
+export type LogLine = {
+  at: number
+  id?: string
+  kind?: Doing['kind'] | 'said' | 'agent'
+  text?: string
+  role?: Role
+  by?: string
+  end?: 'ok' | 'failed' | 'denied'
+  out?: string
+}
+/** A helper an agent started for part of its job. Codex's are `hidden`: it says they ran, and nothing more. */
+export type Subagent = {
+  id: string
+  role: Role
+  by?: string
+  at: number
+  ended?: number
+  status: 'working' | 'done' | 'failed' | 'stopped'
+  title?: string
+  type?: string
+  prompt?: string
+  result?: string
+  steps?: number
+  tokens?: number
+  background?: boolean
+  hidden?: boolean
+}
+/** Tokens read fresh, read again from its cache, and written, with the cost when the tool gives one. */
+export type Usage = { provider: string; in: number; cached: number; out: number; cost: number }
 export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'risky' | 'access' | 'jobs'> & {
   id: string
   /** Started without a plan, so it's nobody's step. */
@@ -85,7 +118,9 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   files: { path: string; added: number; removed: number }[]
   doing: Doing | null
   /** Everything it did, in order. Sessions from before this was kept have none. */
-  log?: (Doing & { at: number })[]
+  log?: LogLine[]
+  agents?: Subagent[]
+  usage?: Partial<Record<Role, Usage>>
   /** Each stretch of work, from when it started until it stopped. */
   turns?: { at: number; ended?: number }[]
   asking: { kind: 'retry' | 'look' | 'rounds' | 'baseline' | 'command' | 'question'; role?: Role; text: string; output?: string } | null

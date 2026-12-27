@@ -1,16 +1,40 @@
-import { Brain, ChevronDown, ChevronRight, CircleDashed, Eye, Globe, SquarePen, SquareTerminal, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Doing, Run } from '@/lib/runs'
-import { elapsed, entryWords, summaryOf, threadOf, type Entry, type Row } from '@/lib/sessions'
+import {
+  Bot,
+  Brain,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleDashed,
+  Eye,
+  Globe,
+  LoaderCircle,
+  Search,
+  SquarePen,
+  SquareTerminal,
+  Wrench,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Role, Run, Subagent } from '@/lib/runs'
+import { elapsed, entriesOf, entryWords, summaryOf, threadOf, tokens, workOf, type Entry, type Row } from '@/lib/sessions'
 
 /*
  * How a session reads while it works and after: the "Working for" timer, the line of light across what it's doing now,
- * and the work log folded under each turn. Ported from T3 Code's chat timeline (apps/web/src/components/chat:
- * TimelineWorkGroupRows, TimelineRowParts, WorkLog), MIT, and rewritten for Blot's sessions and plain CSS.
- * See docs/credits.md.
+ * the work log folded under each turn, and a row for each subagent that opens onto what it did. Ported from T3 Code's
+ * chat timeline (apps/web/src/components/chat: TimelineWorkGroupRows, TimelineRowParts, WorkLog, ProviderSubagentBar,
+ * SubagentTooltipContent), MIT, and rewritten for Blot's sessions and plain CSS. See docs/credits.md.
  */
 
-const ICON: Record<Doing['kind'], LucideIcon> = { read: Eye, edit: SquarePen, command: SquareTerminal, look: Globe, note: CircleDashed }
+const ICON: Record<Exclude<Entry['kind'], 'said' | 'agent'>, LucideIcon> = {
+  read: Eye,
+  edit: SquarePen,
+  command: SquareTerminal,
+  look: Globe,
+  find: Search,
+  tool: Wrench,
+  note: CircleDashed,
+}
 
 /** Counts up once a second by writing its own text, so the thread around it isn't drawn again. */
 function WorkingTimer({ at }: { at: number }) {
@@ -38,19 +62,19 @@ function Shimmer({ children }: { children: ReactNode }) {
   )
 }
 
-function Line({ kind, children, lit }: { kind: Doing['kind'] | 'think'; children: ReactNode; lit?: boolean }) {
-  const Icon = kind === 'think' ? Brain : ICON[kind]
+function Line({ Icon, children, lit, note }: { Icon: LucideIcon; children: ReactNode; lit?: boolean; note?: string }) {
   const row = (
     <span className="qs-line">
       <span className="qs-line-icon">
         <Icon />
       </span>
       <span className="qs-line-label">{children}</span>
+      {note && <span className="qs-line-note">{note}</span>}
     </span>
   )
-  return <li>{lit ? <Shimmer>{row}</Shimmer> : row}</li>
+  return lit ? <Shimmer>{row}</Shimmer> : row
 }
-const words = (e: Doing, now = false) => {
+const words = (e: Pick<Entry, 'kind' | 'text'>, now = false) => {
   const { verb, text } = entryWords(e, now)
   return verb ? (
     <>
@@ -60,13 +84,115 @@ const words = (e: Doing, now = false) => {
     text
   )
 }
+const WHO: Partial<Record<Role, string>> = { write: 'Writer', tests: 'Tester', review: 'Reviewer', final: 'Reviewer' }
+const paragraphs = (text: string) => text.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)
+
+/** What a subagent was asked, what it did and what it reported, kept shut until you ask. */
+type Agents = { of: Map<string, Subagent>; work: Map<string, Entry[]>; open: Set<string>; toggle: (id: string) => void; live: boolean }
+
+/** One thing it did. A command that printed something, or was turned away, opens to show it. */
+function Did({ e, running, agents }: { e: Entry; running: boolean; agents: Agents }) {
+  const [shown, setShown] = useState(false)
+  if (e.kind === 'agent') return <AgentRow e={e} agents={agents} />
+  if (e.kind === 'said') return <li className="qs-aside">{paragraphs(e.text)}</li>
+  const note = e.state === 'denied' ? 'not allowed' : e.state === 'failed' ? 'failed' : undefined
+  const line = (
+    <Line Icon={ICON[e.kind]} lit={running} note={note}>
+      {words(e, running)}
+    </Line>
+  )
+  return (
+    <li data-state={e.state}>
+      {e.out ? (
+        <button className="qs-line-more" aria-expanded={shown} onClick={() => setShown(!shown)}>
+          {line}
+        </button>
+      ) : (
+        line
+      )}
+      {shown && <pre className="qs-out">{e.out}</pre>}
+    </li>
+  )
+}
+
+const MARK = { working: LoaderCircle, done: Check, failed: X, stopped: X } as const
+function AgentRow({ e, agents }: { e: Entry; agents: Agents }) {
+  const agent = agents.of.get(e.id ?? '')
+  const kids = agents.work.get(e.id ?? '') ?? []
+  const open = agents.open.has(e.id ?? '')
+  // Once the session has stopped, nothing in it is still working, whatever was last heard.
+  const status = agent?.status === 'working' && !agents.live ? 'stopped' : (agent?.status ?? (e.state ? 'done' : 'working'))
+  const Mark = MARK[status]
+  const Chevron = open ? ChevronDown : ChevronRight
+  const now = status === 'working' ? kids.findLast((k) => k.kind !== 'said' && k.kind !== 'agent' && !k.state) : undefined
+  const steps = agent?.steps ?? kids.filter((k) => k.kind !== 'said').length
+  const meta = [
+    steps ? `${steps} ${steps === 1 ? 'step' : 'steps'}` : '',
+    agent?.tokens ? `${tokens(agent.tokens)} tokens` : '',
+    agent?.ended ? elapsed(agent.ended - agent.at) : '',
+  ].filter(Boolean)
+  return (
+    <li className="qs-agent" id={`agent-${e.id}`} data-status={status}>
+      <button
+        className="qs-agent-head"
+        aria-expanded={open}
+        title={agent?.prompt?.slice(0, 400)}
+        onClick={() => e.id && agents.toggle(e.id)}
+      >
+        <span className="qs-line-icon">
+          <Bot />
+        </span>
+        <span className="qs-agent-title">{agent?.title ?? e.text}</span>
+        <span className="qs-agent-meta">
+          {now ? <Shimmer>{words(now, true)}</Shimmer> : status === 'working' ? <Shimmer>Working</Shimmer> : meta.join(' · ')}
+        </span>
+        <Mark className="qs-agent-mark" aria-label={status} />
+        <Chevron />
+      </button>
+      {open && (
+        <div className="qs-agent-body">
+          {agent?.prompt && (
+            <details className="qs-agent-asked">
+              <summary>What it was asked</summary>
+              {paragraphs(agent.prompt)}
+            </details>
+          )}
+          {agent?.hidden && <p className="qs-agent-none">Codex says when a subagent starts and finishes, but not what it does.</p>}
+          {kids.length > 0 && (
+            <ul className="qs-log" data-open aria-label="What it did">
+              {kids
+                // Its last words are its report, shown below.
+                .filter((k, i) => !(agent?.result && k.kind === 'said' && i === kids.length - 1))
+                .map((k) => (
+                  <Did key={k.key} e={k} running={status === 'working' && !k.state && k.kind !== 'said'} agents={agents} />
+                ))}
+            </ul>
+          )}
+          {agent?.result && (
+            <div className="qs-agent-report">
+              <b>What it reported</b>
+              {paragraphs(agent.result)}
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
 
 /** One stretch of work: how long it took, and what it did, folded to a few lines until you open it. */
-function Work({ row, doing, waiting }: { row: Extract<Row, { kind: 'work' }>; doing: Doing | null; waiting: boolean }) {
+function Work({ row, run, agents }: { row: Extract<Row, { kind: 'work' }>; run: Run; agents: Agents }) {
   const [open, setOpen] = useState(false)
+  const waiting = run.status === 'asking'
   const now = row.live && !waiting
-  // The last thing in the log is what it's doing, while it's still doing it.
-  const done: Entry[] = now && doing ? row.entries.slice(0, -1) : row.entries
+  // Still going: it has started and not finished. Lines from before endings were kept go by what the session says it's doing.
+  const last = row.entries.at(-1)
+  const running = (e: Entry) =>
+    now && e.kind !== 'agent' && (e.id ? !e.state : e === last && !!run.doing && run.doing.text === e.text && run.doing.kind === e.kind)
+  const done = row.entries.filter((e) => e.kind !== 'agent' && !running(e))
+  const going = row.entries.filter(running)
+  const helpers = row.entries.filter((e) => e.kind === 'agent')
+  const busy = helpers.some((e) => agents.of.get(e.id ?? '')?.status === 'working')
   const Chevron = open ? ChevronDown : ChevronRight
   const label = row.live ? (
     <>
@@ -77,60 +203,77 @@ function Work({ row, doing, waiting }: { row: Extract<Row, { kind: 'work' }>; do
   ) : (
     'Worked'
   )
+  // Later stretches of the same turn have no timer of their own: just a way to open them.
+  const head = row.first ? label : open ? 'Hide the steps' : 'Show the steps'
   return (
-    <section className="qs-work" data-live={now || undefined} aria-live="off">
-      <div className="qs-work-head">
-        {done.length ? (
-          <button aria-expanded={open} onClick={() => setOpen(!open)}>
-            <span>{label}</span> <Chevron />
-          </button>
-        ) : (
-          <span>{label}</span>
-        )}
-      </div>
+    <section className="qs-work" data-live={now || undefined} data-more={!row.first || undefined} aria-live="off">
+      {(row.first || done.length > 0) && (
+        <div className="qs-work-head">
+          {done.length ? (
+            <button aria-expanded={open} onClick={() => setOpen(!open)}>
+              <span>{head}</span> <Chevron />
+            </button>
+          ) : (
+            <span>{head}</span>
+          )}
+        </div>
+      )}
       <ul className="qs-log" data-open={open || undefined} aria-label={open ? 'Everything it did' : 'What it did'}>
         {open
-          ? done.map((e, i) => (
-              <Line key={i} kind={e.kind}>
-                {words(e)}
+          ? row.entries.map((e) => <Did key={e.key} e={e} running={running(e)} agents={agents} />)
+          : [
+              ...summaryOf(done).map((e) => (
+                <li key={e.text}>
+                  <Line Icon={ICON[e.kind]}>{e.text}</Line>
+                </li>
+              )),
+              ...helpers.map((e) => <Did key={e.key} e={e} running={false} agents={agents} />),
+              ...going.map((e) => <Did key={e.key} e={e} running agents={agents} />),
+            ]}
+        {now && !going.length && !busy && (
+          <li>
+            {/* Blot's own work, such as running your check, has no ending to wait for. */}
+            {run.doing && !last?.id && last?.text !== run.doing.text ? (
+              <Line Icon={ICON[run.doing.kind]} lit>
+                {words(run.doing, true)}
               </Line>
-            ))
-          : summaryOf(done).map((e) => (
-              <Line key={e.kind} kind={e.kind}>
-                {e.text}
+            ) : (
+              <Line Icon={Brain} lit>
+                Thinking
               </Line>
-            ))}
-        {now &&
-          (doing ? (
-            <Line kind={doing.kind} lit>
-              {words(doing, true)}
-            </Line>
-          ) : (
-            <Line kind="think" lit>
-              Thinking
-            </Line>
-          ))}
+            )}
+          </li>
+        )}
       </ul>
     </section>
   )
 }
 
-/** Everything said in a session, in order, with the work between. */
-export function Thread({ run }: { run: Run }) {
+/** Everything said in a session, in order, with the work between. `open` is which subagents are showing their work. */
+export function Thread({ run, open, onToggle }: { run: Run; open: Set<string>; onToggle: (id: string) => void }) {
+  const live = run.status === 'running' || run.status === 'asking'
+  const agents = useMemo<Agents>(
+    () => ({ of: new Map((run.agents ?? []).map((a) => [a.id, a])), work: workOf(entriesOf(run.log)), open, toggle: onToggle, live }),
+    [run.agents, run.log, open, onToggle, live],
+  )
   return (
     <div className="qs-thread" aria-live="polite">
       {threadOf(run).map((row) =>
         row.kind === 'work' ? (
-          <Work key={row.key} row={row} doing={run.doing} waiting={run.status === 'asking'} />
+          <Work key={row.key} row={row} run={run} agents={agents} />
         ) : row.kind === 'me' ? (
           <div key={row.key} className="qs-me">
             <p>{row.text}</p>
           </div>
+        ) : row.kind === 'aside' ? (
+          <div key={row.key} className="qs-said qs-aside">
+            {/* With more than one agent on it, who is speaking. */}
+            {run.kind !== 'small' && row.role && WHO[row.role] && <b>{WHO[row.role]}</b>}
+            {paragraphs(row.text)}
+          </div>
         ) : (
           <div key={row.key} className="qs-said">
-            {row.text.split(/\n+/).map((p, i) => (
-              <p key={i}>{p}</p>
-            ))}
+            {paragraphs(row.text)}
           </div>
         ),
       )}

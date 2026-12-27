@@ -1,23 +1,37 @@
-import { CircleAlert, GitMerge, Maximize2, Plus, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Bot, Check, CircleAlert, GitMerge, LoaderCircle, Maximize2, Plus, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Brand } from '@/components/Brand'
 import { toast } from 'sonner'
 import { ChangesDialog } from '@/components/run/dialogs'
 import { JobMenu } from '@/components/run/menus'
-import { Stages } from '@/components/run/RunPanel'
+import { PreparePull, Pull } from '@/components/run/Pull'
+import { Founds, Stages } from '@/components/run/RunPanel'
+import { Shots } from '@/components/run/Shots'
 import { SessionComposer } from '@/components/session/SessionComposer'
 import { Thread } from '@/components/session/Thread'
 import { Status } from '@/components/Status'
 import { Button } from '@/components/ui/button'
 import { desktop } from '@/lib/desktop'
-import { attempt, findAgents, useRuns, type Run } from '@/lib/runs'
-import { isLive, openQuick, quickStatus, showQuick } from '@/lib/sessions'
+import { attempt, findAgents, modelName, useRuns, type Job, type Role, type Run, type StageName } from '@/lib/runs'
+import { isLive, openQuick, quickStatus, showQuick, tokens, usedBy } from '@/lib/sessions'
 import { getState, update, useStore } from '@/lib/store'
 
-/** It has stopped for you: a change to look at, or an agent that fell over. A question is answered in the box below. */
+/** It has stopped for you: a change to look at, a choice to make, or an agent that fell over. A question is answered in the box below. */
 function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
   const asking = run.asking
   if (!asking || asking.kind === 'question') return null
-  const answer = (value: 'continue' | 'stop') => void attempt('That didn’t work', () => desktop!.run('answer', run.id, { value }))
+  const answer = (value: 'continue' | 'enough' | 'stop', job?: Job) =>
+    void attempt('That didn’t work', () => desktop!.run('answer', run.id, { value, ...(job && { job }) }))
+  // What each choice does, in its own words. The first is the way forward.
+  const choices: Record<Exclude<NonNullable<Run['asking']>['kind'], 'question'>, [yes: string, no?: string]> = {
+    retry: ['Try again'],
+    look: ['Looks good, carry on'],
+    rounds: ['Try one more round', 'Leave them'],
+    baseline: ['Carry on anyway'],
+    command: ['Run it', 'Skip it'],
+  }
+  const [yes, no] = choices[asking.kind]
+  const role = asking.role ?? 'write'
   return (
     <section className="qs-card qs-ask" role="group" aria-label="Waiting for you">
       <p>
@@ -26,20 +40,20 @@ function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
       {asking.output && <pre>{asking.output}</pre>}
       <div className="qs-card-foot">
         <Button size="sm" onClick={() => answer('continue')}>
-          {asking.kind === 'retry' ? 'Try again' : 'Carry on'}
+          {yes}
         </Button>
+        {no && (
+          <Button variant="outline" size="sm" onClick={() => answer('enough')}>
+            {no}
+          </Button>
+        )}
         {asking.kind === 'look' && (
           <Button variant="outline" size="sm" onClick={onRead}>
             Read the changes
           </Button>
         )}
         {asking.kind === 'retry' && (
-          <JobMenu
-            label="Try it with"
-            align="start"
-            job={run.jobs.write}
-            onChange={(job) => void attempt('That didn’t work', () => desktop!.run('answer', run.id, { value: 'continue', job }))}
-          />
+          <JobMenu label="Try it with" align="start" job={run.jobs[role] ?? run.jobs.write} onChange={(job) => answer('continue', job)} />
         )}
         <Button variant="ghost" size="sm" className="qs-end" onClick={() => answer('stop')}>
           Stop
@@ -49,9 +63,89 @@ function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
   )
 }
 
+const ROLES: [Role, string, StageName][] = [
+  ['write', 'Writer', 'write'],
+  ['tests', 'Tester', 'tests'],
+  ['review', 'Reviewer', 'review'],
+]
+const MARK = { working: LoaderCircle, done: Check, failed: X, stopped: X } as const
+/** Who is on the job: each agent, how far it is, what it used, and the subagents it started. */
+function Agents({ run, onOpen }: { run: Run; onOpen: (id: string) => void }) {
+  const known = useRuns((s) => s.agents)
+  const live = isLive(run)
+  const roles = ROLES.filter(([role]) =>
+    role === 'write' ? true : run.kind !== 'small' && (role !== 'tests' || (run.check && run.jobs.tests)),
+  )
+  const subs = run.agents ?? []
+  if (run.kind === 'small' && !subs.length) return null
+  return (
+    <aside className="qs-side" aria-label="Agents">
+      <h2>Agents</h2>
+      <ul>
+        {roles.map(([role, name, stage]) => {
+          const job = run.jobs[role] ?? run.jobs.write
+          const state = run.stages[stage]?.state
+          const used = run.usage?.[role]
+          return (
+            <li key={role} data-state={state === 'working' && live ? 'working' : state}>
+              <p className="qs-side-who">
+                <Brand id={job.provider} size={14} />
+                <b>{name}</b>
+                <span>{modelName(known, job)}</span>
+              </p>
+              <p className="qs-side-how">
+                {state === 'working' && live
+                  ? 'Working'
+                  : state === 'done'
+                    ? 'Done'
+                    : state === 'failed'
+                      ? 'Couldn’t finish'
+                      : state
+                        ? 'Stopped'
+                        : 'Waiting'}
+                {used && ` · ${tokens(used.in + used.out)} tokens`}
+              </p>
+              {subs.some((a) => a.role === role) && (
+                <ul className="qs-side-subs">
+                  {subs
+                    .filter((a) => a.role === role)
+                    .map((a) => {
+                      const status = a.status === 'working' && !live ? 'stopped' : a.status
+                      const Mark = MARK[status]
+                      return (
+                        <li key={a.id}>
+                          <button data-status={status} title={a.prompt?.slice(0, 400)} onClick={() => onOpen(a.id)}>
+                            <Bot /> <span>{a.title ?? 'Subagent'}</span> <Mark aria-label={status} />
+                          </button>
+                        </li>
+                      )
+                    })}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </aside>
+  )
+}
+
+/** What the whole session used. The cost is what the tool itself reports, when it reports one. */
+function Used({ run }: { run: Run }) {
+  const used = usedBy(run)
+  if (!used) return null
+  return (
+    <p className="qs-used" title={`${tokens(used.in)} read, ${tokens(used.cached)} read again from its cache, ${tokens(used.out)} written`}>
+      Used {tokens(used.in + used.out)} tokens
+      {used.cost > 0 && ` · $${used.cost.toFixed(2)} at list prices`}
+    </p>
+  )
+}
+
 /** What it changed, and the only way any of it reaches your code. */
 function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
   const [busy, setBusy] = useState(false)
+  const [preparing, setPreparing] = useState(false)
   if (!run.files.length) return null
   const added = run.files.reduce((n, f) => n + f.added, 0)
   const removed = run.files.reduce((n, f) => n + f.removed, 0)
@@ -86,7 +180,7 @@ function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
         {run.files.length > 12 && <li className="qs-more">and {run.files.length - 12} more</li>}
       </ul>
       <div className="qs-card-foot">
-        {run.status === 'ready' && (
+        {run.status === 'ready' && !run.pull?.url && (
           <Button size="sm" disabled={busy} onClick={() => void merge()}>
             <GitMerge /> Merge
           </Button>
@@ -94,7 +188,14 @@ function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
         <Button variant="outline" size="sm" onClick={onRead}>
           Read the changes
         </Button>
+        {run.status === 'ready' && !run.pull && !preparing && (
+          <Button variant="outline" size="sm" onClick={() => setPreparing(true)}>
+            <Brand id="github" /> Pull request
+          </Button>
+        )}
       </div>
+      {preparing && run.status === 'ready' && <PreparePull run={run} onDone={() => setPreparing(false)} />}
+      {!preparing && run.status === 'ready' && run.pull && <Pull key={run.pull.commit} run={run} onAgain={() => setPreparing(true)} />}
     </section>
   )
 }
@@ -153,9 +254,17 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
   const end = useRef<HTMLDivElement>(null)
   const marks = `${run.talk?.length} ${run.log?.length} ${run.status} ${run.files.length}`
   useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [marks])
+  // Which subagents are showing what they did.
+  const [open, setOpen] = useState(() => new Set<string>())
+  const toggle = useCallback((id: string) => setOpen((was) => new Set(was.has(id) ? [...was].filter((x) => x !== id) : [...was, id])), [])
+  const show = (id: string) => {
+    setOpen((was) => new Set([...was, id]))
+    requestAnimationFrame(() => document.getElementById(`agent-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+  }
   return (
     <div className="qs" data-beside={beside || undefined}>
       <div className="qs-scroll">
+        <Agents run={run} onOpen={show} />
         <div className="qs-col">
           <header className="qs-head">
             <h1>{run.title}</h1>
@@ -164,8 +273,11 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
             {beside && <PaneTools id={run.id} />}
           </header>
           {/* More than one agent: who has it now, and who is still to come. */}
+          <Used run={run} />
           {run.kind !== 'small' && <Stages run={run} />}
-          <Thread run={run} />
+          <Thread run={run} open={open} onToggle={toggle} />
+          <Shots run={run} />
+          <Founds run={run} />
           <NeedsYou run={run} onRead={() => setReading(true)} />
           {run.problem && !isLive(run) && (
             <p className="qs-problem">

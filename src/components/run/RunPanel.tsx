@@ -19,6 +19,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
+import { entryWords } from '@/lib/sessions'
 import { Brand, hasBrand } from '@/components/Brand'
 import { FolderIcon } from '@/components/icons'
 import { jobLook } from '@/components/run/jobs'
@@ -138,6 +139,35 @@ function Found({ f, who, by }: { f: Finding; who: string; by: string }) {
   )
 }
 
+/** What the reviewers found, and what became of each. */
+export function Founds({ run }: { run: Run }) {
+  const agents = useRuns((s) => s.agents)
+  if (!run.findings.length) return null
+  const maker = (role: Role) => ({
+    who: modelName(agents, run.jobs[role] ?? run.jobs.write),
+    by: (run.jobs[role] ?? run.jobs.write).provider,
+  })
+  const real = run.findings.filter((f) => f.state !== 'unproven')
+  const unproven = run.findings.filter((f) => f.state === 'unproven')
+  return (
+    <div className="founds">
+      {real.map((f) => (
+        <Found key={f.id} f={f} {...maker(f.by)} />
+      ))}
+      {unproven.length > 0 && (
+        <details className="found found-none">
+          <summary>
+            <BugOff /> <span>{unproven.length} ignored, no proof</span> <ChevronDown />
+          </summary>
+          {unproven.map((f) => (
+            <Found key={f.id} f={f} {...maker(f.by)} />
+          ))}
+        </details>
+      )}
+    </div>
+  )
+}
+
 export const OpenerIcon = ({ id }: { id: string }) =>
   id === 'files' ? <FolderIcon /> : id === 'terminal' ? <SquareTerminal /> : hasBrand(id) ? <Brand id={id} /> : <CodeXml />
 
@@ -165,7 +195,6 @@ export function RunPanel({
   }
   const who = (role: Role) => modelName(agents, run.jobs[role] ?? run.jobs.write)
   const by = (role: Role) => (run.jobs[role] ?? run.jobs.write).provider
-  const maker = (role: Role) => ({ who: who(role), by: by(role) })
   const [preparing, setPreparing] = useState(false)
   const answer = (value: 'continue' | 'enough' | 'stop') =>
     void attempt('That didn’t work', () => desktop!.run('answer', run.id, { value }))
@@ -180,8 +209,6 @@ export function RunPanel({
     await mergeRun(run)
     setBusy(false)
   }
-  const real = run.findings.filter((f) => f.state !== 'unproven')
-  const unproven = run.findings.filter((f) => f.state === 'unproven')
   const added = run.files.reduce((n, f) => n + f.added, 0)
   const removed = run.files.reduce((n, f) => n + f.removed, 0)
   const drafting = run.status === 'running' && run.stages.pull?.state === 'working'
@@ -311,8 +338,7 @@ export function RunPanel({
 
       {run.doing && (
         <p className="doing">
-          {{ command: 'Running', edit: 'Editing', read: 'Reading', look: 'Looking at', note: '' }[run.doing.kind]}{' '}
-          {run.doing.kind === 'note' ? run.doing.text : <code>{run.doing.text}</code>}
+          {entryWords(run.doing, true).verb} {run.doing.kind === 'note' ? run.doing.text : <code>{run.doing.text}</code>}
         </p>
       )}
       {run.problem && (
@@ -334,23 +360,7 @@ export function RunPanel({
 
       <Shots run={run} />
 
-      {run.findings.length > 0 && (
-        <div className="founds">
-          {real.map((f) => (
-            <Found key={f.id} f={f} {...maker(f.by)} />
-          ))}
-          {unproven.length > 0 && (
-            <details className="found found-none">
-              <summary>
-                <BugOff /> <span>{unproven.length} ignored, no proof</span> <ChevronDown />
-              </summary>
-              {unproven.map((f) => (
-                <Found key={f.id} f={f} {...maker(f.by)} />
-              ))}
-            </details>
-          )}
-        </div>
-      )}
+      <Founds run={run} />
       {run.notes.length > 0 && (
         <ul className="run-notes">
           {run.notes.map((n) => (

@@ -41,10 +41,10 @@ import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
 import { useRuns } from '@/lib/runs'
 import { useWorkStatus } from '@/lib/status'
-import { besideQuick, openQuick, quickRuns, quickStatus } from '@/lib/sessions'
+import { besideQuick, isLive, openQuick, quickRuns, quickStatus } from '@/lib/sessions'
 import { openSpace, spaceOf, type Space } from '@/lib/spaces'
 import { Blot } from '@/components/blot/Blot'
-import { Columns2 } from 'lucide-react'
+import { Bot, Columns2 } from 'lucide-react'
 import { Arrows } from '@/components/Arrows'
 import { Status } from '@/components/Status'
 import {
@@ -312,6 +312,21 @@ function Sessions() {
                 </button>
               </div>
             </div>
+            {/* Who it has working for it right now. */}
+            {isLive(r) && r.agents?.some((a) => a.status === 'working') && (
+              <ul className="nav-subs" aria-label={`Subagents of ${r.title}`}>
+                {r.agents
+                  .filter((a) => a.status === 'working')
+                  .slice(0, 4)
+                  .map((a) => (
+                    <li key={a.id}>
+                      <button className="nav-item nav-sub" title={a.title} onClick={(e) => visit(e, () => openQuick(r.id))}>
+                        <Bot /> <span>{a.title ?? 'Subagent'}</span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>

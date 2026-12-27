@@ -117,7 +117,10 @@ If your code is on GitHub, a finished step also has a **Pull request** button. A
 ### What agents can reach
 
 - Agents can only write in their copy, with no internet. On a Mac they also can't read places like `~/.ssh`, your Chrome data or your keychain. They can still read other files on your computer.
-- Claude and Codex have one tool from Blot (Gemini doesn't yet): a screenshot of a web page. It can open the agent's own page on your computer, or a link that's written in the step, and nothing else. What it saw is shown in the session.
+- Claude and Codex have two tools from Blot (Gemini doesn't yet), and what they saw is shown in the session:
+  - **A screenshot** of a web page: the agent's own page on your computer, or a link that's written in the step, and nothing else.
+  - **A browser** for its own page. It gives the command that serves the page, and Blot keeps that running in a window you never see. The agent can then look, click, type, press keys, scroll and read the page and its console errors, change the code, and look again. Blot picks the port, so two sessions never clash. The page can't reach the internet, and the window can't leave that one port. When the agent's turn ends, the page and the command are stopped.
+- On Windows the browser only works in a session with full access, because without it agents there can't run commands at all.
 - Your own Claude and Codex settings, plugins, skills and tools aren't loaded for these jobs.
 - An agent may hand part of its job to subagents (Claude needs Claude Code 2.1.211 or newer). They work in the same copy under the same limits. For Claude's, the session shows what each was asked, what it did and what it reported. Codex only says that a subagent started and finished.
 - **Full access** lifts those limits for the writer. It's never remembered from one step to the next.

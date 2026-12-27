@@ -5,7 +5,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import os from 'node:os'
 import { shells, start, status } from './agents.mjs'
 import { Camera } from './camera.mjs'
-import { Eyes, looker } from './eyes.mjs'
+import { browser, Eyes, looker } from './eyes.mjs'
+import { Outside } from './outside.mjs'
+import { randomUUID } from 'node:crypto'
 import { fromBrowser, Project } from './files.mjs'
 import { readLink } from './links.mjs'
 import { Mobbin } from './mobbin.mjs'
@@ -131,7 +133,21 @@ async function importCopy() {
 
 /* ---- Code and agents ---- */
 const camera = new Camera()
-const eyes = new Eyes(looker({ camera }))
+const eyes = new Eyes(looker({ camera }), browser({ camera }))
+// What your own Claude Code or Codex asks to change from outside. The page makes each change; this only passes it on.
+const asked = new Map()
+const outside = new Outside({
+  project: () => settings.dir,
+  seen: (who) => win?.webContents.send('outside', { seen: who }),
+  change: (action, args, who) =>
+    new Promise((ok, no) => {
+      if (!win || win.isDestroyed()) return no(new Error('Blot has no window open, so nothing was changed'))
+      const id = randomUUID()
+      const timer = setTimeout(() => (asked.delete(id), no(new Error('Blot didn’t make the change in time. Nothing was changed'))), 10_000)
+      asked.set(id, { ok, no, timer })
+      win.webContents.send('outside', { change: { id, action, args, who } })
+    }),
+})
 const runs = new Runs({
   eyes,
   home:
@@ -247,12 +263,23 @@ const PLACES = [
 ]
 const openers = () =>
   [...EDITORS.filter(([id]) => app.getApplicationNameForProtocol(`${id}://`)), ...PLACES].map(([id, name]) => ({ id, name }))
-async function openIn(id, dir) {
+async function openIn(id, dir, command = '') {
   const editor = EDITORS.find(([e]) => e === id)
   // Links use forward slashes, with one before a Windows drive letter.
   if (editor) return shell.openExternal(encodeURI(editor[2](dir.replaceAll('\\', '/').replace(/^(?!\/)/, '/'))))
   if (id === 'terminal') {
-    const { code: failed } = mac ? await start('/usr/bin/open', ['-a', 'Terminal', dir]) : await start('wt.exe', ['-d', dir])
+    // With a command, the terminal starts in the folder and runs it, and stays open afterwards.
+    const text = (s) => `"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
+    const { code: failed } = mac
+      ? command
+        ? await start('/usr/bin/osascript', [
+            '-e',
+            `tell application "Terminal" to do script "cd " & quoted form of ${text(dir)} & ${text(` && ${command}`)}`,
+            '-e',
+            'tell application "Terminal" to activate',
+          ])
+        : await start('/usr/bin/open', ['-a', 'Terminal', dir])
+      : await start('wt.exe', ['-d', dir, ...(command ? ['cmd', '/k', command] : [])])
     if (failed) throw new Error('Terminal couldn’t be opened')
   } else await shell.openPath(dir)
 }
@@ -309,7 +336,34 @@ function listen() {
   handle('agents', status)
   handle('code', (pick) => (pick === true ? pickCode() : typeof pick === 'string' ? chooseCode(pick) : code()))
   handle('branches', () => runs.branches(settings.code[settings.dir]))
+  handle('outside-done', (id, result) => {
+    const waiting = asked.get(id)
+    if (!waiting) return
+    asked.delete(id)
+    clearTimeout(waiting.timer)
+    if (result?.problem) waiting.no(new Error(String(result.problem)))
+    else waiting.ok(String(result?.done ?? 'Done'))
+  })
   handle('openers', openers)
+  // The command that lets your own Claude Code or Codex read this project's notes. Blot never runs it or
+  // touches their settings: you paste it yourself, and their own `mcp remove` takes it out again.
+  handle('connect', () => {
+    if (!settings.dir) throw new Error('Open a project first')
+    const q = (s) => `"${String(s).replaceAll('"', '\\"')}"`
+    const name = `blot-${
+      path
+        .basename(settings.dir)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'notes'
+    }`
+    const run = `-- ${q(process.execPath)} ${q(path.join(app.getAppPath(), 'desktop', 'mcp.mjs'))} ${q(settings.dir)}`
+    return {
+      name,
+      claude: `claude mcp add ${name} --scope user -e ELECTRON_RUN_AS_NODE=1 ${run}`,
+      codex: `codex mcp add ${name} --env ELECTRON_RUN_AS_NODE=1 ${run}`,
+    }
+  })
   handle('open-code', (id) => {
     const dir = settings.code[settings.dir]
     if (!dir || !existsSync(dir)) throw new Error('Pick a code folder first')
@@ -357,6 +411,10 @@ function listen() {
     if (action === 'pull-news') return runs.pullNews(project, id)
     if (action === 'bring') return runs.bring(project, id)
     if (action === 'open') return openIn(more, runs.place(project, id))
+    if (action === 'hand') {
+      const { dir, command } = runs.handOff(project, id)
+      return openIn('terminal', dir, command)
+    }
     throw new Error('Not allowed')
   })
   ipcMain.on('save-now', (event, token, changes) => {
@@ -510,7 +568,7 @@ else {
     leaving = true
     void runs.stopAll().finally(() => app.quit())
   })
-  app.on('will-quit', () => (noteAgent.stop(), lead.stop(), council.stop(), mobbin.cancel(), eyes.stop()))
+  app.on('will-quit', () => (noteAgent.stop(), lead.stop(), council.stop(), mobbin.cancel(), eyes.stop(), outside.stop()))
   app.on('window-all-closed', () => !mac && app.quit())
   void app.whenReady().then(() => {
     readSettings()
@@ -526,6 +584,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((_contents, permission, done) => done(allowed(permission)))
     session.defaultSession.setPermissionCheckHandler((_contents, permission) => allowed(permission))
     listen()
+    void outside.start().catch(() => {})
     buildMenu()
     createWindow()
     app.on('activate', () => !win && createWindow())

@@ -20,6 +20,7 @@ import StarterKit from '@tiptap/starter-kit'
 import { DocIcon } from '@/components/icons'
 import { Cut, Trace } from '@/lib/editor'
 import { openDoc, useStore } from '@/lib/store'
+import { Code } from './code'
 import { asInk } from './colors'
 import { PlanDocument } from './step'
 import { blockAt, duplicateBlock, moveBlock, toggleBlock } from './blocks'
@@ -116,11 +117,13 @@ export const extensions = (first: string) => [
   PlanDocument,
   StarterKit.configure({
     document: false,
+    codeBlock: false,
     heading: { levels: [1, 2, 3] },
     blockquote: false,
     link: { openOnClick: false, protocols: ['http', 'https'] },
     dropcursor: { color: 'var(--foreground)', width: 3 },
   }),
+  Code,
   Blockquote.extend({
     addInputRules() {
       return [wrappingInputRule({ find: /^\s*["“”]\s$/, type: this.type })]

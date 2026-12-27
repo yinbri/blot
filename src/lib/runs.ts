@@ -23,7 +23,7 @@ export type Pull = {
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 export type Job = { provider: string; model: string; effort: Effort }
 export type Kind = 'bug' | 'feature' | 'small'
-export type Access = 'ask' | 'auto' | 'full'
+export type Access = 'ask' | 'auto' | 'own' | 'full'
 export type Agent = { id: string; name: string; state: 'ready' | 'signed-out' | 'missing'; models: [string, string][] }
 export type Code = {
   dir?: string
@@ -155,6 +155,8 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   repo?: string
   /** Something else was merged after it started, so it was checked against code that has since moved on. */
   behind?: boolean
+  /** Carried on in the agent's own app, so what Blot proved may no longer be what's there. */
+  handed?: 'claude' | 'codex'
   /** It works in that folder itself, not a copy. Each turn that changed something can be taken back, newest first. */
   inplace?: boolean
   steps?: { from: string; to: string }[]
@@ -362,8 +364,8 @@ type Setup = {
 export const lastSetup = (): Setup => {
   try {
     const saved = JSON.parse(localStorage.getItem(LAST) ?? '{}') as Setup
-    // Full access is a choice for one step, never a habit.
-    return { ...saved, access: saved.access === 'full' ? 'auto' : saved.access }
+    // Full access, or your own setup, is a choice for one step, never a habit.
+    return { ...saved, access: saved.access === 'full' || saved.access === 'own' ? 'auto' : saved.access }
   } catch {
     return {}
   }

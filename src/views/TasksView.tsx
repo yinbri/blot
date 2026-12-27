@@ -124,6 +124,11 @@ function Row({ task }: { task: Task }) {
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
       <Marks task={task} />
+      {task.by && (
+        <em className="by" title={`Added by ${task.by}, from outside Blot`}>
+          {task.by}
+        </em>
+      )}
       {task.source && <SourceLink source={task.source} />}
     </motion.li>
   )

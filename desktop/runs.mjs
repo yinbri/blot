@@ -7,7 +7,7 @@ import { reportOf, Run, savePictures, shotFile } from './loop.mjs'
 import { createPull, pullState } from './pulls.mjs'
 
 const KINDS = ['bug', 'feature', 'small']
-const ACCESS = ['ask', 'auto', 'full']
+const ACCESS = ['ask', 'auto', 'own', 'full']
 const OVER = ['ready', 'stopped', 'failed', 'merged', 'discarded']
 const MOST_TRIES = 3
 const words = (x, most) => (typeof x === 'string' ? x : '').replaceAll('\0', '').trim().slice(0, most)
@@ -257,6 +257,16 @@ export class Runs {
     this.onChange(project, state, from)
   }
   #folder = (id) => path.join(this.home, 'copies', id)
+  /**
+   * A session carried on in the agent's own program may have changes there that nobody saved.
+   * They're saved onto its branch first, so merging or pushing never leaves your work behind.
+   */
+  async #carried(state) {
+    const { copies, inside = '', brought = [] } = state.saved ?? {}
+    if (!state.handed || state.inplace || !copies?.write || !existsSync(copies.write.dir)) return
+    const all = Object.assign(this.#copies(state), { copies, inside, brought })
+    await all.commit('write', `Carried on in ${state.handed === 'claude' ? 'Claude Code' : 'Codex'}`)
+  }
   #copies = (state) => {
     const made = { repo: state.repo, folder: this.#folder(state.id), branch: state.branch }
     return state.inplace ? Object.assign(new InPlace(made), { tip: state.head ?? state.base, steps: state.steps ?? [] }) : new Copies(made)
@@ -435,6 +445,7 @@ export class Runs {
     const state = this.#finished(project, id)
     if (!state.pull?.url) throw new Error('There’s no pull request yet')
     const copies = this.#copies(state)
+    await this.#carried(state)
     const { remote, repo } = await copies.github(state.pull.base)
     if (repo !== state.pull.repo) throw new Error(`This code now lives at ${repo}`)
     await copies.push(remote)
@@ -532,6 +543,7 @@ export class Runs {
       if (others.length && sure !== true) throw new Error('Keeping this attempt removes the others. Say so first')
       if (others.some((r) => this.#live.has(r.id))) throw new Error('Another attempt is still working. Stop it or let it finish first')
       const copies = this.#copies(state)
+      await this.#carried(state)
       await copies.merge(state.on, state.title)
       await copies.remove({ branch: true })
       this.#keep(project, { ...state, status: 'merged' })
@@ -566,6 +578,25 @@ export class Runs {
     })
   }
   /** Where the changed code is, to open in an editor. */
+  /**
+   * What's needed to carry a session on in the agent's own app: where its files are, and the conversation to pick up.
+   * From then on Blot can't vouch for it, so the session says so.
+   */
+  handOff(project, id) {
+    const state = this.#get(project, id)
+    if (this.#live.has(id)) throw new Error('Stop it first, or wait until it has finished')
+    const top = this.place(project, id)
+    // The conversation is filed under the folder the agent worked in, which is the subfolder you picked.
+    const at = path.join(state.saved?.copies?.write?.dir ?? top, state.saved?.inside ?? '')
+    const dir = existsSync(at) ? at : top
+    const { provider } = state.jobs.write
+    const session = state.saved?.sessions?.write
+    // It goes on a command line, so it has to look like the ids these programs hand out.
+    if (!['claude', 'codex'].includes(provider) || typeof session !== 'string' || !/^[\w-]{6,80}$/.test(session))
+      throw new Error('There’s no conversation to pick up for this one. Open its folder instead')
+    this.#keep(project, { ...state, handed: provider })
+    return { dir, command: provider === 'claude' ? `claude --resume ${session}` : `codex resume ${session}` }
+  }
   place(project, id) {
     const state = this.#get(project, id)
     if (state.inplace) return state.repo

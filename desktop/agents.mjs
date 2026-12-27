@@ -5,6 +5,27 @@ import path from 'node:path'
 
 /** The screenshot tool's name, as each agent knows it. */
 const LOOK = 'mcp__blot__screenshot'
+const BROWSE = 'mcp__blot__browser'
+const APPROVE = 'mcp__blot__approve'
+/** How long a command may wait for your answer. */
+export const ASK_FOR = 30 * 60_000
+/** What an agent did in its browser, in a few words. */
+const browsed = (a = {}) =>
+  a.action === 'open'
+    ? `Opened ${a.url ?? 'its page'}`
+    : a.action === 'click'
+      ? `Clicked ${a.text ? `“${String(a.text).slice(0, 60)}”` : `${Math.round(a.x)}, ${Math.round(a.y)}`}`
+      : a.action === 'type'
+        ? `Typed “${String(a.text ?? '').slice(0, 60)}”`
+        : a.action === 'key'
+          ? `Pressed ${a.key}`
+          : a.action === 'scroll'
+            ? 'Scrolled the page'
+            : a.action === 'read'
+              ? 'Read the page'
+              : a.action === 'close'
+                ? 'Closed its page'
+                : 'Looked at its page'
 
 const windows = process.platform === 'win32'
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -188,6 +209,8 @@ export async function status() {
 
 /* ---- One job for one agent ---- */
 const PRIVATE = [
+  // The key to changing your notes from outside. An agent Blot runs has no business with it.
+  '.blot',
   '.ssh',
   '.aws',
   '.gnupg',
@@ -268,7 +291,7 @@ const QUIET = {
   },
 }
 
-function claude({ model, effort, full, schema, session, dirs, check, tools }) {
+function claude({ model, effort, full, schema, session, dirs, check, tools, approve, own }) {
   const settings = full
     ? {}
     : {
@@ -282,16 +305,29 @@ function claude({ model, effort, full, schema, session, dirs, check, tools }) {
           filesystem: { denyRead: PRIVATE.map((p) => `~/${p}`) },
         },
       }
-  const allowed = [...(tools ? [LOOK] : []), ...(windows && !full && /^[\w@:./ -]+$/.test(check) ? [`Bash(${check})`] : [])]
+  // Loading one of your skills is what that mode is for, so it isn't something to ask about.
+  const allowed = [
+    ...(own ? ['Skill'] : []),
+    ...(tools ? [LOOK, BROWSE] : []),
+    ...(windows && !full && /^[\w@:./ -]+$/.test(check) ? [`Bash(${check})`] : []),
+  ]
   return {
     args: [
       // Safe mode would also turn off our own tool. This leaves out the same things: your settings, hooks, plugins, skills and other tools.
       '-p',
+      // "With my setup" is the one way in for your own settings, skills, hooks, plugins and tools. It's never the default.
       '--setting-sources',
-      '',
-      '--disable-slash-commands',
-      '--strict-mcp-config',
-      ...(tools ? ['--mcp-config', JSON.stringify({ mcpServers: { blot: { type: 'http', url: tools } } })] : []),
+      own ? 'user,project,local' : '',
+      ...(own ? [] : ['--disable-slash-commands', '--strict-mcp-config']),
+      ...(tools
+        ? [
+            '--mcp-config',
+            // Waiting for you can take a while, so a job that asks is given half an hour for each answer.
+            JSON.stringify({ mcpServers: { blot: { type: 'http', url: tools, ...(approve && { timeout: ASK_FOR }) } } }),
+          ]
+        : []),
+      // Anything that would have been refused is put to you instead, one command at a time.
+      ...(tools && approve ? ['--permission-prompt-tool', APPROVE] : []),
       '--no-chrome',
       '--output-format',
       'stream-json',
@@ -301,7 +337,7 @@ function claude({ model, effort, full, schema, session, dirs, check, tools }) {
       ...(model === 'haiku' ? [] : ['--effort', effort]),
       '--tools',
       // Agent lets it hand parts of the job to subagents, which are held to this same list.
-      'Bash,Read,Edit,Write,Glob,Grep,Agent',
+      `Bash,Read,Edit,Write,Glob,Grep,Agent${own ? ',Skill' : ''}`,
       '--forward-subagent-text',
       '--permission-mode',
       full ? 'bypassPermissions' : 'acceptEdits',
@@ -434,15 +470,19 @@ export const readers = {
             ? ['agent', input.description]
             : c.name === LOOK
               ? ['look', input.url]
-              : c.name === 'Bash'
-                ? ['command', input.command]
-                : c.name === 'Read'
-                  ? ['read', input.file_path]
-                  : input.file_path
-                    ? ['edit', input.file_path]
-                    : c.name === 'Glob' || c.name === 'Grep'
-                      ? ['find', input.pattern]
-                      : ['tool', c.name.replace(/^mcp__(.+?)__/, '$1: ')]
+              : c.name === BROWSE
+                ? ['look', browsed(input)]
+                : c.name === 'Bash'
+                  ? ['command', input.command]
+                  : c.name === 'Read'
+                    ? ['read', input.file_path]
+                    : input.file_path
+                      ? ['edit', input.file_path]
+                      : c.name === 'Glob' || c.name === 'Grep'
+                        ? ['find', input.pattern]
+                        : c.name === 'Skill'
+                          ? ['tool', `Skill: ${String(input.skill ?? input.command ?? '').slice(0, 80) || 'one of yours'}`]
+                          : ['tool', c.name.replace(/^mcp__(.+?)__/, '$1: ')]
         got.tools.set(c.id, kind)
         if (kind === 'agent')
           emit({ t: 'agent', id: c.id, title: input.description, type: input.subagent_type, prompt: input.prompt, status: 'working', by })
@@ -500,9 +540,9 @@ export const readers = {
       if (ended) emit({ t: 'end', id: item.id, state: item.exit_code === 0 ? 'ok' : 'failed', out: item.aggregated_output })
     }
     if (item.type === 'mcp_tool_call') {
-      const url = (typeof item.arguments === 'string' ? parse(item.arguments) : item.arguments)?.url
-      const ours = item.server === 'blot' && url
-      if (began) emit({ t: 'start', id: item.id, kind: ours ? 'look' : 'tool', text: ours ? url : `${item.server}: ${item.tool}` })
+      const given = typeof item.arguments === 'string' ? parse(item.arguments) : item.arguments
+      const ours = item.server === 'blot' && (item.tool === 'browser' ? browsed(given) : given?.url)
+      if (began) emit({ t: 'start', id: item.id, kind: ours ? 'look' : 'tool', text: ours || `${item.server}: ${item.tool}` })
       if (ended) emit({ t: 'end', id: item.id, state: item.status === 'failed' || item.error ? 'failed' : 'ok' })
     }
     if (ended && item.type === 'web_search') {
@@ -609,6 +649,8 @@ export async function askAgent({
   pictures = [],
   check = '',
   tools = '',
+  approve = false,
+  own = false,
   quiet = false,
   minutes = 30,
   signal,
@@ -635,6 +677,8 @@ export async function askAgent({
     prompt,
     check,
     tools,
+    approve,
+    own,
   })
   const got = {}
   const emit = (event) => {
@@ -649,6 +693,8 @@ export async function askAgent({
     TEMP: temp,
     TMP: temp,
     ...(provider === 'claude' && { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', ENABLE_TOOL_SEARCH: 'false', MCP_TOOL_TIMEOUT: '180000' }),
+    // Claude gives up on a tool that says nothing for five minutes, which is less than you may take to answer.
+    ...(provider === 'claude' && approve && { CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0' }),
   }
   const { code, err, timedOut } = await start(at.file, [...at.before, ...args], {
     cwd,

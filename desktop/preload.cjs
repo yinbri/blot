@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('desktop', {
   code: (pick) => ipcRenderer.invoke('code', pick),
   branches: () => ipcRenderer.invoke('branches'),
   openers: () => ipcRenderer.invoke('openers'),
+  connect: () => ipcRenderer.invoke('connect'),
   openCode: (id) => ipcRenderer.invoke('open-code', id),
   dictate: () => ipcRenderer.invoke('dictate'),
   rules: (next) => ipcRenderer.invoke('rules', next),
@@ -23,4 +24,6 @@ contextBridge.exposeInMainWorld('desktop', {
   council: (action, ask) => ipcRenderer.invoke('council', action, ask),
   onRun: (fn) => void ipcRenderer.on('run', (_e, state, from) => fn(state, from)),
   onMenu: (fn) => void ipcRenderer.on('menu', (_e, action) => fn(action)),
+  onOutside: (fn) => void ipcRenderer.on('outside', (_e, news) => fn(news)),
+  outsideDone: (id, result) => ipcRenderer.invoke('outside-done', id, result),
 })

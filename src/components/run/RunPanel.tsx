@@ -19,7 +19,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { BEHIND, entryWords } from '@/lib/sessions'
+import { BEHIND, entryWords, handedNote } from '@/lib/sessions'
 import { Brand, hasBrand } from '@/components/Brand'
 import { FolderIcon } from '@/components/icons'
 import { jobLook } from '@/components/run/jobs'
@@ -219,6 +219,8 @@ export function RunPanel({
   const removed = run.files.reduce((n, f) => n + f.removed, 0)
   const drafting = run.status === 'running' && run.stages.pull?.state === 'working'
   const live = run.status === 'running' || run.status === 'asking'
+  /** The writer's own program, when it's one that can pick a conversation up again. */
+  const own = !live && (run.jobs.write.provider === 'claude' || run.jobs.write.provider === 'codex') ? run.jobs.write.provider : null
   const see = run.files.length > 0 && (
     <Button variant="outline" size="sm" onClick={() => setChanges(true)}>
       <FileDiff /> See changes
@@ -367,12 +369,13 @@ export function RunPanel({
       <Shots run={run} />
 
       <Founds run={run} />
-      {(run.notes.length > 0 || behind) && (
+      {(run.notes.length > 0 || behind || run.handed) && (
         <ul className="run-notes">
           {run.notes.map((n) => (
             <li key={n}>{n}</li>
           ))}
           {behind && <li>{BEHIND}</li>}
+          {run.handed && <li>{handedNote(run.handed)}</li>}
         </ul>
       )}
 
@@ -476,6 +479,17 @@ export function RunPanel({
                     <OpenerIcon id={o.id} /> {o.name}
                   </MenuItem>
                 ))}
+                {own && (
+                  <>
+                    <hr />
+                    <MenuItem
+                      title="Opens a terminal in this session’s folder, with the same conversation"
+                      onSelect={() => void attempt('It couldn’t be carried on there', () => desktop!.run('hand', run.id))}
+                    >
+                      <Brand id={own} size={15} /> Carry on in {own === 'claude' ? 'Claude Code' : 'Codex'}
+                    </MenuItem>
+                  </>
+                )}
               </MenuContent>
             </Menu>
           )}

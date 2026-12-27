@@ -31,6 +31,10 @@ export type Doc = {
   /** A piece of work, with its own board, plan and sessions. Unset, a page with a plan in it counts as one. */
   work?: boolean
   finished?: boolean
+  /** On hold, or dropped. Finished and active are told from `finished`. */
+  status?: 'hold' | 'dropped'
+  /** Who wrote it, when it wasn't you: an agent of yours working outside Blot. */
+  by?: string
 }
 export type Task = {
   id: string
@@ -42,8 +46,10 @@ export type Task = {
   priority?: 'urgent' | 'high' | 'medium' | 'low'
   /** A plain task unless said otherwise. */
   kind?: 'task' | 'bug' | 'feature'
+  /** Who added it, when it wasn't you. */
+  by?: string
 }
-export type Decision = { id: string; title: string; why: string; rejected: string; source?: Source }
+export type Decision = { id: string; title: string; why: string; rejected: string; source?: Source; by?: string }
 /** A way of looking at things that a seat on a council keeps to. Their words are in desktop/council.mjs. */
 export type PersonaId = 'skeptic' | 'builder' | 'advocate' | 'dreamer' | 'historian' | 'minimalist'
 export type Seat = { id: string; persona: PersonaId; job: Job }

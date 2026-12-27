@@ -46,6 +46,8 @@ type Desktop = {
   code: (pick?: boolean | string) => Promise<Code>
   branches: () => Promise<string[]>
   openers: () => Promise<{ id: string; name: string }[]>
+  /** The commands that let your own Claude Code or Codex read this project's notes. You run them, not Blot. */
+  connect: () => Promise<{ name: string; claude: string; codex: string }>
   /** Opens the code folder itself in one of `openers`. */
   openCode: (id: string) => Promise<void>
   dictate: () => Promise<void>
@@ -62,7 +64,8 @@ type Desktop = {
     (action: 'file', id: string, path: string): Promise<{ text: string; binary?: boolean; cut?: boolean }>
     /** Merging one of several attempts removes the others, so that has to be said. */
     (action: 'merge', id: string, sure?: boolean): Promise<void>
-    (action: 'discard' | 'undo' | 'push' | 'pull-news' | 'bring', id: string): Promise<void>
+    /** `hand` opens a terminal in the session's folder with its conversation picked up in the agent's own program. */
+    (action: 'discard' | 'undo' | 'push' | 'pull-news' | 'bring' | 'hand', id: string): Promise<void>
     (action: 'shot', id: string, n: number): Promise<Uint8Array | null>
     (action: 'draft', id: string, job: Job): Promise<void>
     (action: 'open-pull', id: string, words: { title: string; body: string }): Promise<void>
@@ -134,6 +137,14 @@ type Desktop = {
   /** A run with only the part of its log that's new, and where in the log that part starts. */
   onRun: (fn: (run: Run, from?: number) => void) => void
   onMenu: (fn: (action: ProjectAction) => void) => void
+  /** What your own agent, working outside Blot, was seen doing or asks to change. */
+  onOutside: (
+    fn: (news: {
+      seen?: { who: string; did: string; at: number }
+      change?: { id: string; action: string; args: Record<string, unknown>; who: string }
+    }) => void,
+  ) => void
+  outsideDone: (id: string, result: { done: string; problem: string }) => Promise<void>
 }
 declare global {
   interface Window {

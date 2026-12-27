@@ -109,6 +109,23 @@ For a quick fix or a question about your code, open **Build** and press **New se
 
 A session that only answered a question isn't reviewed.
 
+### Carrying on in Claude Code or Codex
+
+A finished session can be picked up in the agent's own program. In the session's **Open in** menu, choose **Carry on in Claude Code** (or Codex). A terminal opens in the session's folder with the same conversation, so it knows everything that was done. From then on the session says it was carried on there: Blot hasn't checked anything changed outside it. This works until the session is merged or removed, since its files go then.
+
+### Your own agent can read and add to your notes
+
+Claude Code and Codex, run by you outside Blot, can read a project's notes, plans, board, tasks and decisions. In **Settings**, choose **Copy the command for Claude Code** (or Codex) and paste it in a terminal once. Blot doesn't run it and doesn't touch their settings; their own `mcp remove` takes it out again.
+
+With Blot open on that project, they can also add to it: a new note, more words at the end of a note, a task, a task's status, a decision, or the ticks on a plan step. They can't delete or rewrite anything. Each change is made by the app itself, so it never lands on top of what you're typing; it shows as a small message, and the note, task or decision says who wrote it. With Blot closed, or open on another project, they can read and nothing more.
+
+While one of them is reading or adding, the bottom of the sidebar names it and what it last did.
+
+### What's left to the agents' own apps
+
+- **Cloud sessions.** Claude Code can run a session in the cloud, but its work never lands in a copy on your computer, so Blot would have nothing to prove or merge. Use **Carry on in Claude Code** and start one from there.
+- **Codex's app server.** OpenAI's newer way to embed Codex can't yet be told to leave out your own Codex settings and rules, which Blot relies on to keep a session boxed in. Blot keeps using `codex exec` until it can.
+
 ### Several at once
 
 Up to three sessions can work at the same time, each in a copy of its own. Start another while one is working, and switch between them in the sidebar. A few things still take turns, so they can't trip each other up:
@@ -135,11 +152,16 @@ If your code is on GitHub, a finished step also has a **Pull request** button. A
 ### What agents can reach
 
 - Agents can only write in their copy, with no internet. On a Mac they also can't read places like `~/.ssh`, your Chrome data or your keychain. They can still read other files on your computer.
-- Claude and Codex have one tool from Blot (Gemini doesn't yet): a screenshot of a web page. It can open the agent's own page on your computer, or a link that's written in the step, and nothing else. What it saw is shown in the session.
+- Claude and Codex have two tools from Blot (Gemini doesn't yet), and what they saw is shown in the session:
+  - **A screenshot** of a web page: the agent's own page on your computer, or a link that's written in the step, and nothing else.
+  - **A browser** for its own page. It gives the command that serves the page, and Blot keeps that running in a window you never see. The agent can then look, click, type, press keys, scroll and read the page and its console errors, change the code, and look again. Blot picks the port, so two sessions never clash. The page can't reach the internet, and the window can't leave that one port. When the agent's turn ends, the page and the command are stopped.
+- On Windows the browser only works in a session with full access, because without it agents there can't run commands at all.
 - Your own Claude and Codex settings, plugins, skills and tools aren't loaded for these jobs.
 - An agent may hand part of its job to subagents (Claude needs Claude Code 2.1.211 or newer). They work in the same copy under the same limits. For Claude's, the session shows what each was asked, what it did and what it reported. Codex only says that a subagent started and finished.
 - **Full access** lifts those limits for the writer. It's never remembered from one step to the next.
 - Copies are kept in `~/.blot/copies` and removed when you merge or discard.
+- **Ask me, on Windows.** Agents there can't be boxed in, so normally a writer can't run commands at all. With **Ask me**, a Claude writer puts each command it wants to you: **Run it** or **Skip it**. One you allow runs without limits on what it can reach. No answer in half an hour, or stopping the session, counts as no. A command too long to show in full is refused without asking.
+- **With my setup.** A Claude writer runs as you have Claude Code set up: your own settings, skills, hooks, plugins and tools, and whatever those allow or reach. On Windows it also asks before a command your settings don’t already allow. The skill it used is shown in the session. Blot can't keep your tools off the internet, so this is chosen per session and never remembered. Reviewers, testers and other agents still work alone.
 - On Windows, your check runs without these limits, and you're asked before anything a reviewer wrote is run.
 
 Gemini and the Windows version of this are built from the documentation and haven't been run yet.
@@ -150,6 +172,8 @@ Press `/` on a page for headings, lists, to-dos, toggles, callouts, quotes, code
 
 These also work as you type: `#` heading, `-` bullet, `1.` numbers, `[]` to-do, `>` toggle, `"` quote.
 
+A code block is coloured by its language. Hover it to say the language, and the file and first line it's from, which numbers its lines. A block whose language is `mermaid` draws its diagram underneath, and one whose language is `math` draws its formula. The file name is a label: it doesn't open the file.
+
 ## Work
 
 A piece of work is one thing you want to get done. It has a **Note**, a **Board**, a **Drawing**, a **Plan** and its agent **Sessions**. It lives in **Build**: press + beside Work to start one, or choose **Make it a piece of work** in a note's menu. A note with a plan inside it counts as work already. **Board beside** opens its board next to the note, and you can drag things from it into your writing.
@@ -157,6 +181,8 @@ A piece of work is one thing you want to get done. It has a **Note**, a **Board*
 Across the top of a piece of work is a strip of its stages: **Note → Plan → Build → Review**, with a tick on each finished one and a count beside it. Build opens the plan at the first unfinished step, and Review opens the session that's waiting for you. Board, Drawing and Sessions are links beside it.
 
 In the sidebar, each piece of work with a plan says where it stands: Not started, Step 2 of 3, Needs you, Ready to merge, Couldn't finish or All steps done. A tab shows the same mark while an agent is working or waiting.
+
+A piece of work's menu can **Put on hold**, **Mark as finished** or **Drop it**. Each kind is put away under its own heading in the sidebar, with how many there are, and can be opened again from the same menu.
 
 **Inspiration** holds everything you've kept. A board points at things in there, so one picture can be on several boards, and taking it off one doesn't delete it.
 

@@ -237,10 +237,21 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
         <div className="qs-composer-foot">
           {run ? (
             <>
-              <span className="qs-fixed" title="The agent this session started with">
-                <Brand id={run.jobs.write.provider} /> <b>{modelName(agents, run.jobs.write)}</b>{' '}
-                <span>{effortName(run.jobs.write.effort)}</span>
-              </span>
+              {run.status === 'merged' || run.status === 'discarded' ? (
+                <span className="qs-fixed" title="The agent this session used">
+                  <Brand id={run.jobs.write.provider} /> <b>{modelName(agents, run.jobs.write)}</b>{' '}
+                  <span>{effortName(run.jobs.write.effort)}</span>
+                </span>
+              ) : (
+                // It stays with the agent it started with, and can move between that agent's models as it goes.
+                <JobMenu
+                  job={run.jobs.write}
+                  label={working ? 'Model, from its next turn' : 'Model'}
+                  only={[run.jobs.write.provider]}
+                  align="start"
+                  onChange={(job) => void attempt('The model wasn’t changed', () => desktop!.run('model', run.id, job))}
+                />
+              )}
               <span className="qs-fixed" title={ACCESS.find((a) => a.id === run.access)?.about}>
                 {ACCESS.find((a) => a.id === run.access)?.name}
               </span>

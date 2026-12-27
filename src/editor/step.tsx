@@ -98,7 +98,8 @@ export const Step = Node.create({
                       const box = Object.assign(document.createElement('div'), { className: 'step-run', contentEditable: 'false' })
                       const root = createRoot(box)
                       roots.set(box, root)
-                      root.render(<StepRun editor={editor} getPos={getPos} />)
+                      // The editor can draw this while React is drawing the page, and a root can't start then.
+                      queueMicrotask(() => root.render(<StepRun editor={editor} getPos={getPos} />))
                       return box
                     },
                     {

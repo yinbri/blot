@@ -1873,12 +1873,12 @@
     color: var(--foreground);
   }
   .qs-agent[data-status='working'] .qs-agent-mark,
-  .qs-side-subs [data-status='working'] svg:last-child {
+  .spane-agents [data-status='working'] svg:last-child {
     color: var(--blue);
     animation: turn 1s linear infinite;
   }
   .qs-agent[data-status='done'] .qs-agent-mark,
-  .qs-side-subs [data-status='done'] svg:last-child {
+  .spane-agents [data-status='done'] svg:last-child {
     color: var(--moss);
   }
   .qs-agent[data-status='failed'] .qs-agent-mark,
@@ -1953,98 +1953,378 @@
     color: var(--muted-foreground);
   }
 
-  /* Who is on the job, beside the thread when there's room for it. */
-  .qs {
-    container: qs / inline-size;
+  /* Sessions and their panes are set in Inter, the way T3 Code is. The rest of Blot keeps its own font. */
+  .qs,
+  .side[data-tabs] .spane,
+  .side-tabs {
+    font-family: 'Inter Variable', var(--font-sans);
+    font-feature-settings: 'cv11', 'ss03';
+    letter-spacing: -0.005em;
   }
-  .qs-side {
-    display: none;
+
+  /* The panel on the right. Beside a session it has tabs: Blot, what changed, the files, the details. */
+  .side {
+    display: flex;
+    flex-direction: column;
+    width: calc(min(var(--ask-w), 100vw - var(--nav-w) - 400px) - 1px);
+    height: 100%;
   }
-  /* The thread and the column sit together in the middle, and the box you write in lines up with the thread. */
-  @container qs (min-width: 1010px) {
-    .qs-side {
-      position: sticky;
-      top: 22px;
-      display: block;
-      float: right;
-      width: 204px;
-      margin: 22px max(14px, calc((100% - 984px) / 2)) 0 0;
-      font-size: 13px;
-    }
-    .qs:has(.qs-side) :is(.qs-col, .qs-dock) {
-      margin-left: max(0px, calc((100% - 984px) / 2));
-    }
+  .side .ask {
+    width: 100%;
   }
-  .qs-side h2 {
-    margin-bottom: 8px;
-    font-size: 12px;
-    font-weight: 500;
+  .side-blot {
+    flex: 1;
+    min-height: 0;
+  }
+  .side-tabs {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    scrollbar-width: none;
+  }
+  .side-tab {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    border-radius: 8px;
     color: var(--muted-foreground);
   }
-  .qs-side > ul {
-    display: grid;
-    gap: 12px;
+  .side-tab[data-on] {
+    background: var(--accent);
+    color: var(--foreground);
   }
-  .qs-side-who {
-    display: flex;
+  .side-tab > button:first-child {
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-width: 0;
-  }
-  .qs-side-who b {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 8px;
     font-weight: 500;
   }
-  .qs-side-who span {
+  .side-tab svg,
+  .side-add svg {
+    width: 14px;
+    height: 14px;
+  }
+  .side-tab .qs-count {
+    font-size: 12px;
+  }
+  .side-shut {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    margin: 0 4px 0 -4px;
+    place-items: center;
+    border-radius: 5px;
+    opacity: 0.6;
+  }
+  .side-add {
+    display: grid;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 8px;
+    color: var(--muted-foreground);
+  }
+  .side-add[data-on] {
+    background: var(--accent);
+    color: var(--foreground);
+  }
+  @media (hover: hover) {
+    .side-tab:not([data-on]):hover,
+    .side-add:hover,
+    .side-shut:hover {
+      background: var(--accent);
+      color: var(--foreground);
+      opacity: 1;
+    }
+  }
+  .spane {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    font-size: 13px;
+  }
+  .spane-head {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 10px;
+    min-height: 38px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted-foreground);
+  }
+  .spane-route {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 7px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .spane-route i {
+    font-style: normal;
+    opacity: 0.6;
+  }
+  .spane-route code,
+  .spane-path {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--foreground);
+    font: 400 12px var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .spane-path {
+    flex: 1;
+  }
+  .spane-back {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    margin-left: -4px;
+    place-items: center;
+    border-radius: 6px;
+  }
+  .spane-back svg,
+  .spane-find svg {
+    width: 14px;
+    height: 14px;
+  }
+  .spane-find {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+  }
+  .spane-find input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    color: var(--foreground);
+    outline: none;
+  }
+  .spane-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll) transparent;
+  }
+  .spane-empty {
+    padding: 14px;
+    color: var(--muted-foreground);
+  }
+  /* In a pane the files run edge to edge, one under the next, with their names staying put as you scroll. */
+  .spane .diff {
+    overflow: visible;
+  }
+  .spane .diff section {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    overflow: visible;
+  }
+  .spane .diff h3 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .spane-file {
+    padding: 8px 0;
+  }
+  .spane-file i:nth-child(2),
+  .spane-file b {
+    display: none;
+  }
+  .spane-file {
+    grid-template-columns: max-content minmax(max-content, 1fr);
+  }
+  .spane-list {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+  }
+  .spane-list > li:not(.spane-empty) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+    min-height: 28px;
+  }
+  .spane-list code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font: 400 12.5px var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .spane-files > li:not(.spane-empty) {
+    padding: 0;
+  }
+  .spane-files button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    text-align: left;
+  }
+  .spane-files code span {
+    color: var(--muted-foreground);
+  }
+  @media (hover: hover) {
+    .spane-files button:hover,
+    .spane-back:hover,
+    .spane-link:hover,
+    .spane-agents button:hover,
+    .spane-pick button:hover {
+      background: var(--accent);
+    }
+  }
+  .spane-details {
+    padding: 4px 14px 20px;
+  }
+  .spane-details h3 {
+    margin: 16px 0 6px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .spane-details > ul {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .spane-details > ul:last-child {
+    border: 0;
+  }
+  .spane-details > ul > li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 30px;
+  }
+  .spane-details li > span:not(.qs-count),
+  .spane-link > span:not(.qs-count) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .spane-details li svg {
+    flex-shrink: 0;
+    width: 15px;
+    height: 15px;
+    color: var(--muted-foreground);
+  }
+  .spane-details i {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    font-style: normal;
+    font-size: 12.5px;
+  }
+  .spane-details code {
+    font: 400 12px var(--font-mono);
+  }
+  .spane-link {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 9px;
+    min-height: 30px;
+    margin: 0 -6px;
+    padding: 0 6px;
+    border-radius: 6px;
+    text-align: left;
+  }
+  .spane-details > ul.spane-agents > li {
+    display: block;
+    padding: 4px 0;
+  }
+  .spane-agents p {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 26px;
+  }
+  .spane-agents p .brand {
+    align-self: center;
+  }
+  .spane-agents p span {
+    flex: 1;
     min-width: 0;
     overflow: hidden;
     color: var(--muted-foreground);
-    white-space: nowrap;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .qs-side-how {
-    padding-left: 20px;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted-foreground);
-  }
-  .qs-side [data-state='working'] > .qs-side-how {
+  .spane-agents [data-state='working'] p i {
     color: var(--blue);
   }
-  .qs-side-subs {
-    display: grid;
-    gap: 1px;
-    margin: 4px 0 0 6px;
-    padding-left: 10px;
-    border-left: 1px solid var(--border);
-  }
-  .qs-side-subs button {
+  .spane-agents button {
     display: flex;
     align-items: center;
-    gap: 6px;
-    width: 100%;
+    gap: 8px;
+    width: calc(100% - 14px);
     min-height: 26px;
-    padding: 0 4px;
+    margin-left: 14px;
+    padding: 0 6px;
     border-radius: 6px;
     color: var(--muted-foreground);
     text-align: left;
   }
-  .qs-side-subs button span {
+  .spane-agents button span {
     flex: 1;
     min-width: 0;
     overflow: hidden;
-    white-space: nowrap;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .qs-side-subs svg {
-    flex-shrink: 0;
-    width: 13px;
-    height: 13px;
+  /* With no pane chosen: the ones there are, in the middle. */
+  .spane-pick {
+    align-items: center;
+    justify-content: center;
   }
-  @media (hover: hover) {
-    .qs-side-subs button:hover {
-      background: var(--accent);
-      color: var(--foreground);
-    }
+  .spane-pick ul {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: min(260px, 100% - 32px);
+  }
+  .spane-pick button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    text-align: left;
+  }
+  .spane-pick button > span:first-of-type {
+    flex: 1;
+  }
+  .spane-pick svg {
+    width: 16px;
+    height: 16px;
   }
   .qs .founds,
   .qs .run-shots {
@@ -6755,8 +7035,22 @@
     background: var(--surface);
     font: 500 12.5px/1.5 var(--font-mono);
   }
-  .diff h3 span {
+  .diff h3 button {
+    display: flex;
     flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font: inherit;
+    text-align: left;
+  }
+  .diff h3 svg {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    color: var(--muted-foreground);
+  }
+  .diff h3 span {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -6822,10 +7116,17 @@
   }
   /* Lines left out between two changed places. */
   .diff-rows [data-line='gap'] {
-    height: 9px;
+    display: block;
     margin: 4px 0;
+    padding: 3px 14px;
     border-block: 1px solid var(--border);
     background: var(--surface);
+    color: var(--muted-foreground);
+    font: 400 12px var(--font-sans);
+  }
+  .diff-rows [data-line='gap']:first-child {
+    margin-top: -4px;
+    border-top: 0;
   }
   @media (prefers-reduced-motion: reduce) {
     .nav-item .is-running,
@@ -7146,7 +7447,8 @@
     max-width: none;
     box-shadow: var(--lift);
   }
-  .ask {
+  .ask,
+  .side {
     width: 100%;
   }
 }

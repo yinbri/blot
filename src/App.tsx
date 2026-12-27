@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom'
 import { Toaster } from 'sonner'
 import { MobbinDialog } from '@/board/MobbinDialog'
 import { Appearance } from '@/components/Appearance'
-import { AskPanel } from '@/components/AskPanel'
+import { SidePanel } from '@/components/session/Panes'
 import { Blot } from '@/components/blot/Blot'
 import { CommandMenu } from '@/components/CommandMenu'
 import { IconPicker } from '@/components/IconPicker'
@@ -235,7 +235,7 @@ export function App() {
                     }}
                   />
                 )}
-                <AskPanel />
+                <SidePanel />
               </motion.aside>
             )}
           </AnimatePresence>

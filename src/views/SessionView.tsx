@@ -1,4 +1,4 @@
-import { Bot, Check, CircleAlert, GitMerge, LoaderCircle, Maximize2, Plus, Trash2, X } from 'lucide-react'
+import { CircleAlert, GitMerge, Maximize2, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Brand } from '@/components/Brand'
 import { toast } from 'sonner'
@@ -12,7 +12,7 @@ import { Thread } from '@/components/session/Thread'
 import { Status } from '@/components/Status'
 import { Button } from '@/components/ui/button'
 import { desktop } from '@/lib/desktop'
-import { attempt, findAgents, modelName, useRuns, type Job, type Role, type Run, type StageName } from '@/lib/runs'
+import { attempt, findAgents, useRuns, type Job, type Run } from '@/lib/runs'
 import { isLive, openQuick, quickStatus, showQuick, tokens, usedBy } from '@/lib/sessions'
 import { getState, update, useStore } from '@/lib/store'
 
@@ -60,73 +60,6 @@ function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
         </Button>
       </div>
     </section>
-  )
-}
-
-const ROLES: [Role, string, StageName][] = [
-  ['write', 'Writer', 'write'],
-  ['tests', 'Tester', 'tests'],
-  ['review', 'Reviewer', 'review'],
-]
-const MARK = { working: LoaderCircle, done: Check, failed: X, stopped: X } as const
-/** Who is on the job: each agent, how far it is, what it used, and the subagents it started. */
-function Agents({ run, onOpen }: { run: Run; onOpen: (id: string) => void }) {
-  const known = useRuns((s) => s.agents)
-  const live = isLive(run)
-  const roles = ROLES.filter(([role]) =>
-    role === 'write' ? true : run.kind !== 'small' && (role !== 'tests' || (run.check && run.jobs.tests)),
-  )
-  const subs = run.agents ?? []
-  if (run.kind === 'small' && !subs.length) return null
-  return (
-    <aside className="qs-side" aria-label="Agents">
-      <h2>Agents</h2>
-      <ul>
-        {roles.map(([role, name, stage]) => {
-          const job = run.jobs[role] ?? run.jobs.write
-          const state = run.stages[stage]?.state
-          const used = run.usage?.[role]
-          return (
-            <li key={role} data-state={state === 'working' && live ? 'working' : state}>
-              <p className="qs-side-who">
-                <Brand id={job.provider} size={14} />
-                <b>{name}</b>
-                <span>{modelName(known, job)}</span>
-              </p>
-              <p className="qs-side-how">
-                {state === 'working' && live
-                  ? 'Working'
-                  : state === 'done'
-                    ? 'Done'
-                    : state === 'failed'
-                      ? 'Couldn’t finish'
-                      : state
-                        ? 'Stopped'
-                        : 'Waiting'}
-                {used && ` · ${tokens(used.in + used.out)} tokens`}
-              </p>
-              {subs.some((a) => a.role === role) && (
-                <ul className="qs-side-subs">
-                  {subs
-                    .filter((a) => a.role === role)
-                    .map((a) => {
-                      const status = a.status === 'working' && !live ? 'stopped' : a.status
-                      const Mark = MARK[status]
-                      return (
-                        <li key={a.id}>
-                          <button data-status={status} title={a.prompt?.slice(0, 400)} onClick={() => onOpen(a.id)}>
-                            <Bot /> <span>{a.title ?? 'Subagent'}</span> <Mark aria-label={status} />
-                          </button>
-                        </li>
-                      )
-                    })}
-                </ul>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </aside>
   )
 }
 
@@ -250,7 +183,13 @@ function PaneTools({ id }: { id: string }) {
 }
 
 function Open({ run, beside }: { run: Run; beside?: boolean }) {
-  const [reading, setReading] = useState(false)
+  const [dialog, setReading] = useState(false)
+  /** On a page of its own the changes open in the panel on the right. Beside a note there's no room, so they open over it. */
+  const read = () => {
+    if (beside) return setReading(true)
+    update({ askOpen: true })
+    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('blot:pane', { detail: 'changes' })))
+  }
   const end = useRef<HTMLDivElement>(null)
   const marks = `${run.talk?.length} ${run.log?.length} ${run.status} ${run.files.length}`
   useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [marks])
@@ -261,10 +200,15 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
     setOpen((was) => new Set([...was, id]))
     requestAnimationFrame(() => document.getElementById(`agent-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
   }
+  // The Details pane lists subagents too. Choosing one there opens it here.
+  useEffect(() => {
+    const open = (e: Event) => show((e as CustomEvent<string>).detail)
+    window.addEventListener('blot:agent', open)
+    return () => window.removeEventListener('blot:agent', open)
+  }, [])
   return (
     <div className="qs" data-beside={beside || undefined}>
       <div className="qs-scroll">
-        <Agents run={run} onOpen={show} />
         <div className="qs-col">
           <header className="qs-head">
             <h1>{run.title}</h1>
@@ -278,13 +222,13 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
           <Thread run={run} open={open} onToggle={toggle} />
           <Shots run={run} />
           <Founds run={run} />
-          <NeedsYou run={run} onRead={() => setReading(true)} />
+          <NeedsYou run={run} onRead={read} />
           {run.problem && !isLive(run) && (
             <p className="qs-problem">
               <CircleAlert /> {run.problem}
             </p>
           )}
-          <Changes run={run} onRead={() => setReading(true)} />
+          <Changes run={run} onRead={read} />
           <div ref={end} className="qs-end-mark" />
         </div>
       </div>
@@ -300,7 +244,7 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
           <SessionComposer run={run} autoFocus />
         )}
       </div>
-      {reading && <ChangesDialog run={run} open onOpenChange={setReading} />}
+      {dialog && <ChangesDialog run={run} open onOpenChange={setReading} />}
     </div>
   )
 }

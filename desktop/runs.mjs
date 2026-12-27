@@ -45,6 +45,8 @@ function toSpec(from) {
       access: ACCESS.includes(from.access) ? from.access : 'auto',
       shell: SHELLS[from.shell] ? from.shell : Object.keys(SHELLS)[0],
       risky: false,
+      // The branch to start from, when it isn't the one the folder is on. Git's own rules for a name, and no options.
+      from: /^(?!-)[\w./-]{1,200}$/.test(from.from ?? '') && !String(from.from).includes('..') ? from.from : '',
       jobs: team
         ? {
             write,
@@ -212,6 +214,12 @@ export class Runs {
       this.#keep(project, run.state)
     })
     return { state: run.state, done: run.done }
+  }
+
+  /** The branches of a code folder, for choosing where a session starts. */
+  async branches(repo) {
+    if (!repo || !existsSync(repo)) return []
+    return new Copies({ repo, folder: '', branch: '' }).branches()
   }
 
   start(project, repo, from) {

@@ -48,8 +48,15 @@ export class Copies {
     return code ? null : out
   }
 
-  /** Checks the folder is one we can work from. */
-  async open() {
+  /** The branches this folder has, the one it's on first. */
+  async branches() {
+    const out = await this.git(['for-each-ref', '--format=%(HEAD)%(refname:short)', 'refs/heads'], null, { allow: true })
+    const all = (out ?? '').split('\n').filter(Boolean)
+    return [...all.filter((b) => b[0] === '*'), ...all.filter((b) => b[0] !== '*')].map((b) => b.slice(1))
+  }
+
+  /** Checks the folder is one we can work from. With `from`, starts from that branch and not the one the folder is on. */
+  async open(from) {
     const top = (await this.git(['rev-parse', '--show-toplevel'], null, { allow: true }))?.trim()
     if (!top) throw new Error('That folder doesn’t use Git yet. Run git init in it and make a first commit')
     const inside = path.relative(realpathSync(top), realpathSync(this.repo))
@@ -58,6 +65,12 @@ export class Copies {
     const base = (await this.git(['rev-parse', '--verify', 'HEAD'], null, { allow: true }))?.trim()
     if (!base) throw new Error('That folder has no commits yet. Make a first one, so there’s something to go back to')
     const on = (await this.git(['symbolic-ref', '--short', '-q', 'HEAD'], null, { allow: true }))?.trim() ?? ''
+    if (from && from !== on) {
+      const there = (await this.git(['rev-parse', '--verify', '-q', `refs/heads/${from}^{commit}`], null, { allow: true }))?.trim()
+      if (!there) throw new Error(`There’s no branch called ${from} in that folder`)
+      // What's unsaved in the folder belongs to the branch it's on, not to this one.
+      return { base: there, on: from, changed: 0 }
+    }
     const changed = (await this.git(['status', '--porcelain'])).split('\n').filter(Boolean).length
     return { base, on, changed }
   }

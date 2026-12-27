@@ -32,7 +32,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 
 /* ---- Settings: which projects, and how the window was left. Never notes. ---- */
 const settingsFile = () => path.join(app.getPath('userData'), 'workspace-settings.json')
-let settings = { dir: '', recent: [], theme: 'dark', views: {}, code: {}, bounds: null }
+let settings = { dir: '', recent: [], theme: 'dark', views: {}, code: {}, codes: [], bounds: null }
 function readSettings() {
   try {
     settings = { ...settings, ...JSON.parse(readFileSync(settingsFile(), 'utf8')) }
@@ -201,7 +201,22 @@ function code() {
     else if (dir && existsSync(path.join(dir, 'go.mod'))) check = 'go test ./...'
     else if (dir && ['pyproject.toml', 'pytest.ini', 'setup.py'].some((f) => existsSync(path.join(dir, f)))) check = 'pytest'
   }
-  return { ...tidyRepo(dir), branch: dir ? branchOf(dir) : '', check, shells: shells(), boxed: mac }
+  return { ...tidyRepo(dir), branch: dir ? branchOf(dir) : '', check, shells: shells(), boxed: mac, recent: codes().map(tidyRepo) }
+}
+/** Code folders used lately, in any project, newest first. */
+const codes = () =>
+  [...new Set([settings.code[settings.dir], ...settings.codes, ...Object.values(settings.code)])].filter(Boolean).slice(0, 8)
+function useCode(dir) {
+  settings.code[settings.dir] = dir
+  settings.codes = [...new Set([dir, ...codes()])].slice(0, 8)
+  saveSettings()
+}
+/** Only a folder that was picked by hand before can be chosen again by name. */
+function chooseCode(dir) {
+  if (!codes().includes(dir)) throw new Error('Not allowed')
+  if (!existsSync(dir)) throw new Error('That folder isn’t there any more')
+  useCode(dir)
+  return code()
 }
 async function pickCode() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
@@ -210,10 +225,7 @@ async function pickCode() {
     buttonLabel: 'Use this folder',
     properties: ['openDirectory'],
   })
-  if (!canceled && filePaths[0]) {
-    settings.code[settings.dir] = filePaths[0]
-    saveSettings()
-  }
+  if (!canceled && filePaths[0]) useCode(filePaths[0])
   return code()
 }
 
@@ -292,7 +304,8 @@ function listen() {
   })
   handle('save', save)
   handle('agents', status)
-  handle('code', (pick) => (pick ? pickCode() : code()))
+  handle('code', (pick) => (pick === true ? pickCode() : typeof pick === 'string' ? chooseCode(pick) : code()))
+  handle('branches', () => runs.branches(settings.code[settings.dir]))
   handle('openers', openers)
   handle('open-code', (id) => {
     const dir = settings.code[settings.dir]

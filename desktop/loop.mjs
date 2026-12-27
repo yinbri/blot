@@ -537,7 +537,7 @@ export class Run {
 
   async #go() {
     const { spec, copies } = this
-    const { base, on, changed } = await copies.open()
+    const { base, on, changed } = await copies.open(spec.from)
     this.base = base
     this.#set({ base, on, repo: copies.repo })
     if (changed)

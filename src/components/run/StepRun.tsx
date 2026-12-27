@@ -2,14 +2,16 @@ import { useEditorState, type Editor } from '@tiptap/react'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Play, RotateCcw } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
 import { Usual } from '@/components/run/Where'
 import { RunPanel } from '@/components/run/RunPanel'
 import { Setup } from '@/components/run/Setup'
-import { attempt, findAgents, useRuns } from '@/lib/runs'
+import { attempt, findAgents, getRuns, modelName, MOST, useRuns, type Run } from '@/lib/runs'
 import { desktop } from '@/lib/desktop'
-import { setLead, useLead } from '@/lib/lead'
+import { live, setLead, triesOf, useLead } from '@/lib/lead'
 import { aroundStep } from '@/lib/steps'
 import { countChecks } from '@/editor/step'
 import { uid } from '@/lib/utils'
@@ -36,7 +38,10 @@ export function StepRun({ editor, getPos }: { editor: Editor; getPos: () => numb
       }
     },
   })
-  const run = useRuns((s) => (id ? s.runs.findLast((r) => r.step === id && r.status !== 'discarded') : undefined))
+  const runs = useRuns((s) => s.runs)
+  /** Usually one. More when the step was started as several attempts. */
+  const tries = useMemo(() => (id ? triesOf(runs, id) : []), [runs, id])
+  const run = tries.at(-1)
   /** Opened from the chat, or from the list of sessions. */
   const asked = useLead((n) => !!id && n.setup === id)
   const open = () => {
@@ -56,31 +61,47 @@ export function StepRun({ editor, getPos }: { editor: Editor; getPos: () => numb
           step={stepAt(editor, getPos())?.node ?? null}
           doc={editor.state.doc}
           onCancel={close}
-          onStart={async (ask) => {
+          onStart={async (ask, writers) => {
             const step = stepAt(editor, getPos())
             const plan = editor.view.dom.dataset.doc ?? 'plan'
             if (!step) return
+            // All of them or none: half a set of attempts is nothing to choose between.
+            const room = MOST - getRuns().runs.filter(live).length
+            if (writers.length > room)
+              return void toast(room > 0 ? `There’s only room for ${room} more just now` : 'There’s no room for another just now', {
+                description: `Up to ${MOST} sessions work at once. Wait for one to finish, or ask for fewer attempts.`,
+              })
             const stepId = (step.node.attrs.id as string | null) ?? uid()
             if (!step.node.attrs.id) editor.view.dispatch(editor.state.tr.setNodeAttribute(step.at, 'id', stepId))
-            // An unmerged earlier try is replaced, so its copy doesn't pile up.
-            if (
-              run &&
-              run.status !== 'merged' &&
-              !(await attempt('The last try couldn’t be cleared', async () => (await desktop!.run('discard', run.id), true)))
-            )
-              return
-            const began = await attempt('That step couldn’t start', () =>
-              desktop!.run('start', null, {
-                ...ask,
-                notes: [aroundStep(plan, stepId), ask.notes].filter(Boolean).join('\n\n'),
-                plan,
-                step: stepId,
-              }),
-            )
+            // Unmerged earlier tries are replaced, so their copies don't pile up.
+            for (const old of tries)
+              if (
+                old.status !== 'merged' &&
+                !(await attempt('The last try couldn’t be cleared', async () => (await desktop!.run('discard', old.id), true)))
+              )
+                return
+            const group = writers.length > 1 ? uid() : undefined
+            let began = 0
+            for (const [i, write] of writers.entries()) {
+              const ok = await attempt('That step couldn’t start', () =>
+                desktop!.run('start', null, {
+                  ...ask,
+                  jobs: { ...ask.jobs, write },
+                  notes: [aroundStep(plan, stepId), ask.notes].filter(Boolean).join('\n\n'),
+                  plan,
+                  step: stepId,
+                  ...(group && { group, attempt: i + 1, of: writers.length }),
+                }),
+              )
+              if (!ok) break
+              began++
+            }
             if (!began) return
             close()
           }}
         />
+      ) : tries.length > 1 ? (
+        <Tries tries={tries} onAgain={open} />
       ) : run ? (
         <RunPanel run={run} onAgain={open} />
       ) : (
@@ -101,5 +122,52 @@ export function StepRun({ editor, getPos }: { editor: Editor; getPos: () => numb
         )
       )}
     </MotionConfig>
+  )
+}
+
+/** How one attempt stands, in a few words: what to compare them by. */
+function tryWords(run: Run) {
+  if (run.status === 'running') return 'Working'
+  if (run.status === 'asking') return 'Needs you'
+  if (run.status === 'failed') return 'Couldn’t finish'
+  if (run.status === 'stopped') return 'Stopped'
+  if (run.status === 'merged') return 'Merged'
+  const added = run.files.reduce((n, f) => n + f.added, 0)
+  const removed = run.files.reduce((n, f) => n + f.removed, 0)
+  const open = run.findings.filter((f) => f.state === 'open').length
+  return [
+    `${run.files.length} ${run.files.length === 1 ? 'file' : 'files'}, +${added} −${removed}`,
+    open ? `${open} ${open === 1 ? 'problem' : 'problems'} open` : run.clean ? 'proved' : 'not proved',
+  ].join(' · ')
+}
+
+/** Several attempts at one step, side by side. You look at each, then keep one. */
+function Tries({ tries, onAgain }: { tries: Run[]; onAgain: () => void }) {
+  const agents = useRuns((s) => s.agents)
+  const [picked, setPicked] = useState('')
+  const shown = tries.find((t) => t.id === picked) ?? tries.find((t) => t.status === 'ready') ?? tries[0]
+  return (
+    <div className="tries">
+      <div className="tries-tabs" role="tablist" aria-label="Attempts at this step">
+        {tries.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={t.id === shown.id}
+            className="press"
+            data-live={live(t) || undefined}
+            onClick={() => setPicked(t.id)}
+          >
+            <span>
+              <Brand id={t.jobs.write.provider} size={14} /> Attempt {t.attempt}
+            </span>
+            <small>{modelName(agents, t.jobs.write)}</small>
+            <small>{tryWords(t)}</small>
+          </button>
+        ))}
+      </div>
+      <RunPanel key={shown.id} run={shown} onAgain={onAgain} />
+    </div>
   )
 }

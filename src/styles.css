@@ -6080,6 +6080,50 @@
     }
   }
 
+  /* Attempts at one step: a tab each, saying who made it and how it stands. */
+  .tries-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .tries-tabs button {
+    display: grid;
+    flex: 1 1 150px;
+    gap: 1px;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    color: var(--muted-foreground);
+  }
+  .tries-tabs button > span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tries-tabs small {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tries-tabs [aria-selected='true'] {
+    border-color: var(--muted-foreground);
+    background: var(--raised);
+    color: var(--foreground);
+  }
+  @media (hover: hover) {
+    .tries-tabs [aria-selected='false']:hover {
+      background: var(--accent);
+      color: var(--foreground);
+    }
+  }
+
   .kinds {
     display: flex;
     flex-wrap: wrap;

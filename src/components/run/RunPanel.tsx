@@ -205,10 +205,14 @@ export function RunPanel({
     setBusy(false)
     return done
   }
+  /** Keeping one attempt removes the others, so that's asked about first. */
+  const [keeping, setKeeping] = useState(false)
   const merge = async () => {
+    if (run.group && !keeping) return setKeeping(true)
     setBusy(true)
     await mergeRun(run)
     setBusy(false)
+    setKeeping(false)
   }
   const added = run.files.reduce((n, f) => n + f.added, 0)
   const removed = run.files.reduce((n, f) => n + f.removed, 0)
@@ -398,6 +402,22 @@ export function RunPanel({
         </form>
       )}
 
+      {keeping && (
+        <div className="needs-you" role="alertdialog" aria-label="Keep this attempt">
+          <p>
+            Keep attempt {run.attempt}? It’s merged into {run.on}, and the other {run.of === 2 ? 'attempt is' : 'attempts are'} removed.
+            This can’t be undone.
+          </p>
+          <div>
+            <Button variant="outline" size="sm" autoFocus onClick={() => setKeeping(false)}>
+              Not yet
+            </Button>
+            <Button size="sm" disabled={busy} onClick={() => void merge()}>
+              Merge this one
+            </Button>
+          </div>
+        </div>
+      )}
       {sure && (
         <div className="needs-you" role="alertdialog" aria-label="Discard this step’s changes">
           <p>Discard what was written? This can’t be undone. Your own code stays as it is.</p>
@@ -415,7 +435,7 @@ export function RunPanel({
       {!live && !preparing && run.status === 'ready' && run.pull && (
         <Pull key={run.pull.commit} run={run} onAgain={() => setPreparing(true)} />
       )}
-      {!live && !sure && (
+      {!live && !sure && !keeping && (
         <div className="run-foot">
           {run.files.length > 0 && (
             <span className="run-size">
@@ -468,7 +488,7 @@ export function RunPanel({
           )}
           {run.status === 'ready' && !run.pull?.url && (
             <Button size="sm" variant={run.clean && !run.pull ? 'default' : 'outline'} disabled={busy} onClick={() => void merge()}>
-              <GitMerge /> {run.clean ? 'Merge' : 'Merge anyway'}
+              <GitMerge /> {run.group ? 'Keep this one' : run.clean ? 'Merge' : 'Merge anyway'}
             </Button>
           )}
         </div>

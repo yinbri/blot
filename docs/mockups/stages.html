@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Blot mascot stages</title>
+    <style>
+      :root {
+        --bg: #161616;
+        --panel: #101010;
+        --line: #2a2a2a;
+        --text: #ececec;
+        --dim: #a3a3a3;
+        --paper: #faf7f0;
+        --gold: #e8c268;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.5 'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        overflow-x: clip;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 56px 28px 96px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 30px;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        margin: 64px 0 6px;
+        font-size: 18px;
+      }
+      p {
+        max-width: 580px;
+        margin: 0;
+        color: var(--dim);
+      }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .card {
+        display: grid;
+        justify-items: center;
+        align-content: start;
+        gap: 6px;
+        min-width: 0;
+        padding: 26px 16px 20px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        text-align: center;
+      }
+      .card canvas {
+        margin-bottom: 8px;
+      }
+      .card[data-pick] {
+        border-color: var(--gold);
+      }
+      .card[data-now] {
+        border-style: dashed;
+      }
+      .card b {
+        font-size: 14px;
+      }
+      .card span {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .card em {
+        padding: 2px 9px;
+        border-radius: 99px;
+        background: #3a3016;
+        color: var(--gold);
+        font-style: normal;
+        font-size: 12px;
+      }
+      .card i {
+        font-style: normal;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--c, #7d7d7d);
+      }
+      .loop {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 18px;
+        margin-top: 20px;
+        padding: 22px 26px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .loop[data-light] {
+        margin-top: 12px;
+        background: var(--paper);
+        border-color: #e6e1d6;
+        color: #1c1c1c;
+      }
+      .loop > div {
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        font-size: 12px;
+      }
+      .loop > s {
+        text-decoration: none;
+        color: #6b6b6b;
+        font-size: 18px;
+      }
+      .rows {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .side {
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .side header {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 10px;
+        font-weight: 600;
+      }
+      .side > div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 9px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .side > div:first-of-type {
+        background: #242424;
+      }
+      .side small {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--c, var(--dim));
+      }
+      .side figure {
+        display: grid;
+        justify-items: center;
+        gap: 8px;
+        height: 100%;
+        margin: 0;
+        padding: 30px 12px;
+        align-content: center;
+        text-align: center;
+      }
+      .side figcaption {
+        max-width: 300px;
+        font-size: 13px;
+        color: var(--dim);
+      }
+      footer {
+        margin-top: 64px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--dim);
+      }
+      @media (max-width: 860px) {
+        .grid {
+          --n: 2 !important;
+        }
+        .rows {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Blot, from a thought to a thing</h1>
+      <p>
+        Blot is for planning, deciding, building and proving. So the body tells that story once, and four poses tell which part of it is
+        happening: ink at the top, where he is still an idea, and blocks at the bottom, where he has set into something built.
+      </p>
+
+      <h2>The body</h2>
+      <p>Two ways for a drop to turn solid, beside the drop he is now.</p>
+      <div class="grid" id="bodies" style="--n: 3"></div>
+
+      <h2>Four stages, one character</h2>
+      <p>
+        The pose says what he is doing, and the fill follows it: cool while he thinks, warm while he builds, green or red on the result.
+      </p>
+      <div class="grid" id="stages" style="--n: 3"></div>
+
+      <h2>One step, start to finish</h2>
+      <p>The same five in a row, as they would follow each other while a step runs.</p>
+      <div id="loop"></div>
+
+      <h2>In place</h2>
+      <p>
+        At 18px there is no room for a flag or a tick, so in a list the colour carries the stage and the word beside it says the rest. The
+        props come back wherever he is drawn large.
+      </p>
+      <div class="rows" id="place"></div>
+
+      <h2>The other body, same poses</h2>
+      <div class="grid" id="other" style="--n: 5"></div>
+
+      <footer>
+        Drawn in code on a canvas: no image files. The poses map onto the moods the sprite already has (thinking, writing, happy), so
+        adopting this means a new body in <code>src/components/blot/sprite.ts</code>, four props, and a fill for each stage.
+      </footer>
+    </main>
+
+    <script>
+      const N = 24
+      const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t))
+      /** The top of every body: a drop with its tip a little to the right, as he has now. */
+      const liquid = (x, y) => {
+        if (y < 9.2) {
+          const up = (9.2 - y) / 6.6
+          return up < 1 && Math.abs(x - (12 + up * 0.8)) < 5.8 * Math.pow(1 - up, 1.7)
+        }
+        return (x - 12) ** 2 + (y - 11.4) ** 2 * 1.1 < 6.8 ** 2
+      }
+      const EYES = [
+        [9.2, 10.8],
+        [14.8, 10.8],
+      ]
+
+      /** 1 body, 4 a dark line cut into it. Coordinates run 0 to 24, y down. */
+      const BODIES = {
+        drop: {
+          name: 'Drop',
+          says: 'All ink. Nothing has been made yet.',
+          tag: 'What he is now',
+          at: (x, y) => (liquid(x, y) ? 1 : 0),
+          feet: [9, 15, 17.8],
+        },
+        courses: {
+          name: 'Courses',
+          says: 'Ink above, two courses of blocks below. He is setting from the ground up.',
+          tag: 'Laid in blocks',
+          at(x, y) {
+            if (y < 11.4) return liquid(x, y) ? 1 : 0
+            if (x < 5.2 || x >= 18.8 || y >= 19.6) return 0
+            // Mortar: two courses, the joints of one over the middles of the other.
+            if (Math.abs(y - 13.7) < 0.24 || Math.abs(y - 16.65) < 0.24) return 4
+            if (y > 13.7 && y < 16.65 && (Math.abs(x - 9.7) < 0.24 || Math.abs(x - 14.3) < 0.24)) return 4
+            if (y > 16.65 && (Math.abs(x - 7.5) < 0.24 || Math.abs(x - 12) < 0.24 || Math.abs(x - 16.5) < 0.24)) return 4
+            return 1
+          },
+          feet: [8.4, 14.8, 19.6],
+        },
+        plinth: {
+          name: 'Plinth',
+          says: 'The drop widens into square steps, like something standing on what it built.',
+          tag: 'Stepped',
+          at(x, y) {
+            if (y < 13.6) return liquid(x, y) || (y >= 11.4 && Math.abs(x - 12) < 6.5) ? 1 : 0
+            if (y < 16.6) return Math.abs(x - 12) < 7.8 ? 1 : 0
+            if (y < 19.6) return Math.abs(x - 12) < 9.4 ? 1 : 0
+            return 0
+          },
+          feet: [7.4, 15.8, 19.6],
+        },
+      }
+
+      // Dark to light. The last colour of a glowing fill is the ember.
+      const FILLS = {
+        dusk: { pal: ['#1d2b6b', '#3a4bb0', '#7f8ff0', '#c3c8ff', '#ff7a3d'], eye: '#fff', glow: true },
+        violet: { pal: ['#2a1466', '#5b35c9', '#9a7bf5', '#d6c8ff', '#f0eaff'], eye: '#fff' },
+        sun: { pal: ['#e8380d', '#ff5a1f', '#ff8a1f', '#ffc21f', '#ffe9a8'], eye: '#fff' },
+        green: { pal: ['#0c3b24', '#1f7a43', '#43b86e', '#a8ecb8', '#eafff0'], eye: '#fff' },
+        red: { pal: ['#5c0f14', '#a81f24', '#e5484d', '#ff9a8f', '#ffe1dc'], eye: '#fff' },
+      }
+      const STAGES = [
+        {
+          id: 'plan',
+          name: 'Planning',
+          fill: 'dusk',
+          c: '#9fb0ff',
+          says: 'He looks along a dotted path to a flag: the end goal.',
+          where: 'Notes and plans',
+        },
+        {
+          id: 'weigh',
+          name: 'Strategy',
+          fill: 'violet',
+          c: '#bfa3ea',
+          says: 'Two options, and his eyes go from one to the other.',
+          where: 'Council and decisions',
+        },
+        {
+          id: 'build',
+          name: 'Building',
+          fill: 'sun',
+          c: '#ffb45a',
+          says: 'He lifts the next block into place.',
+          where: 'A step that is running',
+        },
+        {
+          id: 'pass',
+          name: 'Proved',
+          fill: 'green',
+          c: '#7fd99a',
+          says: 'One eye becomes a tick: the tests pass with the change and fail without it.',
+          where: 'Ready to merge',
+        },
+        {
+          id: 'fail',
+          name: 'Not yet',
+          fill: 'red',
+          c: '#ff8f88',
+          says: 'One eye becomes a cross, and he waits for you.',
+          where: 'A check that failed',
+        },
+      ]
+
+      const BAYER = [
+        [0, 8, 2, 10],
+        [12, 4, 14, 6],
+        [3, 11, 1, 9],
+        [15, 7, 13, 5],
+      ]
+      function field(u, v, t, glow) {
+        let f = 0.5 + 0.28 * Math.sin(u * 3.1 + t * 0.7 + Math.sin(v * 2.3 - t * 0.4)) + 0.22 * Math.cos(v * 3.7 - t * 0.5 + u * 1.4)
+        f += 0.25 * (0.5 - v)
+        if (glow) {
+          const dx = u - (0.5 + 0.08 * Math.sin(t * 0.6))
+          const dy = v - (0.3 + 0.03 * Math.cos(t * 0.8))
+          f += 0.75 * Math.exp(-(dx * dx + dy * dy) * 130)
+        }
+        return Math.min(1, Math.max(0, f))
+      }
+
+      const masks = new Map()
+      /** The body as cells, k to a unit. A cell with nothing below and to its right is in shade. */
+      function mask(id, k) {
+        const key = `${id}/${k}`
+        if (masks.has(key)) return masks.get(key)
+        const at = (x, y) => Number(BODIES[id].at(x, y)) || 0
+        const n = N * k
+        const cells = Array.from({ length: n }, () => new Uint8Array(n))
+        for (let y = 0; y < n; y++)
+          for (let x = 0; x < n; x++) {
+            const sx = (x + 0.5) / k
+            const sy = (y + 0.5) / k
+            let part = at(sx, sy)
+            if (part === 1 && !at(sx + 1, sy + 1)) part = 2
+            cells[y][x] = part
+          }
+        masks.set(key, cells)
+        return cells
+      }
+
+      /**
+       * Draws him. `wide` leaves room at the sides for what he is looking at or holding.
+       * pose: idle | plan | weigh | build | pass | fail
+       */
+      function draw(canvas, { body = 'courses', fill: fillId = 'dusk', pose = 'idle', size = 120, k = 3, wide = false, t = 8 } = {}) {
+        const fill = FILLS[fillId]
+        const pal = fill.pal
+        const cells = mask(body, k)
+        const ox = wide ? 7 : 0
+        const cols = (N + ox * 2) * k
+        const rows = N * k
+        const px = Math.max(1, Math.round((size * devicePixelRatio) / rows))
+        canvas.width = cols * px
+        canvas.height = rows * px
+        canvas.style.height = `${size}px`
+        canvas.style.width = `${(size * cols) / rows}px`
+        const g = canvas.getContext('2d')
+        const tiny = k === 1
+        const top = pal.length - (fill.glow ? 2 : 1)
+        const u = k * px
+        /** A block of whole cells, in his own coordinates. */
+        const rect = (x, y, w, h, c) => {
+          g.fillStyle = c
+          g.fillRect(
+            Math.round((x + ox) * k) * px,
+            Math.round(y * k) * px,
+            Math.max(1, Math.round(w * k)) * px,
+            Math.max(1, Math.round(h * k)) * px,
+          )
+        }
+
+        for (let y = 0; y < rows; y++)
+          for (let x = 0; x < N * k; x++) {
+            const part = tiny && cells[y][x] === 4 ? 1 : cells[y][x]
+            if (!part) continue
+            let f = field(x / rows, y / rows, t, fill.glow && !tiny)
+            if (part === 2) f *= 0.5
+            let c
+            if (part === 4) c = pal[0]
+            else if (fill.glow && !tiny && f > 0.97 && part !== 2) c = pal[pal.length - 1]
+            else c = pal[Math.min(top, Math.max(0, Math.round(f * top + (BAYER[y & 3][x & 3] + 0.5) / 16 - 0.5)))]
+            g.fillStyle = c
+            g.fillRect((x + ox * k) * px, y * px, px, px)
+          }
+        const [fa, fb, base] = BODIES[body].feet
+        for (const fx of [fa, fb]) rect(fx, base, 1.8, 1.8, pal[1])
+
+        // What he is looking at or holding.
+        if (wide && pose === 'plan') {
+          for (const dx of [22.4, 24.4, 26.4]) rect(dx, 20.6, 0.8, 0.8, pal[3])
+          rect(28.6, 8.6, 0.7, 12.8, pal[3])
+          // A pennant, flying back toward him.
+          for (let i = 0; i < 8; i++) {
+            const w = 4.6 * (1 - Math.abs(i - 3.5) / 4.6)
+            rect(28.6 - w, 8.6 + i * 0.5, w, 0.5, '#ff7a3d')
+          }
+        }
+        const left = Math.sin(t * 1.1) < 0
+        if (wide && pose === 'weigh') {
+          for (const [x, on, c] of [
+            [-5.6, left, '#ff7a3d'],
+            [25.6, !left, '#7fe3d0'],
+          ]) {
+            const y = on ? 4.6 : 5.6
+            rect(x, y, 4, 4, c)
+            if (!on)
+              g.clearRect(
+                Math.round((x + 0.8 + ox) * k) * px,
+                Math.round((y + 0.8) * k) * px,
+                Math.round(2.4 * k) * px,
+                Math.round(2.4 * k) * px,
+              )
+          }
+        }
+        if (wide && pose === 'build') {
+          const lift = Math.round(Math.sin(t * 2.2) * 2) / 2
+          const by = 9.6 + lift
+          rect(22.2, by, 4.6, 3, pal[3])
+          rect(22.2, by + 2.4, 4.6, 0.6, pal[1])
+          rect(26.2, by, 0.6, 3, pal[1])
+          // Where it is going.
+          for (const dx of [22.2, 23.9, 25.6]) rect(dx, 16.9, 1, 0.5, pal[2])
+        }
+
+        // Eyes.
+        g.fillStyle = g.strokeStyle = fill.eye
+        g.lineCap = g.lineJoin = 'round'
+        const blink = Math.floor(t * 2) % 23 === 0
+        const lookX = pose === 'plan' ? 0.7 : pose === 'weigh' ? (left ? -0.7 : 0.7) : pose === 'build' ? 0.7 : 0
+        const lookY = pose === 'weigh' ? -0.5 : pose === 'build' ? 0.3 : 0
+        EYES.forEach(([ex, ey], i) => {
+          const cx = (ex + ox) * u
+          g.beginPath()
+          if (tiny) return g.fillRect(Math.round(ex - 1 + ox) * u, Math.round(ey - 1.5) * u, 2 * u, 3 * u)
+          if (i === 1 && pose === 'pass') {
+            g.lineWidth = u * 0.95
+            g.moveTo(cx - 1.5 * u, (ey + 0.2) * u)
+            g.lineTo(cx - 0.4 * u, (ey + 1.3) * u)
+            g.lineTo(cx + 1.7 * u, (ey - 1.3) * u)
+            return g.stroke()
+          }
+          if (i === 1 && pose === 'fail') {
+            g.lineWidth = u * 0.95
+            g.moveTo(cx - 1.2 * u, (ey - 1.2) * u)
+            g.lineTo(cx + 1.2 * u, (ey + 1.2) * u)
+            g.moveTo(cx + 1.2 * u, (ey - 1.2) * u)
+            g.lineTo(cx - 1.2 * u, (ey + 1.2) * u)
+            return g.stroke()
+          }
+          if (pose === 'pass') {
+            // The other eye smiles.
+            g.lineWidth = u * 0.85
+            g.arc(cx, (ey + 0.9) * u, 1.15 * u, Math.PI * 1.1, Math.PI * 1.9)
+            return g.stroke()
+          }
+          if (blink || pose === 'fail') g.roundRect(cx - u, (ey + 0.2) * u, 2 * u, 0.8 * u, u * 0.35)
+          else g.roundRect(cx + (lookX - 0.9) * u, (ey - 1.5 + lookY) * u, 1.8 * u, 3 * u, u * 0.85)
+          g.fill()
+        })
+      }
+
+      const live = []
+      const el = (tag, props = {}, ...kids) => {
+        const e = Object.assign(document.createElement(tag), props)
+        for (const [k, v] of Object.entries(props.data ?? {})) e.dataset[k] = v
+        e.append(...kids)
+        return e
+      }
+      const blot = (opts) => {
+        const c = document.createElement('canvas')
+        live.push([c, opts])
+        draw(c, opts)
+        return c
+      }
+      const $ = (id) => document.getElementById(id)
+      const PICK = 'courses'
+      const OTHER = 'plinth'
+
+      for (const id of Object.keys(BODIES)) {
+        const b = BODIES[id]
+        $('bodies').append(
+          el(
+            'div',
+            { className: 'card', data: id === PICK ? { pick: '' } : id === 'drop' ? { now: '' } : {} },
+            blot({ body: id, size: 168, k: 4 }),
+            el('i', { textContent: b.tag }),
+            el('b', { textContent: b.name }),
+            el('span', { textContent: b.says }),
+            ...(id === PICK ? [el('em', { textContent: 'My pick' })] : []),
+          ),
+        )
+      }
+
+      for (const s of STAGES)
+        $('stages').append(
+          el(
+            'div',
+            { className: 'card', style: `--c:${s.c}` },
+            blot({ body: PICK, fill: s.fill, pose: s.id, size: 150, wide: true }),
+            el('i', { textContent: s.where }),
+            el('b', { textContent: s.name }),
+            el('span', { textContent: s.says }),
+          ),
+        )
+
+      for (const light of [false, true]) {
+        const row = el('div', { className: 'loop', data: light ? { light: '' } : {} })
+        STAGES.forEach((s, i) => {
+          if (i) row.append(el('s', { textContent: s.id === 'fail' ? 'or' : '→' }))
+          row.append(el('div', {}, blot({ body: PICK, fill: s.fill, pose: s.id, size: 72, k: 2, wide: true }), s.name))
+        })
+        $('loop').append(row)
+      }
+
+      const side = el('div', { className: 'side' }, el('header', {}, blot({ body: PICK, size: 22, k: 1 }), 'Blot'))
+      for (const [title, word, s] of [
+        ['Composer cleanup', 'Planning', STAGES[0]],
+        ['Which sync to keep', 'Council is weighing', STAGES[1]],
+        ['Hide options behind one button', 'Building step 2', STAGES[2]],
+        ['Count the controls', 'Proved', STAGES[3]],
+        ['Tab close button', 'A check failed', STAGES[4]],
+      ])
+        side.append(
+          el('div', {}, blot({ body: PICK, fill: s.fill, size: 18, k: 1 }), title, el('small', { textContent: word, style: `--c:${s.c}` })),
+        )
+      $('place').append(
+        side,
+        el(
+          'div',
+          { className: 'side' },
+          el(
+            'figure',
+            {},
+            blot({ body: PICK, fill: 'dusk', pose: 'plan', size: 104, wide: true }),
+            el('b', { textContent: 'No plan yet' }),
+            el('figcaption', { textContent: 'Write where this should end up, and Blot will lay out the steps to get there.' }),
+          ),
+        ),
+      )
+
+      for (const s of STAGES)
+        $('other').append(
+          el(
+            'div',
+            { className: 'card', style: `--c:${s.c}` },
+            blot({ body: OTHER, fill: s.fill, pose: s.id, size: 96, k: 2, wide: true }),
+            el('i', { textContent: s.name }),
+          ),
+        )
+
+      // The fills drift and the poses move, a few frames a second. Still under reduced motion.
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let last = 0
+        const tick = (now) => {
+          if (now - last > 140) {
+            last = now
+            for (const [c, opts] of live) draw(c, { ...opts, t: 8 + now / 1400 })
+          }
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }
+    </script>
+  </body>
+</html>

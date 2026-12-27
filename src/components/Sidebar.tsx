@@ -28,7 +28,9 @@ import {
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import { openAppearance } from '@/components/Appearance'
+import { Brand } from '@/components/Brand'
 import { pickIcon } from '@/components/IconPicker'
 import { BoardIcon, DecisionsIcon, DocIcon, JournalIcon, PageIcon, Side, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
 import { ProjectMenu } from '@/components/ProjectMenu'
@@ -40,7 +42,7 @@ import { desktop, keys } from '@/lib/desktop'
 import { openInTab } from '@/lib/history'
 import { glide, leave, swap } from '@/lib/motion'
 import { newPlanInside } from '@/lib/plan'
-import { useRuns, type Run } from '@/lib/runs'
+import { attempt, useRuns, type Run } from '@/lib/runs'
 import { useWorkStatus } from '@/lib/status'
 import { besideQuick, isLive, openQuick, quickRuns, quickStatus } from '@/lib/sessions'
 import { openSpace, spaceOf, type Space } from '@/lib/spaces'
@@ -641,6 +643,17 @@ export function MoveMenu({ doc }: { doc: Doc }) {
   )
 }
 
+/** Puts the command on the clipboard. Running it is yours to do: Blot doesn't touch another app's settings. */
+async function copyConnect(who: 'claude' | 'codex') {
+  const got = await attempt('The command couldn’t be made', () => desktop!.connect())
+  if (!got) return
+  await navigator.clipboard.writeText(got[who])
+  toast('Command copied', {
+    description: `Paste it in a terminal once. After that ${who === 'claude' ? 'Claude Code' : 'Codex'} can read this project’s notes, plans, board and tasks, and change nothing.`,
+    duration: 9000,
+  })
+}
+
 function SettingsMenu({ onTheme, rail }: { onTheme: () => void; rail?: boolean }) {
   const dark = useStore((s) => s.theme === 'dark')
   const [rules, setRules] = useState(false)
@@ -658,9 +671,19 @@ function SettingsMenu({ onTheme, rail }: { onTheme: () => void; rail?: boolean }
             {dark ? <Sun /> : <Moon />} {dark ? 'Light mode' : 'Dark mode'}
           </MenuItem>
           {desktop ? (
-            <MenuItem onSelect={() => setRules(true)}>
-              <ScrollText /> House rules
-            </MenuItem>
+            <>
+              <MenuItem onSelect={() => setRules(true)}>
+                <ScrollText /> House rules
+              </MenuItem>
+              <hr />
+              <p className="menu-label">Let your own agent read this project</p>
+              <MenuItem onSelect={() => void copyConnect('claude')}>
+                <Brand id="claude" size={15} /> Copy the command for Claude Code
+              </MenuItem>
+              <MenuItem onSelect={() => void copyConnect('codex')}>
+                <Brand id="codex" size={15} /> Copy the command for Codex
+              </MenuItem>
+            </>
           ) : (
             <MenuItem onSelect={() => void saveCopy()}>
               <Download /> Save a copy for the desktop app

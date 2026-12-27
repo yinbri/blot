@@ -307,6 +307,25 @@ function listen() {
   handle('code', (pick) => (pick === true ? pickCode() : typeof pick === 'string' ? chooseCode(pick) : code()))
   handle('branches', () => runs.branches(settings.code[settings.dir]))
   handle('openers', openers)
+  // The command that lets your own Claude Code or Codex read this project's notes. Blot never runs it or
+  // touches their settings: you paste it yourself, and their own `mcp remove` takes it out again.
+  handle('connect', () => {
+    if (!settings.dir) throw new Error('Open a project first')
+    const q = (s) => `"${String(s).replaceAll('"', '\\"')}"`
+    const name = `blot-${
+      path
+        .basename(settings.dir)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'notes'
+    }`
+    const run = `-- ${q(process.execPath)} ${q(path.join(app.getAppPath(), 'desktop', 'mcp.mjs'))} ${q(settings.dir)}`
+    return {
+      name,
+      claude: `claude mcp add ${name} --scope user -e ELECTRON_RUN_AS_NODE=1 ${run}`,
+      codex: `codex mcp add ${name} --env ELECTRON_RUN_AS_NODE=1 ${run}`,
+    }
+  })
   handle('open-code', (id) => {
     const dir = settings.code[settings.dir]
     if (!dir || !existsSync(dir)) throw new Error('Pick a code folder first')

@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('desktop', {
   code: (pick) => ipcRenderer.invoke('code', pick),
   branches: () => ipcRenderer.invoke('branches'),
   openers: () => ipcRenderer.invoke('openers'),
+  connect: () => ipcRenderer.invoke('connect'),
   openCode: (id) => ipcRenderer.invoke('open-code', id),
   dictate: () => ipcRenderer.invoke('dictate'),
   rules: (next) => ipcRenderer.invoke('rules', next),

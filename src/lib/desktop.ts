@@ -44,6 +44,8 @@ type Desktop = {
   code: (pick?: boolean | string) => Promise<Code>
   branches: () => Promise<string[]>
   openers: () => Promise<{ id: string; name: string }[]>
+  /** The commands that let your own Claude Code or Codex read this project's notes. You run them, not Blot. */
+  connect: () => Promise<{ name: string; claude: string; codex: string }>
   /** Opens the code folder itself in one of `openers`. */
   openCode: (id: string) => Promise<void>
   dictate: () => Promise<void>

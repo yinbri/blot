@@ -1,4 +1,4 @@
-import { cpSync, existsSync, lstatSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import path from 'node:path'
 import { start, userEnv } from './agents.mjs'
 
@@ -20,7 +20,7 @@ export class Copies {
     Object.assign(this, { repo, folder, branch, signal, copies: {}, brought: [] })
   }
 
-  async git(args, copy, { allow = false } = {}) {
+  async git(args, copy, { allow = false, env: more } = {}) {
     const hooks = path.join(this.folder, 'no-hooks')
     mkdirSync(hooks, { recursive: true })
     const at = copy ? ['--git-dir', this.copies[copy].git, '--work-tree', this.copies[copy].dir] : ['-C', this.repo]
@@ -36,6 +36,7 @@ export class Copies {
     ].flatMap((s) => ['-c', s])
     const env = { ...(await userEnv()), GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_EDITOR: 'true' }
     for (const k of Object.keys(env)) if (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'].includes(k)) delete env[k]
+    Object.assign(env, more)
     const { code, out, err } = await start('git', [...set, ...at, ...args], {
       cwd: copy ? this.copies[copy].dir : this.repo,
       env,
@@ -227,5 +228,105 @@ export class Copies {
     await this.git(['worktree', 'prune'], null, { allow: true })
     if (branch) await this.git(['branch', '-D', this.branch], null, { allow: true })
     rmSync(this.folder, { recursive: true, force: true })
+  }
+}
+
+const BLOT = {
+  GIT_AUTHOR_NAME: 'Blot',
+  GIT_AUTHOR_EMAIL: 'blot@localhost',
+  GIT_COMMITTER_NAME: 'Blot',
+  GIT_COMMITTER_EMAIL: 'blot@localhost',
+}
+
+/**
+ * A session that works in your own folder, not a copy. Nothing here may commit, switch branches, clean, or touch your
+ * index: the folder is yours. What the agent did is kept as checkpoints instead: whole pictures of the folder, made
+ * through an index of their own and held under refs/blot/, where no branch or `git status` ever sees them.
+ * (The approach is T3 Code's: apps/server GitVcsDriver, MIT.)
+ */
+export class InPlace extends Copies {
+  inplace = true
+  /** The last checkpoint. The loop reads it wherever a copy would give its newest commit. */
+  tip = ''
+  head = async () => this.tip
+
+  get #refs() {
+    return `refs/blot/checkpoints/${path.basename(this.folder)}`
+  }
+
+  /** The folder as it stands, as a commit of its own. Returns `parent` when nothing differs from it. */
+  async snap(parent) {
+    mkdirSync(this.folder, { recursive: true })
+    const index = path.join(this.folder, 'index')
+    const env = { ...BLOT, GIT_INDEX_FILE: index }
+    rmSync(index, { force: true })
+    // Starting from your own index saves reading every file again. It's a copy: yours is never written.
+    const yours = (await this.git(['rev-parse', '--git-path', 'index'], null, { allow: true }))?.trim()
+    if (yours && existsSync(path.resolve(this.repo, yours))) copyFileSync(path.resolve(this.repo, yours), index)
+    else await this.git(['read-tree', 'HEAD'], null, { env })
+    await this.git(['add', '-A'], null, { env })
+    const tree = (await this.git(['write-tree'], null, { env })).trim()
+    if (parent && tree === (await this.git(['rev-parse', `${parent}^{tree}`])).trim()) return parent
+    const commit = (await this.git(['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', 'Blot checkpoint'], null, { env })).trim()
+    await this.git(['update-ref', `${this.#refs}/${Date.now()}`, commit])
+    return commit
+  }
+
+  async open() {
+    const { base: head, on } = await super.open()
+    // Measured from the folder as it is now, so work of yours that isn't committed never counts as the agent's.
+    this.tip = await this.snap(head)
+    return { base: this.tip, on, changed: 0 }
+  }
+  async add(name) {
+    if (name !== 'write') throw new Error('Working in your own folder is for one agent with no check. Turn Worktree on for a team')
+    this.copies.write = { dir: realpathSync(this.repo), git: (await this.git(['rev-parse', '--absolute-git-dir'])).trim() }
+  }
+  /** Where a copy would commit, this takes a checkpoint. Null when the folder hasn't changed since the last one. */
+  async commit() {
+    const now = await this.snap(this.tip)
+    if (now === this.tip) return null
+    return (this.tip = now)
+  }
+
+  /**
+   * Puts the folder back to a checkpoint. Only files that differ from it are touched, and only on disk: files made
+   * since are deleted, the others are written back. The folder as it was is checkpointed first, so nothing is lost.
+   */
+  async restore(target) {
+    const now = await this.snap(this.tip)
+    const parts = (await this.git(['diff', '--no-renames', '--name-status', '-z', target, now])).split('\0')
+    const back = []
+    const top = realpathSync(this.repo)
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const file = parts[i + 1]
+      const at = path.resolve(top, file)
+      if (!at.startsWith(top + path.sep)) continue
+      if (parts[i] === 'A') rmSync(at, { force: true })
+      else back.push(file)
+    }
+    if (back.length) {
+      const index = path.join(this.folder, 'index-back')
+      const env = { GIT_INDEX_FILE: index }
+      rmSync(index, { force: true })
+      await this.git(['read-tree', target], null, { env })
+      for (let i = 0; i < back.length; i += 100) await this.git(['checkout-index', '-f', '--', ...back.slice(i, i + 100)], null, { env })
+      rmSync(index, { force: true })
+    }
+    this.tip = target
+  }
+
+  /* Nothing of yours is ever merged, pushed or deleted for a session like this. */
+  merge() {
+    throw new Error('This session worked in your own folder, so there’s nothing to merge')
+  }
+  push() {
+    throw new Error('This session worked in your own folder. Commit and push it yourself')
+  }
+  /** Forgets the session: its notes and checkpoints go, and your folder stays exactly as it is. */
+  async remove() {
+    const refs = (await this.git(['for-each-ref', '--format=%(refname)', `${this.#refs}/`], null, { allow: true })) ?? ''
+    for (const ref of refs.split('\n').filter(Boolean)) await this.git(['update-ref', '-d', ref], null, { allow: true })
+    rmSync(this.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 }

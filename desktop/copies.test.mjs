@@ -24,7 +24,7 @@ test('a session can start from a branch the folder isn’t on', async () => {
     git(repo, 'checkout', '-q', 'main')
     writeFileSync(path.join(repo, 'unsaved.txt'), 'x\n')
 
-    const copies = new Copies({ repo, folder: '', branch: '' })
+    const copies = new Copies({ repo, folder: path.join(repo, '..', path.basename(repo) + '-blot'), branch: '' })
     assert.deepEqual(await copies.branches(), ['main', 'feature/x'])
 
     const here = await copies.open()
@@ -40,5 +40,6 @@ test('a session can start from a branch the folder isn’t on', async () => {
     await assert.rejects(() => copies.open('nope'), /no branch called nope/)
   } finally {
     rmSync(repo, { recursive: true, force: true })
+    rmSync(`${repo}-blot`, { recursive: true, force: true })
   }
 })

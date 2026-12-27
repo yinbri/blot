@@ -37,7 +37,7 @@ SOFTWARE.
 
 ## T3 Code
 
-A session's page borrows from [T3 Code](https://github.com/pingdotgg/t3code)'s chat: the working timer, the band of light across what it's doing, the work log, the row for each subagent, the composer's round button, and the controls under a message (copy, reply, write again, the time). Sessions are set in Inter, as T3 Code is. The parts were ported and rewritten; they are in `src/components/session` and the `.qs-` rules in `src/styles.css`. A session that works in your own folder keeps its undo points the way T3 Code's `GitVcsDriver` keeps checkpoints: commits made through an index of their own and held under a private ref, so your branch and index are never touched (`InPlace` in `desktop/copies.mjs`, rewritten).
+A session's page borrows from [T3 Code](https://github.com/pingdotgg/t3code)'s chat: the working timer, the band of light across what it's doing, the work log, the row for each subagent, the composer's round button, and the controls under a message (copy, reply, write again, the time). Sessions are set in Inter, as T3 Code is. The parts were ported and rewritten; they are in `src/components/session` and the `.qs-` rules in `src/styles.css`. The model picker (`src/components/run/ModelPicker.tsx`, the `.mp` rules) follows T3 Code's: a rail of providers under Favorites, a search box over the list of models, and a column for effort, at its measures. A session that works in your own folder keeps its undo points the way T3 Code's `GitVcsDriver` keeps checkpoints: commits made through an index of their own and held under a private ref, so your branch and index are never touched (`InPlace` in `desktop/copies.mjs`, rewritten).
 
 ```text
 MIT License

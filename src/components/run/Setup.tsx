@@ -8,7 +8,20 @@ import { AccessItems, AccessMenu, ACCESS, JobMenu, PickMenu } from '@/components
 import { RulesDialog } from '@/components/run/dialogs'
 import { Button } from '@/components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
-import { keepSetup, lastSetup, pickCode, usualJobs, useRuns, type Access, type Job, type Jobs, type Kind, type RunAsk } from '@/lib/runs'
+import {
+  keepSetup,
+  lastSetup,
+  modelName,
+  pickCode,
+  usualJobs,
+  useRuns,
+  writersFor,
+  type Access,
+  type Job,
+  type Jobs,
+  type Kind,
+  type RunAsk,
+} from '@/lib/runs'
 import { drawingOf } from '@/lib/drawing'
 import { getState, useStore } from '@/lib/store'
 
@@ -57,7 +70,8 @@ export function Setup({
 }: {
   step: PMNode | null
   doc: PMNode
-  onStart: (ask: Omit<RunAsk, 'plan' | 'step'>) => Promise<void>
+  /** With more than one writer, each makes an attempt of its own. */
+  onStart: (ask: Omit<RunAsk, 'plan' | 'step'>, writers: Job[]) => Promise<void>
   onCancel: () => void
 }) {
   const agents = useRuns((s) => s.agents)
@@ -76,6 +90,8 @@ export function Setup({
   const [shell, setShell] = useState(last.shell)
   const [busy, setBusy] = useState(false)
   const [rules, setRules] = useState(false)
+  // Never remembered: each attempt uses your plan again, so it's a choice for this step.
+  const [attempts, setAttempts] = useState(1)
   const [extras, setExtras] = useState<Extra[]>(() => {
     // The end goal and its pictures come along on their own.
     const found: Extra[] = []
@@ -150,23 +166,27 @@ export function Setup({
       shell,
       ...(code.dir && { checks: { ...last.checks, [code.dir]: check } }),
     })
-    await onStart({
-      title: title || goal.trim().split('\n')[0],
-      goal,
-      kind,
-      access,
-      jobs: chosen,
-      risky,
-      check,
-      shell: shell ?? code.shells[0].id,
-      notes: extras
-        .flatMap((e) => (e.kind === 'note' ? [`${e.name}\n${e.body}`] : e.words ? [`What the drawing says\n${e.words}`] : []))
-        .join('\n\n'),
-      pictures: extras.filter((e) => e.kind === 'picture').map((e) => e.body),
-    })
+    await onStart(
+      {
+        title: title || goal.trim().split('\n')[0],
+        goal,
+        kind,
+        access,
+        jobs: chosen,
+        risky,
+        check,
+        shell: shell ?? code.shells[0].id,
+        notes: extras
+          .flatMap((e) => (e.kind === 'note' ? [`${e.name}\n${e.body}`] : e.words ? [`What the drawing says\n${e.words}`] : []))
+          .join('\n\n'),
+        pictures: extras.filter((e) => e.kind === 'picture').map((e) => e.body),
+      },
+      writers,
+    )
     setBusy(false)
   }
 
+  const writers = writersFor(agents, jobs.write, attempts)
   const job = (role: keyof typeof jobs, name: string) => (
     <div className="setup-row">
       <JobMark stage={role} />
@@ -244,6 +264,17 @@ export function Setup({
 
       <div className="setup-rows">
         {job('write', 'Writes')}
+        <div className="setup-row">
+          <span>
+            Attempts
+            <small>
+              {attempts === 1
+                ? 'More than one are made side by side, and you keep the one you like.'
+                : `${writers.map((w) => modelName(agents, w)).join(', ')}. Each works in its own copy, and you keep one.`}
+            </small>
+          </span>
+          <PickMenu label="Attempts" value={String(attempts)} options={ATTEMPTS} onChange={(id) => setAttempts(Number(id))} />
+        </div>
         {reviewed && (
           <label className="setup-row">
             <JobMark stage="tests" />
@@ -289,8 +320,9 @@ export function Setup({
         </div>
       </div>
 
-      {(none || same || access === 'full' || (code?.here && !check) || (code && !code.boxed)) && (
+      {(attempts > 1 || none || same || access === 'full' || (code?.here && !check) || (code && !code.boxed)) && (
         <ul className="run-warn">
+          {attempts > 1 && <Warn>{`${attempts === 2 ? 'Two' : 'Three'} attempts use about that many times as much of your plans.`}</Warn>}
           {none && <Warn>None of your agents are ready. Open a model menu to see what’s missing.</Warn>}
           {same === 'model' && <Warn>The same model writes and reviews, so it may miss its own mistakes.</Warn>}
           {same === 'company' && <Warn>Both models come from the same company, so they may share blind spots.</Warn>}
@@ -315,6 +347,11 @@ export function Setup({
     </section>
   )
 }
+const ATTEMPTS = [
+  { id: '1', name: 'One' },
+  { id: '2', name: 'Two' },
+  { id: '3', name: 'Three' },
+]
 const JobMark = ({ stage }: { stage: keyof typeof JOBS }) => {
   const { Icon, ink } = JOBS[stage]
   return (

@@ -82,8 +82,19 @@ const say = (work: string, m: Omit<Message, 'id' | 'work'>, id = uid()) =>
 
 /* ---- Sessions and steps ---- */
 export const live = (r: Run) => r.status === 'running' || r.status === 'asking'
-export const lastRunOf = (runs: Run[], step: string) =>
-  step ? runs.findLast((r) => r.step === step && r.status !== 'discarded') : undefined
+/** The runs of a step that count now: its newest one, or every attempt started along with it. */
+export function triesOf(runs: Run[], step: string): Run[] {
+  const newest = step ? runs.findLast((r) => r.step === step && r.status !== 'discarded') : undefined
+  if (!newest?.group) return newest ? [newest] : []
+  return runs
+    .filter((r) => r.step === step && r.group === newest.group && r.status !== 'discarded')
+    .sort((a, b) => (a.attempt ?? 0) - (b.attempt ?? 0))
+}
+/** The one run that says how a step stands: the merged attempt, else one that's working, else one that's ready. */
+export function lastRunOf(runs: Run[], step: string) {
+  const tries = triesOf(runs, step)
+  return tries.find((r) => r.status === 'merged') ?? tries.find(live) ?? tries.find((r) => r.status === 'ready') ?? tries.at(-1)
+}
 const STATUS: Record<Run['status'], string> = {
   running: 'working',
   asking: 'waiting for the person',
@@ -101,7 +112,8 @@ export function planOf(work: string) {
 }
 export const stepName = (run: Run) => {
   const n = stepsOf(run.plan).find((s) => s.id === run.step)?.n
-  return n ? `Step ${n}: ${run.title}` : run.title
+  const which = run.group && run.attempt ? ` (attempt ${run.attempt})` : ''
+  return `${n ? `Step ${n}: ${run.title}` : run.title}${which}`
 }
 /** The first step that isn't ticked off or merged. */
 export const nextStep = (planId: string): PlanStep | undefined =>
@@ -175,7 +187,7 @@ export const kindOf = (title: string) => (/\b(fix|bug|broken|wrong|crash|error)/
 
 export async function mergeRun(run: Run) {
   const done = await attempt('It wasn’t merged', async () => (await desktop!.run('merge', run.id), true))
-  if (done) toast(`Merged into ${run.on}`, { description: 'The step’s boxes are ticked.' })
+  if (done) toast(`Merged into ${run.on}`, { description: run.group ? 'The other attempts are removed.' : 'The step’s boxes are ticked.' })
 }
 
 /** Sends your words to a session: an answer if it asked something, a request otherwise. */

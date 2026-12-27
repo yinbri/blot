@@ -62,6 +62,10 @@ export type RunAsk = {
   risky: boolean
   access: Access
   jobs: Jobs
+  /** One of a few attempts at the same step, started together. */
+  group?: string
+  attempt?: number
+  of?: number
 }
 /** A session started without a plan, with your message as its goal: one agent, or a team that checks each other. */
 export type QuickAsk = {
@@ -116,6 +120,10 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   id: string
   /** Started without a plan, so it's nobody's step. */
   quick?: boolean
+  /** One of a few attempts at the same step: which set it belongs to, which one it is, and out of how many. */
+  group?: string
+  attempt?: number
+  of?: number
   status: 'running' | 'asking' | 'ready' | 'stopped' | 'failed' | 'merged' | 'discarded'
   round: number
   stages: Partial<Record<StageName, { state: 'working' | 'done' | 'failed' | 'skipped' | 'stopped'; note: string }>>
@@ -302,6 +310,16 @@ export function usualJobs(agents: Agent[]): Record<Role, Job> {
     return { provider: 'claude', model: 'opus', effort: 'medium' }
   }
   return { write: pick('write'), tests: pick('tests'), review: pick('review'), final: pick('final'), pull: pick('pull') }
+}
+/** As many as can work at once, and so as many attempts as one step can have. */
+export const MOST = 3
+/** Who writes each attempt: the one you picked, then your other agents, so the attempts really are different. */
+export function writersFor(agents: Agent[] | null, write: Job, n: number): Job[] {
+  const others = (agents ?? [])
+    .filter((a) => a.state === 'ready' && a.id !== write.provider && a.models.length)
+    .map((a) => ({ provider: a.id, model: WISH.write.find(([p]) => p === a.id)?.[1] ?? a.models[0][0], effort: write.effort }))
+  const all = [write, ...others]
+  return Array.from({ length: n }, (_, i) => all[i % all.length])
 }
 /** Notes need a good reader more than a deep thinker, and it answers sooner. Only tools that can be kept away from your files. */
 export const NOTE_AGENTS = ['claude', 'codex']

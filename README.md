@@ -52,7 +52,13 @@ Each step runs in its own copy of your code. A problem raised in review only cou
 
 ### Quick sessions
 
-Not everything needs a plan. In Build, press **New session**, say what you want, and an agent works on it in a copy of your code, or, with Worktree off, in your folder itself with an Undo for each turn. Run it alone, or as a team with a reviewer and a tester. Keep it open beside a note while you write.
+Not everything needs a plan. In Build, press **New session** and say what you want.
+
+- **Where it works.** In a copy of your code that you merge when you're happy, or, with **Worktree** off, in your folder itself like a terminal agent, with an Undo for each turn. Pick the code folder and the branch under the box.
+- **Who works.** One agent alone, or a team with a reviewer and a tester.
+- **Which model.** A picker with your agents down the side, search, favorites and effort. An open session can move between its own agent's models and keep the conversation.
+- **What you see.** What the agent said and did, each subagent it started, and what it used. A panel beside it shows the changes as a diff, the session's files, and its details.
+- **Beside a note.** Keep a session open next to what you're writing.
 
 ### A board for what inspires you
 
@@ -112,13 +118,14 @@ What agents can and can't reach is in the [guide](docs/guide.md#what-agents-can-
 
 ## Where it stands
 
-This is an early personal project. So far it has been used on a Mac, with Claude and Codex. These parts are built but haven't been tried for real yet:
+This is an early personal project. So far it has been used on a Mac and on Windows, with Claude and Codex. These parts are built but haven't been tried for real yet:
 
-- the Windows app
 - Gemini
 - opening a pull request on GitHub from the app
 - signing in to Mobbin
-- sessions without a plan, started from the app's window (the agents behind them have run for real on Windows, with Claude and Codex)
+- a session with Worktree off, or a team session, started from the app's window (both have run for real on Windows through the same agent loop, without the window)
+
+On Windows, an agent that isn't given full access can edit files but can't run commands.
 
 ## Working on it
 

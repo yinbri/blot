@@ -25,6 +25,21 @@ Blot keeps those together. Each piece of work has a note, a board, a drawing, a 
 
 The app has three places, on a rail down the left: **Write** for notes, **Build** for agents and the work they're doing, and **Track** for tasks and decisions. Pages open as tabs.
 
+### Building got cheap. The rest didn't.
+
+Software has always gone plan, design, build, test, ship, maintain, and building used to be the slow, costly part. With agents it's now the quickest and cheapest. What's slow is deciding what to build and checking that what came back is right.
+
+Most agent tools only help with the build. Blot is made for the stages around it too:
+
+| Stage      | What Blot gives you                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------------------- |
+| **Plan**   | Notes, a tidy-up in your own words, feedback on gaps and risks, and a plan with steps, an end goal and tests.  |
+| **Design** | A board for what inspires you and drawings you and Blot share, both kept beside the note they belong to.       |
+| **Build**  | Sessions: agents working in a copy of your code, one step at a time or on anything you ask.                    |
+| **Test**   | A test that fails first, a reviewer who has to prove each problem, and proof the change is what makes it pass. |
+
+Shipping and maintaining are still yours: Blot stops at the merge, or at a pull request if you ask for one.
+
 ## How it works
 
 1. **Write.** Start with a rough note. Blot can tidy it in your own words, ask what's missing, or leave it alone.

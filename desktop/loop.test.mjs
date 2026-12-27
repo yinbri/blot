@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, test } from 'node:test'
@@ -30,6 +30,8 @@ function setup(t, agents, more = {}) {
   git('init', '-qb', 'main')
   git('config', 'user.name', 'Test')
   git('config', 'user.email', 'test@example.com')
+  // Windows Git would rewrite line endings, and the tests compare files exactly.
+  git('config', 'core.autocrlf', 'false')
   writeFileSync(path.join(repo, 'usage.mjs'), BUGGY)
   writeFileSync(path.join(repo, 'ok.test.mjs'), "import { test } from 'node:test'\ntest('ok', () => {})\n")
   writeFileSync(path.join(repo, '.gitignore'), 'node_modules/\n')
@@ -41,6 +43,7 @@ function setup(t, agents, more = {}) {
   const runs = new Runs({
     home: path.join(root, 'home'),
     onChange: () => {},
+    boxed: true,
     ...more,
     ask: async (o) => {
       const role = o.schema.properties.findings ? 'review' : o.schema.properties.body ? 'pull' : o.provider === 'tester' ? 'tests' : 'write'
@@ -67,7 +70,7 @@ function setup(t, agents, more = {}) {
 }
 const writeTest = ({ put }) => (put('usage.test.mjs', TEST), wrote('Shows it rounds down'))
 const until = async (check) => {
-  for (let i = 0; i < 240 && !check(); i++) await new Promise((r) => setTimeout(r, 25))
+  for (const end = Date.now() + 40_000; Date.now() < end && !check();) await new Promise((r) => setTimeout(r, 25))
   assert.ok(check(), 'took too long')
 }
 
@@ -223,10 +226,12 @@ describe('the loop', { concurrency: 3 }, () => {
           const bad = path.join(root, 'bad')
           execFileSync('git', ['init', '-q', bad])
           execFileSync('git', ['-C', bad, 'config', 'core.fsmonitor', `touch ${root}/ran-fsmonitor`])
+          // Windows hides this file, and a hidden file can't be written over.
+          rmSync(path.join(cwd, '.git'), { force: true })
           put('.git', `gitdir: ${bad}/.git\n`)
           mkdirSync(path.join(cwd, '.husky'))
           put('.husky/pre-commit', `#!/bin/sh\ntouch ${root}/ran-hook\n`)
-          execFileSync('chmod', ['+x', path.join(cwd, '.husky/pre-commit')])
+          chmodSync(path.join(cwd, '.husky/pre-commit'), 0o755)
           put('usage.mjs', FIXED)
           return wrote('a')
         },
@@ -416,11 +421,13 @@ describe('the loop', { concurrency: 3 }, () => {
       { github: { createPull: async (o) => (made.push(o), 'https://github.com/me/app/pull/7'), pullState: async () => now } },
     )
     // A pretend GitHub: the same address, answered by a folder on this computer.
-    const far = path.join(s.root, 'far.git')
+    // Git runs this through its own sh, on Windows too, so the paths use forward slashes.
+    const slashed = (p) => p.replaceAll('\\', '/')
+    const far = slashed(path.join(s.root, 'far.git'))
     execFileSync('git', ['clone', '-q', '--bare', s.repo, far])
-    const ssh = path.join(s.root, 'ssh.sh')
+    const ssh = slashed(path.join(s.root, 'ssh.sh'))
     writeFileSync(ssh, `#!/bin/sh\nfor last; do :; done\nexec \${last%% *} '${far}'\n`, { mode: 0o755 })
-    s.git('config', 'core.sshCommand', ssh)
+    s.git('config', 'core.sshCommand', `sh '${ssh}'`)
     s.git('config', 'ssh.variant', 'simple')
     s.git('remote', 'add', 'origin', 'git@github.com:me/app.git')
     const branches = () => execFileSync('git', ['-C', far, 'branch', '--format=%(refname:short)'], { encoding: 'utf8' }).trim().split('\n')

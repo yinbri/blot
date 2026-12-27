@@ -235,8 +235,8 @@ export class Run {
   #queue = []
   #reviewed = null
 
-  constructor({ spec, repo, folder, rules, ask, command, eyes, onChange, state }) {
-    Object.assign(this, { spec, rules, ask, command, eyes, onChange, folder })
+  constructor({ spec, repo, folder, rules, ask, command, eyes, boxed, onChange, state }) {
+    Object.assign(this, { spec, rules, ask, command, eyes, boxed, onChange, folder })
     if (state) {
       // Picking up a session that had ended.
       const { sessions, brokenBefore, copies, inside, brought, ...rest } = state.saved
@@ -700,7 +700,7 @@ export class Run {
     for (const f of (findings ?? []).slice(0, 12)) {
       await copies.undoEdits('review')
       this.#set({ doing: { kind: 'command', text: tidy(f.command).slice(0, 200) } })
-      const allowed = process.platform === 'darwin' || (await this.#wait({ kind: 'command', text: f.command })) === 'continue'
+      const allowed = this.boxed || (await this.#wait({ kind: 'command', text: f.command })) === 'continue'
       const ran = allowed ? await this.#run('review', f.command) : { code: 0, out: 'You chose not to run this.' }
       const state = isProven(ran, f.got) ? 'open' : 'unproven'
       this.#set({

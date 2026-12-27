@@ -83,8 +83,17 @@ export class Runs {
   #live = null
   #known = new Map()
 
-  constructor({ home, onChange, ask = askAgent, command = runCommand, eyes = null, github = { createPull, pullState } }) {
-    Object.assign(this, { home, onChange, ask, command, eyes, github })
+  constructor({
+    home,
+    onChange,
+    ask = askAgent,
+    command = runCommand,
+    eyes = null,
+    github = { createPull, pullState },
+    // Only macOS can box a reviewer's command in. Elsewhere each one waits for you.
+    boxed = process.platform === 'darwin',
+  }) {
+    Object.assign(this, { home, onChange, ask, command, eyes, github, boxed })
   }
   get busy() {
     return !!this.#live
@@ -148,6 +157,7 @@ export class Runs {
       ask: this.ask,
       command: this.command,
       eyes: this.eyes,
+      boxed: this.boxed,
       // Agents report many times a second; the disk and the page don't need every one.
       onChange: (state) => {
         this.#known.get(project).set(state.id, state)

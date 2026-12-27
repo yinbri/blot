@@ -445,6 +445,10 @@ export class Run {
       const session = this.#sessions[role]
       const copyOf = { cwd: this.copies.cwd(copy), temp: path.join(this.folder, 'temp', role) }
       const full = role === 'write' && this.state.access === 'full'
+      // "Ask me", where commands can't be boxed in: each one the writer wants is put to you, and runs only on a yes.
+      // "With my setup": the writer is Claude Code as you have it set up, skills, hooks and tools included.
+      const own = role === 'write' && this.state.access === 'own' && job.provider === 'claude'
+      const approve = role === 'write' && this.state.access === 'ask' && !this.boxed && job.provider === 'claude'
       const tools =
         (await this.eyes?.open({
           ...copyOf,
@@ -453,6 +457,7 @@ export class Run {
           signal: this.#stopper.signal,
           links: linksIn(this.spec.goal, this.spec.notes, ...(this.state.talk ?? []).filter((t) => t.from === 'me').map((t) => t.text)),
           taken: (picture, url) => this.#keepShot(role, picture, url),
+          ...(approve && { approve: async (command) => (await this.#wait({ kind: 'command', text: command })) === 'continue' }),
         })) ?? ''
       // Kept with the run, so a later turn doesn't start counting again.
       const ask = (this.state.asks = (this.state.asks ?? 0) + 1)
@@ -465,6 +470,8 @@ export class Run {
           ...job,
           ...copyOf,
           tools,
+          approve: approve && !!tools,
+          own,
           prompt: session ? prompt : fresh,
           schema,
           session,

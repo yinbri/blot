@@ -88,7 +88,7 @@ test('Claude only offers a skill from a kit folder when slash commands are left 
   assert.deepEqual(offered('claude-skill-noslash.jsonl'), [])
   assert.ok(offered('claude-skill-slash.jsonl').includes('blot-kit:greeting-rule'))
   const { starts } = read('claude', 'claude-skill-slash.jsonl')
-  assert.ok(starts.some((s) => s.kind === 'tool' && s.text === 'Skill'))
+  assert.ok(starts.some((s) => s.kind === 'tool' && s.text === 'Skill: blot-kit:greeting-rule'))
 })
 
 test('a message sent to Claude while it works is heard in the same turn', () => {

@@ -7,7 +7,7 @@ import { reportOf, Run, savePictures, shotFile } from './loop.mjs'
 import { createPull, pullState } from './pulls.mjs'
 
 const KINDS = ['bug', 'feature', 'small']
-const ACCESS = ['ask', 'auto', 'full']
+const ACCESS = ['ask', 'auto', 'own', 'full']
 const OVER = ['ready', 'stopped', 'failed', 'merged', 'discarded']
 const MOST_TRIES = 3
 const words = (x, most) => (typeof x === 'string' ? x : '').replaceAll('\0', '').trim().slice(0, most)

@@ -120,6 +120,7 @@ export async function startQuick(goal: string, job: Job, access: Access, team = 
       goal,
       access,
       shell: lastSetup().shell ?? code.shells[0].id,
+      from: getRuns().from,
       ...(team ? teamFor(job) : { jobs: { write: job } }),
     }),
   )

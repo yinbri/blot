@@ -2615,6 +2615,49 @@
     width: 13px;
     height: 13px;
   }
+  /* The folder and the worktree: each opens a menu. */
+  .qs-place {
+    gap: 2px 4px;
+  }
+  .qs-place > span {
+    padding: 0 8px;
+  }
+  .qs-pick {
+    height: 26px;
+    padding: 0 8px;
+    color: var(--foreground);
+    font-weight: 500;
+  }
+  .qs-pick svg:last-child {
+    width: 12px;
+    height: 12px;
+    opacity: 0.6;
+  }
+  .qs-pick:is(:hover, [data-state='open']) {
+    background: var(--accent);
+  }
+  .menu-fixed {
+    cursor: default;
+  }
+  .menu-switch {
+    position: relative;
+    width: 28px;
+    height: 16px;
+    margin-left: auto;
+    border-radius: 999px;
+    background: var(--blue);
+    opacity: 0.75;
+  }
+  .menu-switch::after {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    content: '';
+  }
   @media (hover: hover) {
     .qs-place button:hover {
       color: var(--foreground);

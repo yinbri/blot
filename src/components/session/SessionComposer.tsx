@@ -1,9 +1,11 @@
-import { CornerUpRight, FolderCode, GitBranch, MonitorDown, User, Users } from 'lucide-react'
+import { Check, ChevronDown, CornerUpRight, Folder, GitBranch, Laptop, MonitorDown, User, Users, Workflow } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Brand } from '@/components/Brand'
+import { FolderMenu } from '@/components/run/FolderMenu'
 import { ACCESS, AccessMenu, JobMenu } from '@/components/run/menus'
+import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
 import { desktop } from '@/lib/desktop'
-import { attempt, effortName, modelName, pickCode, refreshCode, useRuns, type Access, type Job, type Run } from '@/lib/runs'
+import { attempt, effortName, modelName, refreshCode, startFrom, useRuns, type Access, type Job, type Run } from '@/lib/runs'
 import { isLive, quickSetup, startQuick, teamFor, usualJob } from '@/lib/sessions'
 
 /*
@@ -12,9 +14,11 @@ import { isLive, quickSetup, startQuick, teamFor, usualJob } from '@/lib/session
  * button that sends, steers or stops depending on what the session is doing. See docs/credits.md.
  */
 
-/** Where it works, in a line under the box. */
-function Place() {
+/** Where it works, under the box: which code folder, and which branch its own copy starts from. */
+function Place({ run }: { run?: Run }) {
   const code = useRuns((s) => s.code)
+  const from = useRuns((s) => s.from)
+  const [branches, setBranches] = useState<string[]>([])
   useEffect(refreshCode, [])
   if (!desktop)
     return (
@@ -24,26 +28,70 @@ function Place() {
         </span>
       </p>
     )
-  if (!code?.here)
+  // A session that's under way keeps the folder and branch it started with.
+  if (run)
     return (
       <p className="qs-place">
-        <button className="press" onClick={() => void pickCode()}>
-          <FolderCode /> Pick a code folder
-        </button>
+        <span title={run.repo}>
+          <Folder /> {run.repo?.split(/[\\/]/).filter(Boolean).at(-1) ?? code?.name}
+        </span>
+        <span title={`Its own copy, on ${run.branch}. Nothing reaches ${run.on || 'your code'} until you merge.`}>
+          <Workflow /> Worktree
+        </span>
+        {run.on && (
+          <span title="The branch it started from and is merged into">
+            <GitBranch /> {run.on}
+          </span>
+        )}
       </p>
     )
+  const branch = from || code?.branch || ''
   return (
-    <p className="qs-place">
-      <button className="press" title={`${code.dir}. Press to pick another folder.`} onClick={() => void pickCode()}>
-        <FolderCode /> <code>{code.name}</code>
-      </button>
-      {code.branch && (
-        <span title="The branch it starts from and is merged into">
-          <GitBranch /> <code>{code.branch}</code>
+    <div className="qs-place">
+      <FolderMenu className="qs-pick" />
+      {code?.here && (
+        <Menu onOpenChange={(open) => open && void desktop!.branches().then(setBranches, () => setBranches([]))}>
+          <MenuTrigger
+            className="qs-pick"
+            title="Each session works in a copy of its own (a Git worktree). Nothing reaches your branch until you merge."
+          >
+            <Workflow /> Worktree <ChevronDown />
+          </MenuTrigger>
+          <MenuContent align="start" side="top">
+            <p className="menu-label">Runs on</p>
+            <MenuItem>
+              <Laptop /> Local
+              <Check className="menu-check" />
+            </MenuItem>
+            <hr />
+            <MenuSub label="Branch" value={branch || 'none'} Icon={GitBranch}>
+              {branches.length === 0 && <p className="menu-label">No branches yet</p>}
+              {branches.map((b) => (
+                <MenuItem key={b} onSelect={() => startFrom(b)}>
+                  <GitBranch /> {b}
+                  {b === branch && <Check className="menu-check" />}
+                </MenuItem>
+              ))}
+            </MenuSub>
+            <div
+              className="menu-item menu-fixed"
+              role="menuitemcheckbox"
+              aria-checked
+              aria-disabled
+              title="Sessions always work in a copy of their own for now"
+            >
+              <Workflow /> Worktree
+              <i className="menu-switch" data-on />
+            </div>
+          </MenuContent>
+        </Menu>
+      )}
+      {from && (
+        <span title={`It starts from ${from}. To merge it, your folder has to be on ${from}.`}>
+          <GitBranch /> {from}
         </span>
       )}
-      <span>In a copy of its own, until you merge</span>
-    </p>
+    </div>
   )
 }
 
@@ -219,7 +267,7 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
         </div>
       </form>
       {!run && team && job && <Lineup job={job} />}
-      <Place />
+      <Place run={run} />
     </div>
   )
 }

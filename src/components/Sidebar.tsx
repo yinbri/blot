@@ -246,6 +246,7 @@ function Rail({ space, tasks, onSearch, onTheme }: { space: Space; tasks: number
         <button
           key={id}
           className="space-item"
+          data-space={id}
           aria-label={label}
           title={label}
           aria-current={space === id ? 'page' : undefined}
@@ -352,7 +353,7 @@ function SessionMenu({ run, onRemove }: { run: Run; onRemove: () => void }) {
         {canRemove(run) && (
           <>
             <hr />
-            <MenuItem onSelect={onRemove}>
+            <MenuItem danger onSelect={onRemove}>
               <Trash2 /> Remove session
             </MenuItem>
           </>
@@ -583,7 +584,7 @@ function RowMenu({ doc }: { doc: Doc }) {
           <CopyPlus /> Duplicate
         </MenuItem>
         <hr />
-        <MenuItem onSelect={() => deletePage(doc.id)}>
+        <MenuItem danger onSelect={() => deletePage(doc.id)}>
           <Trash2 /> Delete {doc.kind}
         </MenuItem>
       </MenuContent>

@@ -42,7 +42,7 @@ function Row({ task }: { task: Task }) {
             const { Icon: I, label: l } = STATUS[s]
             return (
               <MenuItem key={s} onSelect={() => save({ status: s })}>
-                <I /> {l} {s === task.status && <Check className="ml-auto" />}
+                <I data-status={s} /> {l} {s === task.status && <Check className="ml-auto" />}
               </MenuItem>
             )
           })}
@@ -58,7 +58,7 @@ function Row({ task }: { task: Task }) {
               <Plus /> New plan
             </MenuItem>
           </MenuSub>
-          <MenuItem onSelect={() => update((s) => ({ tasks: s.tasks.filter((t) => t.id !== task.id) }))}>
+          <MenuItem danger onSelect={() => update((s) => ({ tasks: s.tasks.filter((t) => t.id !== task.id) }))}>
             <Trash2 /> Delete task
           </MenuItem>
         </MenuContent>
@@ -109,10 +109,11 @@ export function TasksView() {
         <LayoutGroup>
           {ORDER.map((status) => {
             const group = tasks.filter((t) => t.status === status)
+            const Head = STATUS[status].Icon
             return (
-              <motion.section key={status} layout="position" transition={glide} className="group">
+              <motion.section key={status} layout="position" transition={glide} className="group" data-status={status}>
                 <h2>
-                  {STATUS[status].label} <span>{group.length}</span>
+                  <Head /> {STATUS[status].label} <span>{group.length}</span>
                 </h2>
                 <ul>
                   <AnimatePresence initial={false} mode="popLayout">

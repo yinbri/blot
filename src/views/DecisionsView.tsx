@@ -46,7 +46,7 @@ function Card({ d, n }: { d: Decision; n: number }) {
         {d.source && <SourceLink source={d.source} />}
       </div>
       <Tip label="Remove">
-        <Button variant="ghost" size="icon" onClick={remove}>
+        <Button variant="dangerQuiet" size="icon" aria-label="Remove decision" onClick={remove}>
           <Trash2 />
         </Button>
       </Tip>

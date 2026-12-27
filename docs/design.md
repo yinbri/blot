@@ -12,11 +12,12 @@
 - **Tasks and decisions** show under the note they came from. The full lists are in Track.
 - **Our own round icons** for the things you see all day (`src/components/icons.tsx`). Lucide does the rest.
 - **Emoji are yours to pick,** never given to a page automatically.
-- **Five inks, one job each:** blue for plans and the main button, clay for the journal, plum for Inspiration and boards, moss for tasks and progress, ochre for decisions, callouts and highlights. They colour icons and small marks, never backgrounds, body text, selected rows or status.
+- **Five inks, one job each:** blue for plans and the main button, clay for the journal, plum for Inspiration and boards, moss for tasks and progress, ochre for decisions, callouts and highlights. They colour icons and small marks, never backgrounds, body text or selected rows. On the rail, the space you're in takes the ink of what it holds.
 - **Segoe UI** on Windows and **Noto Sans** everywhere else, because Segoe can't be shipped with an app. Geist Mono is only for code.
 - **Titles are semibold,** tracking around -0.03em.
 - **Scroll bars** are 3px, faint, and only show while the pointer is over what they scroll.
-- **Icons, never coloured dots,** for status.
+- **Icons, never coloured dots,** for status. The icon carries the colour: blue for working or doing, ochre for waiting or next, purple for an idea, moss for ready or done, red for failed.
+- **Red means it goes away.** Anything that deletes, removes or discards is red before you point at it, and the button that confirms it is filled red (`danger` on `MenuItem`, `danger` and `dangerQuiet` on `Button`). Nothing else is red except a failure.
 - **A lighter grey fill means "you are here" or "this is yours":** the current tab and your messages. Notes on the board are the exception and use the strongest contrast.
 
 ## Plans
@@ -27,7 +28,7 @@
 ## Running a step
 
 - Each job is a box that fills with ink. The words inside invert where the ink reaches them.
-- State is always an icon and a word, never a colour. A box with a problem fills with stripes.
+- State is always an icon and a word. Colour may join them but never stands in for them. A box with a problem fills with stripes.
 - One box asks for you at a time, with a heavier outline. Nothing else on the page competes with it.
 - Menus are charcoal in both themes: icon, label, then a tick, number key or arrow on the right. Items get a second line only when the name isn't enough.
 

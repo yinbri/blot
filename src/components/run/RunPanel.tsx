@@ -426,7 +426,12 @@ export function RunPanel({
             <Button variant="outline" size="sm" autoFocus onClick={() => setSure(false)}>
               Keep it
             </Button>
-            <Button size="sm" disabled={busy} onClick={() => void act('It wasn’t discarded', () => desktop!.run('discard', run.id))}>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={busy}
+              onClick={() => void act('It wasn’t discarded', () => desktop!.run('discard', run.id))}
+            >
               Discard
             </Button>
           </div>
@@ -455,7 +460,7 @@ export function RunPanel({
                 <ScrollText /> House rules
               </MenuItem>
               <hr />
-              <MenuItem className="menu-danger" onSelect={() => setSure(true)}>
+              <MenuItem danger onSelect={() => setSure(true)}>
                 <Trash2 /> Discard
               </MenuItem>
             </MenuContent>

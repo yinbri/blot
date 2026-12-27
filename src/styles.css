@@ -49,6 +49,8 @@
   --strip: 0px;
   /* A thin ring, then soft layers, so floating things lift without one heavy shadow. */
   --lift: 0 0 0 1px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 10px -3px rgb(0 0 0 / 0.08), 0 14px 32px -12px rgb(0 0 0 / 0.16);
+  /* The one filled red, for the button that confirms a delete. The same on paper and on charcoal. */
+  --danger: #c8443d;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 [data-desktop] {
@@ -103,6 +105,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-primary: var(--primary);
+  --color-danger: var(--danger);
   --color-primary-foreground: var(--primary-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
@@ -7932,6 +7935,108 @@
   }
   .menu-danger[data-highlighted] {
     background: color-mix(in srgb, var(--red) 13%, transparent);
+    color: var(--red);
+  }
+
+  /* ---- Colour that means something ---- */
+  /* Whatever deletes is red before you point at it. */
+  .menu-danger,
+  .spane-link[data-danger],
+  .tool-row button[data-danger] {
+    color: var(--red);
+  }
+  @media (hover: hover) {
+    .spane-link[data-danger]:hover,
+    .tool-row button[data-danger]:hover {
+      background: color-mix(in srgb, var(--red) 13%, transparent);
+      color: var(--red);
+    }
+  }
+  /* Each space keeps the ink of what it holds, on the rail and nowhere larger. */
+  .space-item[data-space='write'][aria-current='page'] {
+    color: var(--clay);
+  }
+  .space-item[data-space='build'][aria-current='page'] {
+    color: var(--blue);
+  }
+  .space-item[data-space='track'][aria-current='page'] {
+    color: var(--moss);
+  }
+  .space-item[data-space='board'][aria-current='page'] {
+    color: var(--plum);
+  }
+  /* A task's state has a colour of its own, on its mark, its heading and its column. */
+  [data-status='doing'] {
+    --state: var(--blue);
+  }
+  [data-status='next'] {
+    --state: var(--ochre);
+  }
+  [data-status='idea'] {
+    --state: var(--purple);
+  }
+  [data-status='done'] {
+    --state: var(--moss);
+  }
+  .task .task-status,
+  .task[data-status] .task-status,
+  .menu-item > svg[data-status],
+  .group h2 > svg {
+    color: var(--state);
+  }
+  .group h2 {
+    align-items: center;
+  }
+  .group h2 > svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2;
+  }
+  .group h2 span {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--state) 16%, transparent);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: center;
+    color: var(--state);
+  }
+  /* How an agent may work: safe is green, watched is blue, and the open door is red. */
+  .pill > svg[data-access='ask'],
+  .menu-item > svg[data-access='ask'] {
+    color: var(--blue);
+  }
+  .pill > svg[data-access='auto'],
+  .menu-item > svg[data-access='auto'] {
+    color: var(--moss);
+  }
+  .pill > svg[data-access='full'],
+  .menu-item > svg[data-access='full'] {
+    color: var(--red);
+  }
+  .qs-team[aria-pressed='true'] svg {
+    color: var(--blue);
+  }
+  .qs-place :is(.qs-pick, span) > svg:first-child {
+    color: var(--ochre);
+  }
+  .qs-problem svg {
+    color: var(--red);
+  }
+  .qs-ask > p svg {
+    color: var(--ochre);
+  }
+  /* A decision: what you chose, why, and what lost. */
+  .decision .num {
+    color: var(--ochre);
+    font-weight: 600;
+  }
+  .field-why span {
+    color: var(--moss);
+  }
+  .field-rejected span {
     color: var(--red);
   }
   .menu-item kbd {

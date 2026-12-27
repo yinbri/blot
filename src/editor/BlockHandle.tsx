@@ -200,7 +200,7 @@ export function BlockHandle({
             </>
           )}
           <hr />
-          <MenuItem className="menu-danger" onSelect={() => deleteBlock(editor, pos)}>
+          <MenuItem danger onSelect={() => deleteBlock(editor, pos)}>
             <Trash2 /> Delete
           </MenuItem>
         </MenuContent>

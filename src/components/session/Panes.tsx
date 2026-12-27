@@ -319,7 +319,7 @@ function DetailsPane({ run, onPane }: { run: Run; onPane: (id: PaneId) => void }
             <h3>Session</h3>
             <ul>
               <li>
-                <button className="spane-link" onClick={() => setRemoving(true)}>
+                <button className="spane-link" data-danger onClick={() => setRemoving(true)}>
                   <Trash2 />
                   <span>Remove this session</span>
                 </button>

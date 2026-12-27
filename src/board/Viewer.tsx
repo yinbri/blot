@@ -373,7 +373,7 @@ function Details({ item }: { item: BoardItem }) {
             <Copy /> Copy
           </Button>
         )}
-        <Button size="sm" variant="outline" className="rounded-full" onClick={() => removeFromBoard([id])}>
+        <Button size="sm" variant="dangerQuiet" className="rounded-full" onClick={() => removeFromBoard([id])}>
           <Trash2 /> Delete
         </Button>
       </footer>

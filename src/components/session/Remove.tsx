@@ -38,7 +38,7 @@ export function RemoveDialog({ run, open, onOpenChange }: { run: Run; open: bool
         <Button variant="outline" autoFocus onClick={() => onOpenChange(false)}>
           Keep it
         </Button>
-        <Button disabled={busy} onClick={() => void remove()}>
+        <Button variant="danger" disabled={busy} onClick={() => void remove()}>
           Remove
         </Button>
       </footer>

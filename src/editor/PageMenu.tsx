@@ -142,7 +142,7 @@ export function PageOptions({ doc, align }: { doc: Doc; align: 'start' | 'end' }
           <MenuItem onSelect={() => duplicatePage(doc.id)}>
             <CopyPlus /> Duplicate
           </MenuItem>
-          <MenuItem onSelect={() => deletePage(doc.id)}>
+          <MenuItem danger onSelect={() => deletePage(doc.id)}>
             <Trash2 /> Delete {doc.kind}
           </MenuItem>
         </>

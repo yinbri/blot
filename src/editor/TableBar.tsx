@@ -35,6 +35,7 @@ export function TableBar({ editor }: { editor: Editor }) {
             className={label.startsWith('Add') ? 'tool-wide' : undefined}
             aria-label={label}
             title={label}
+            data-danger={Icon === Trash2 || undefined}
             onClick={() => run(editor)}
           >
             <Icon /> {label.startsWith('Add') && label.slice(4).replace(/^./, (c) => c.toUpperCase())}

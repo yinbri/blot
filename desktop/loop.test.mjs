@@ -653,3 +653,50 @@ describe('a session without a plan', () => {
     assert.throws(() => begin({ plan: '', step: '' }), /can’t be found/)
   })
 })
+
+test('what a run did is kept in a file of its own, and found again', async (t) => {
+  const changes = []
+  const { project, root, runs, begin } = setup(
+    t,
+    { write: [writeTest, ({ put }) => (put('usage.mjs', FIXED), wrote('Fixed it'))], review: [() => ({ findings: [], rule: '' })] },
+    { onChange: (_p, state, from) => changes.push([state.log.length, from]) },
+  )
+  const { state, done } = begin()
+  await done
+  assert.ok(state.log.length > 1)
+  const file = (id, end) => path.join(project, 'Runs', `${id}.${end}`)
+  const kept = JSON.parse(readFileSync(file(state.id, 'json'), 'utf8'))
+  assert.equal(kept.log, undefined)
+  const lines = readFileSync(file(state.id, 'log.jsonl'), 'utf8').trim().split('\n')
+  assert.deepEqual(
+    lines.map((l) => JSON.parse(l)),
+    state.log,
+  )
+  // The page is told where each piece of news starts, and never sent the same part twice.
+  let had = 0
+  for (const [length, from] of changes) {
+    assert.equal(from, had)
+    had = length
+  }
+  assert.equal(had, state.log.length)
+
+  // A run from before the log had its own file still opens.
+  writeFileSync(
+    file('old-1', 'json'),
+    JSON.stringify({
+      ...kept,
+      id: 'old-1',
+      branch: 'workspace/old-1',
+      status: 'stopped',
+      log: [{ kind: 'note', text: 'From before', at: 1 }],
+    }),
+  )
+  const again = new Runs({ home: path.join(root, 'home'), onChange: () => {} })
+  assert.deepEqual(again.list(project).find((r) => r.id === state.id).log, state.log)
+  assert.equal(again.list(project).find((r) => r.id === 'old-1').log[0].text, 'From before')
+
+  // Removing a session takes what it did with it.
+  await again.discard(project, state.id)
+  assert.ok(!existsSync(file(state.id, 'log.jsonl')))
+  assert.deepEqual(again.list(project).find((r) => r.id === state.id).log, [])
+})

@@ -108,7 +108,8 @@ type Desktop = {
     (action: 'lead', ask: NoteAsk & { what: 'draw'; message: string; drawing: string; pictures: string[] }): Promise<Draw>
     (action: 'stop' | 'stop-lead'): Promise<void>
   }
-  onRun: (fn: (run: Run) => void) => void
+  /** A run with only the part of its log that's new, and where in the log that part starts. */
+  onRun: (fn: (run: Run, from?: number) => void) => void
   onMenu: (fn: (action: ProjectAction) => void) => void
 }
 declare global {

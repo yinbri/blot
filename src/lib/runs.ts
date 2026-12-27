@@ -154,8 +154,12 @@ if (desktop) {
     (openers) => set({ openers }),
     () => {},
   )
-  desktop.onRun((run) => {
-    const before = state.runs.find((r) => r.id === run.id)
+  desktop.onRun((news, from = 0) => {
+    const before = state.runs.find((r) => r.id === news.id)
+    const had = before?.log ?? []
+    // News that starts past what's here means something was missed, so everything is asked for again.
+    if (from > had.length) return void desktop!.runs().then((runs) => set({ runs }))
+    const run = { ...news, log: from ? [...had.slice(0, from), ...(news.log ?? [])] : news.log }
     set({ runs: place(run)(state.runs) })
     if (before?.status !== run.status || before.asking?.text !== run.asking?.text) watchers.forEach((w) => w(run, before))
   })

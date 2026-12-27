@@ -4,7 +4,8 @@ import { Copies, isRisky, isTest } from './copies.mjs'
 import { linksIn } from './eyes.mjs'
 
 export const MAX_ROUNDS = 3
-const MAX_LOG = 400
+// Enough for hours of work. Past it the log stops growing, since nothing reads that far.
+const MAX_LOG = 20_000
 const MAX_TURNS = 100
 const isLive = (status) => status === 'running' || status === 'asking'
 const text = { type: 'string' }
@@ -291,11 +292,11 @@ export class Run {
     const now = Date.now()
     patch = { ...patch }
     // Everything it did, kept in order, so the session can show its work afterwards.
+    // It only ever grows, so what's new can be saved and shown without sending the rest again.
     if (patch.doing?.text) {
-      const log = state.log ?? []
+      const log = (state.log ??= [])
       const last = log.at(-1)
-      if (last?.kind !== patch.doing.kind || last.text !== patch.doing.text)
-        patch.log = [...log, { ...patch.doing, at: now }].slice(-MAX_LOG)
+      if ((last?.kind !== patch.doing.kind || last.text !== patch.doing.text) && log.length < MAX_LOG) log.push({ ...patch.doing, at: now })
     }
     // A turn runs from when it starts working until it stops; waiting for you is part of it.
     if (patch.status && isLive(patch.status) !== isLive(state.status)) {

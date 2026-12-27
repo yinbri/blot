@@ -136,7 +136,9 @@ const runs = new Runs({
   home:
     process.env.WORKSPACE_DATA ||
     (existsSync(path.join(os.homedir(), '.workspace')) ? path.join(os.homedir(), '.workspace') : path.join(os.homedir(), '.blot')),
-  onChange: (project, state) => project === settings.dir && win?.webContents.send('run', state),
+  // Only the part of its log the page hasn't had yet.
+  onChange: (project, state, from = 0) =>
+    project === settings.dir && win?.webContents.send('run', { ...state, log: state.log?.slice(from) }, from),
 })
 const noteAgent = new NoteAgent()
 /** Its own, so you can chat while a note is being tidied. */

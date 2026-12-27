@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { askAgent, runCommand, SHELLS } from './agents.mjs'
 import { Copies } from './copies.mjs'
@@ -82,6 +82,9 @@ function toSpec(from) {
 export class Runs {
   #live = null
   #known = new Map()
+  /** How much of each run's log is on disk, and how much the page has been sent. */
+  #saved = new Map()
+  #shown = new Map()
 
   constructor({
     home,
@@ -105,21 +108,35 @@ export class Runs {
   }
 
   #file = (project, id) => path.join(project, 'Runs', `${id}.json`)
+  /** Everything a run did, one line each. It's only ever added to, so a long session doesn't rewrite it each time. */
+  #logFile = (project, id) => path.join(project, 'Runs', `${id}.log.jsonl`)
+  #readLog(project, id) {
+    const file = this.#logFile(project, id)
+    const log = []
+    for (const line of existsSync(file) ? readFileSync(file, 'utf8').split('\n') : []) {
+      try {
+        if (line) log.push(JSON.parse(line))
+      } catch {
+        // A line cut short when Blot was closed.
+      }
+    }
+    return log
+  }
   /** The latest run of each step. */
   list(project) {
     if (!this.#known.has(project)) {
       const known = new Map()
       const folder = path.join(project, 'Runs')
       for (const name of existsSync(folder) ? readdirSync(folder) : []) {
+        if (!name.endsWith('.json')) continue
         try {
           const state = JSON.parse(readFileSync(path.join(folder, name), 'utf8'))
-          if (
-            !name.endsWith('.json') ||
-            `${state.id}.json` !== name ||
-            !/^[\w-]+$/.test(state.id) ||
-            state.branch !== `workspace/${state.id}`
-          )
-            continue
+          if (`${state.id}.json` !== name || !/^[\w-]+$/.test(state.id) || state.branch !== `workspace/${state.id}`) continue
+          // Runs from before the log had its own file carry it inside; it moves out the next time they're saved.
+          if (!Array.isArray(state.log)) {
+            state.log = this.#readLog(project, state.id)
+            this.#saved.set(state.id, state.log.length)
+          }
           // Cut off while drafting a pull request: the work itself was finished.
           if (state.status === 'running' && state.stages.pull?.state === 'working')
             Object.assign(state, { status: 'ready', asking: null, doing: null })
@@ -143,8 +160,27 @@ export class Runs {
   }
   #keep(project, state) {
     this.#known.get(project).set(state.id, state)
-    save(this.#file(project, state.id), JSON.stringify(state, null, 2))
-    this.onChange(project, state)
+    const log = state.log ?? []
+    const saved = this.#saved.get(state.id) ?? 0
+    if (log.length > saved) {
+      mkdirSync(path.join(project, 'Runs'), { recursive: true })
+      appendFileSync(
+        this.#logFile(project, state.id),
+        log
+          .slice(saved)
+          .map((l) => `${JSON.stringify(l)}\n`)
+          .join(''),
+      )
+      this.#saved.set(state.id, log.length)
+    }
+    save(this.#file(project, state.id), JSON.stringify({ ...state, log: undefined }, null, 2))
+    this.#tell(project, state)
+  }
+  /** The page is sent the run with only the part of its log it hasn't had, and where that part starts. */
+  #tell(project, state) {
+    const from = Math.min(this.#shown.get(state.id) ?? 0, state.log?.length ?? 0)
+    this.#shown.set(state.id, state.log?.length ?? 0)
+    this.onChange(project, state, from)
   }
   #folder = (id) => path.join(this.home, 'copies', id)
   #copies = (state) => new Copies({ repo: state.repo, folder: this.#folder(state.id), branch: state.branch })
@@ -158,11 +194,14 @@ export class Runs {
       command: this.command,
       eyes: this.eyes,
       boxed: this.boxed,
-      // Agents report many times a second; the disk and the page don't need every one.
+      // Agents report many times a second; the disk and the page don't need every one. Waiting for a quiet moment
+      // would mean never saving while an agent is busy, so it's a steady beat.
       onChange: (state) => {
         this.#known.get(project).set(state.id, state)
-        clearTimeout(timer)
-        timer = setTimeout(() => this.#keep(project, state), 120)
+        timer ||= setTimeout(() => {
+          timer = 0
+          this.#keep(project, state)
+        }, 150)
       },
     })
     this.#live = { run, project }
@@ -334,7 +373,10 @@ export class Runs {
     const state = this.#get(project, id)
     if (this.#live?.run.state.id === id) throw new Error('Stop it first')
     await this.#copies(state).remove({ branch: true })
-    this.#keep(project, { ...state, status: 'discarded' })
+    // What it did goes with it; the record stays, to say it was discarded.
+    rmSync(this.#logFile(project, id), { force: true })
+    this.#saved.set(id, 0)
+    this.#keep(project, { ...state, status: 'discarded', log: [] })
   }
   /** Where the changed code is, to open in an editor. */
   place(project, id) {

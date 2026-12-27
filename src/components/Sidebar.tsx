@@ -683,7 +683,7 @@ async function copyConnect(who: 'claude' | 'codex') {
   if (!got) return
   await navigator.clipboard.writeText(got[who])
   toast('Command copied', {
-    description: `Paste it in a terminal once. After that ${who === 'claude' ? 'Claude Code' : 'Codex'} can read this project’s notes, plans, board and tasks, and change nothing.`,
+    description: `Paste it in a terminal once. After that ${who === 'claude' ? 'Claude Code' : 'Codex'} can read this project’s notes, plans, board and tasks, and add to them while Blot is open.`,
     duration: 9000,
   })
 }

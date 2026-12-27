@@ -95,9 +95,13 @@ A session that only answered a question isn't reviewed.
 
 A finished session can be picked up in the agent's own program. In the session's **Open in** menu, choose **Carry on in Claude Code** (or Codex). A terminal opens in the session's folder with the same conversation, so it knows everything that was done. From then on the session says it was carried on there: Blot hasn't checked anything changed outside it. This works until the session is merged or removed, since its files go then.
 
-### Your own agent can read your notes
+### Your own agent can read and add to your notes
 
-Claude Code and Codex, run by you outside Blot, can read a project's notes, plans, board, tasks and decisions. In **Settings**, choose **Copy the command for Claude Code** (or Codex) and paste it in a terminal once. Blot doesn't run it and doesn't touch their settings; their own `mcp remove` takes it out again. What they get is read-only: nothing in the project is changed from outside the app.
+Claude Code and Codex, run by you outside Blot, can read a project's notes, plans, board, tasks and decisions. In **Settings**, choose **Copy the command for Claude Code** (or Codex) and paste it in a terminal once. Blot doesn't run it and doesn't touch their settings; their own `mcp remove` takes it out again.
+
+With Blot open on that project, they can also add to it: a new note, more words at the end of a note, a task, a task's status, a decision, or the ticks on a plan step. They can't delete or rewrite anything. Each change is made by the app itself, so it never lands on top of what you're typing; it shows as a small message, and the note, task or decision says who wrote it. With Blot closed, or open on another project, they can read and nothing more.
+
+While one of them is reading or adding, the bottom of the sidebar names it and what it last did.
 
 ### What's left to the agents' own apps
 
@@ -150,6 +154,8 @@ Press `/` on a page for headings, lists, to-dos, toggles, callouts, quotes, code
 
 These also work as you type: `#` heading, `-` bullet, `1.` numbers, `[]` to-do, `>` toggle, `"` quote.
 
+A code block is coloured by its language. Hover it to say the language, and the file and first line it's from, which numbers its lines. A block whose language is `mermaid` draws its diagram underneath, and one whose language is `math` draws its formula. The file name is a label: it doesn't open the file.
+
 ## Work
 
 A piece of work is one thing you want to get done. It has a **Note**, a **Board**, a **Drawing**, a **Plan** and its agent **Sessions**. It lives in **Build**: press + beside Work to start one, or choose **Make it a piece of work** in a note's menu. A note with a plan inside it counts as work already. **Board beside** opens its board next to the note, and you can drag things from it into your writing.
@@ -157,6 +163,8 @@ A piece of work is one thing you want to get done. It has a **Note**, a **Board*
 Across the top of a piece of work is a strip of its stages: **Note → Plan → Build → Review**, with a tick on each finished one and a count beside it. Build opens the plan at the first unfinished step, and Review opens the session that's waiting for you. Board, Drawing and Sessions are links beside it.
 
 In the sidebar, each piece of work with a plan says where it stands: Not started, Step 2 of 3, Needs you, Ready to merge, Couldn't finish or All steps done. A tab shows the same mark while an agent is working or waiting.
+
+A piece of work's menu can **Put on hold**, **Mark as finished** or **Drop it**. Each kind is put away under its own heading in the sidebar, with how many there are, and can be opened again from the same menu.
 
 **Inspiration** holds everything you've kept. A board points at things in there, so one picture can be on several boards, and taking it off one doesn't delete it.
 

@@ -63,13 +63,21 @@ function blocks(source: string): Block[] {
         const text = [next[3]]
         const deeper: string[] = []
         i++
-        // What's indented under an item belongs to it: a wrapped line, or a list of its own.
-        while (i < lines.length && lines[i].trim() && /^\s/.test(lines[i]) && lines[i].search(/\S/) > indent) {
-          if (deeper.length || ITEM.test(lines[i])) deeper.push(lines[i])
-          else text.push(lines[i].trim())
+        // What's indented under an item belongs to it: a wrapped line, a list of its own, or code set apart.
+        while (i < lines.length) {
+          const l = lines[i]
+          if (!l.trim()) {
+            const next = lines.slice(i + 1).find((x) => x.trim())
+            if (next === undefined || next.search(/\S/) <= indent) break
+            deeper.push('')
+          } else if (l.search(/\S/) <= indent) break
+          else if (deeper.length || ITEM.test(l) || /^\s*(```|~~~)/.test(l)) deeper.push(l)
+          else text.push(l.trim())
           i++
         }
-        items.push({ text: text.join(' '), inner: deeper.length ? blocks(deeper.join('\n')) : [] })
+        // Read on its own, without the indent that put it under the item.
+        const least = Math.min(...deeper.filter((l) => l.trim()).map((l) => l.search(/\S/)))
+        items.push({ text: text.join(' '), inner: deeper.length ? blocks(deeper.map((l) => l.slice(least)).join('\n')) : [] })
         if (i < lines.length && !lines[i].trim() && ITEM.exec(lines[i + 1] ?? '')?.[1].length === indent) i++
       }
       out.push({ kind: 'list', ordered, start: ordered ? parseInt(item[2]) || 1 : 1, items })

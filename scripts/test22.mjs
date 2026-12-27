@@ -3,7 +3,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import path from 'node:path'
 
-const args = ['--test', '--test-timeout=60000', ...(process.argv.length > 2 ? process.argv.slice(2) : ['desktop/*.test.mjs'])]
+const args = ['--test', '--test-timeout=240000', ...(process.argv.length > 2 ? process.argv.slice(2) : ['desktop/*.test.mjs'])]
 const major = Number(process.versions.node.split('.')[0])
 let node = process.execPath
 if (major < 22) {

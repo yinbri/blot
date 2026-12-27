@@ -32,7 +32,7 @@ import { Shots } from '@/components/run/Shots'
 import { Button } from '@/components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
 import { desktop } from '@/lib/desktop'
-import { mergeRun, openSession } from '@/lib/lead'
+import { mergeRun, openSession, othersOf } from '@/lib/lead'
 import { attempt, findAgents, modelName, useRuns, type Finding, type Role, type Run, type StageName } from '@/lib/runs'
 
 const STATE = {
@@ -206,11 +206,12 @@ export function RunPanel({
     return done
   }
   /** Keeping one attempt removes the others, so that's asked about first. */
+  const others = useRuns((s) => othersOf(s.runs, run))
   const [keeping, setKeeping] = useState(false)
   const merge = async () => {
-    if (run.group && !keeping) return setKeeping(true)
+    if (others && !keeping) return setKeeping(true)
     setBusy(true)
-    await mergeRun(run)
+    await mergeRun(run, true)
     setBusy(false)
     setKeeping(false)
   }
@@ -405,7 +406,7 @@ export function RunPanel({
       {keeping && (
         <div className="needs-you" role="alertdialog" aria-label="Keep this attempt">
           <p>
-            Keep attempt {run.attempt}? It’s merged into {run.on}, and the other {run.of === 2 ? 'attempt is' : 'attempts are'} removed.
+            Keep attempt {run.attempt}? It’s merged into {run.on}, and the other {others === 1 ? 'attempt is' : 'attempts are'} removed.
             This can’t be undone.
           </p>
           <div>
@@ -474,7 +475,8 @@ export function RunPanel({
             </Menu>
           )}
           {see}
-          {run.status === 'ready' && !run.pull && !preparing && (
+          {/* A pull request settles which attempt is kept, so it waits until the others are gone. */}
+          {run.status === 'ready' && !run.pull && !preparing && !others && (
             <Button
               size="sm"
               variant="outline"
@@ -488,7 +490,7 @@ export function RunPanel({
           )}
           {run.status === 'ready' && !run.pull?.url && (
             <Button size="sm" variant={run.clean && !run.pull ? 'default' : 'outline'} disabled={busy} onClick={() => void merge()}>
-              <GitMerge /> {run.group ? 'Keep this one' : run.clean ? 'Merge' : 'Merge anyway'}
+              <GitMerge /> {others ? 'Keep this one' : run.clean ? 'Merge' : 'Merge anyway'}
             </Button>
           )}
         </div>

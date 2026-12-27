@@ -90,6 +90,18 @@ export function triesOf(runs: Run[], step: string): Run[] {
     .filter((r) => r.step === step && r.group === newest.group && r.status !== 'discarded')
     .sort((a, b) => (a.attempt ?? 0) - (b.attempt ?? 0))
 }
+const kept = new Map<string, Run[]>()
+/** The same list as last time while nothing in it has changed, so a step only draws again for its own sessions. */
+export function sameTries(runs: Run[], step: string) {
+  const now = triesOf(runs, step)
+  const was = kept.get(step)
+  if (was && was.length === now.length && was.every((r, i) => r === now[i])) return was
+  kept.set(step, now)
+  return now
+}
+/** How many other attempts at the same step are still around. Keeping one removes them. */
+export const othersOf = (runs: Run[], run: Run) =>
+  run.group ? runs.filter((r) => r.group === run.group && r.id !== run.id && r.status !== 'discarded').length : 0
 /** The one run that says how a step stands: the merged attempt, else one that's working, else one that's ready. */
 export function lastRunOf(runs: Run[], step: string) {
   const tries = triesOf(runs, step)
@@ -185,9 +197,18 @@ export async function startStep(planId: string, stepId: string) {
 }
 export const kindOf = (title: string) => (/\b(fix|bug|broken|wrong|crash|error)/i.test(title) ? ('bug' as const) : ('feature' as const))
 
-export async function mergeRun(run: Run) {
-  const done = await attempt('It wasn’t merged', async () => (await desktop!.run('merge', run.id), true))
-  if (done) toast(`Merged into ${run.on}`, { description: run.group ? 'The other attempts are removed.' : 'The step’s boxes are ticked.' })
+/** Merges a session. Keeping one of several attempts deletes the rest, so wherever it's asked from, that is agreed to first. */
+export async function mergeRun(run: Run, sure = false) {
+  const others = othersOf(getRuns().runs, run)
+  if (others && !sure)
+    return void toast(`Keep attempt ${run.attempt}?`, {
+      id: `keep-${run.id}`,
+      duration: 20_000,
+      description: `It’s merged into ${run.on}, and the other ${others === 1 ? 'attempt is' : 'attempts are'} removed. This can’t be undone.`,
+      action: { label: 'Merge this one', onClick: () => void mergeRun(run, true) },
+    })
+  const done = await attempt('It wasn’t merged', async () => (await desktop!.run('merge', run.id, others > 0), true))
+  if (done) toast(`Merged into ${run.on}`, { description: others ? 'The other attempts are removed.' : 'The step’s boxes are ticked.' })
 }
 
 /** Sends your words to a session: an answer if it asked something, a request otherwise. */

@@ -1976,6 +1976,10 @@
     flex: 1;
     min-height: 0;
   }
+  /* Its tab already says whose panel this is. */
+  .side[data-tabs] .ask-head {
+    display: none;
+  }
   .side-tabs {
     display: flex;
     flex-shrink: 0;

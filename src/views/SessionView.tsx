@@ -12,6 +12,7 @@ import { Thread } from '@/components/session/Thread'
 import { Status } from '@/components/Status'
 import { Button } from '@/components/ui/button'
 import { desktop } from '@/lib/desktop'
+import { showPane } from '@/lib/panes'
 import { attempt, findAgents, useRuns, type Job, type Run } from '@/lib/runs'
 import { isLive, openQuick, quickStatus, showQuick, tokens, usedBy } from '@/lib/sessions'
 import { getState, update, useStore } from '@/lib/store'
@@ -187,8 +188,8 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
   /** On a page of its own the changes open in the panel on the right. Beside a note there's no room, so they open over it. */
   const read = () => {
     if (beside) return setReading(true)
+    showPane('changes')
     update({ askOpen: true })
-    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('blot:pane', { detail: 'changes' })))
   }
   const end = useRef<HTMLDivElement>(null)
   const marks = `${run.talk?.length} ${run.log?.length} ${run.status} ${run.files.length}`

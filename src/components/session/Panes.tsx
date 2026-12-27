@@ -7,30 +7,19 @@ import { Diff, readDiff } from '@/components/run/Diff'
 import { desktop } from '@/lib/desktop'
 import { modelName, useRuns, type Role, type Run, type StageName } from '@/lib/runs'
 import { isLive, tokens, usedBy } from '@/lib/sessions'
-import { update, useStore } from '@/lib/store'
+import { savedTabs, saveTabs, type PaneId, type Tabs } from '@/lib/panes'
+import { getState, update, useStore } from '@/lib/store'
 
 /* Beside a session, the panel on the right holds more than Blot: what the session changed, its files, and where it's working.
    The tabs and the list you pick a pane from follow the side panels of T3 Code and Claude Code. */
 
-type PaneId = 'blot' | 'changes' | 'files' | 'details'
 const PANES: { id: PaneId; name: string; Icon: typeof Info }[] = [
   { id: 'changes', name: 'Changes', Icon: FileDiff },
   { id: 'files', name: 'Files', Icon: Folder },
   { id: 'details', name: 'Details', Icon: Info },
 ]
-type Tabs = { open: PaneId[]; at: PaneId | 'new' }
-const KEY = 'blot.session.panes'
+/** Code needs more room than a chat does. */
 const ROOMY = 560
-const first: Tabs = { open: ['blot', 'changes'], at: 'blot' }
-const saved = (): Tabs => {
-  try {
-    const t = JSON.parse(localStorage.getItem(KEY) ?? '') as Tabs
-    const open = t.open.filter((id) => id === 'blot' || PANES.some((p) => p.id === id))
-    return { open: open.includes('blot') ? open : ['blot', ...open], at: t.at === 'new' || open.includes(t.at) ? t.at : 'blot' }
-  } catch {
-    return first
-  }
-}
 
 const counts = (run: Run) => ({
   added: run.files.reduce((n, f) => n + f.added, 0),
@@ -329,25 +318,31 @@ const useSession = () => {
 /** The panel on the right. It's Blot alone, until a session is in front: then Blot is one tab among the session's panes. */
 export function SidePanel() {
   const run = useSession()
-  const [tabs, setTabs] = useState(saved)
+  const [tabs, setTabs] = useState(savedTabs)
   const set = (next: Tabs) => {
     setTabs(next)
-    localStorage.setItem(KEY, JSON.stringify(next))
-    // Code needs more room than a chat does.
-    if (next.at === 'changes' || next.at === 'files') update((s) => (s.askWidth < ROOMY ? { askWidth: ROOMY } : {}))
+    saveTabs(next)
   }
   const show = (id: PaneId) => set({ open: tabs.open.includes(id) ? tabs.open : [...tabs.open, id], at: id })
-  // The thread's own "Read the changes" opens the pane here.
+  // The thread's own "Read the changes" asks for a pane by saving it.
   useEffect(() => {
-    const open = (e: Event) => show((e as CustomEvent<PaneId>).detail)
-    window.addEventListener('blot:pane', open)
-    return () => window.removeEventListener('blot:pane', open)
-  })
+    const read = () => setTabs(savedTabs())
+    window.addEventListener('blot:pane', read)
+    return () => window.removeEventListener('blot:pane', read)
+  }, [])
   const shut = (id: PaneId) => {
     const open = tabs.open.filter((x) => x !== id)
     set({ open, at: tabs.at === id ? (open.at(-1) ?? 'blot') : tabs.at })
   }
   const at = run ? tabs.at : 'blot'
+  // The panel widens for code, and goes back to the width Blot had once the code is put away.
+  const code = at === 'changes' || at === 'files'
+  useEffect(() => {
+    const was = getState().askWidth
+    if (!code || was >= ROOMY) return
+    update({ askWidth: ROOMY })
+    return () => void (getState().askWidth === ROOMY && update({ askWidth: was }))
+  }, [code])
   const rest = PANES.filter((p) => !tabs.open.includes(p.id))
   return (
     <div className="side" data-tabs={run ? '' : undefined}>

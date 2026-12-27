@@ -20,7 +20,8 @@ export class Camera {
     return next
   }
 
-  async #shoot({ url: address, width = 1280, height = 800, local = false, crop = '' }) {
+  /** A window of its own that can only reach what it's allowed to. Whoever asks for it has to destroy it. */
+  async #window({ url: address, width, height, local }) {
     const url = new URL(address)
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw new Error('Only web pages can be photographed')
     const port = (u) => u.port || (/^(https|wss):$/.test(u.protocol) ? '443' : '80')
@@ -79,27 +80,40 @@ export class Camera {
       },
     })
     const page = win.webContents
-    try {
-      page.setAudioMuted(true)
-      page.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
-      page.setWindowOpenHandler(() => ({ action: 'deny' }))
-      page.on('select-client-certificate', (event, _url, _list, done) => (event.preventDefault(), done()))
-      let status = 0
-      page.on('did-navigate', (_event, _url, code) => (status = code))
-      const load = page.loadURL(url.href).catch((error) => {
+    page.setAudioMuted(true)
+    page.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
+    page.setWindowOpenHandler(() => ({ action: 'deny' }))
+    page.on('select-client-certificate', (event, _url, _list, done) => (event.preventDefault(), done()))
+    let status = 0
+    page.on('did-navigate', (_event, _url, code) => (status = code))
+    const ask = (code, ms = 4000) => Promise.race([page.executeJavaScriptInIsolatedWorld(999, [{ code }]), wait(ms)]).catch(() => null)
+    /** Opens an address and waits until the page has settled. */
+    const go = async (to, settle = 1500) => {
+      status = 0
+      const load = page.loadURL(to).catch((error) => {
         // Pages that send you on straight away report the first address as cut off.
         if (error.code !== 'ERR_ABORTED')
           throw new Error(
-            error.code === 'ERR_BLOCKED_BY_CLIENT' ? 'That page can’t be reached from here' : `${url.host} couldn’t be opened`,
+            error.code === 'ERR_BLOCKED_BY_CLIENT' ? 'That page can’t be reached from here' : `${new URL(to).host} couldn’t be opened`,
           )
       })
-      const wait = (ms) => new Promise((done) => setTimeout(done, ms))
       // Some pages never finish loading. After a while, whatever is there will do.
       await Promise.race([load, wait(15_000)])
-      const ask = (code) => Promise.race([page.executeJavaScriptInIsolatedWorld(999, [{ code }]), wait(4000)]).catch(() => null)
       await ask('document.fonts.ready.then(() => true)')
-      await wait(1500)
-      if (status >= 400) throw new Error(`${url.host} answered with ${status}`)
+      await wait(settle)
+      if (status >= 400) throw new Error(`${new URL(to).host} answered with ${status}`)
+    }
+    const end = () => {
+      if (!win.isDestroyed()) win.destroy()
+      void own.clearStorageData().catch(() => {})
+    }
+    return { win, page, url, ask, go, end, allowed, strayed: () => astray }
+  }
+
+  async #shoot({ url: address, width = 1280, height = 800, local = false, crop = '' }) {
+    const { page, url, ask, go, end, strayed } = await this.#window({ url: address, width, height, local })
+    try {
+      await go(url.href)
       const found =
         (await ask(`(() => {
         const box = ${crop ? `document.querySelector(${JSON.stringify(crop)})?.getBoundingClientRect()` : 'null'}
@@ -116,13 +130,145 @@ export class Camera {
         width: Math.min(width - left, Math.ceil(w)),
         height: Math.min(height - top, Math.ceil(h)),
       })
-      if (astray) throw new Error('That page can’t be reached from here')
+      if (strayed()) throw new Error('That page can’t be reached from here')
       if (image.isEmpty()) throw new Error('The picture came out empty')
       return { picture: image.toJPEG(88), title: found.title ?? '', about: found.about ?? '' }
     } finally {
-      win.destroy()
-      void own.clearStorageData().catch(() => {})
+      end()
+    }
+  }
+
+  /**
+   * A page that stays open, for an agent trying out its own work: it can be looked at, clicked and typed into
+   * like a person would, with the mouse and keys. Only ever a page served by this computer, on the one port.
+   * These don't wait in the line for pictures, so one session's page never holds up another's.
+   */
+  async open({ url: address, width = 1280, height = 800 }) {
+    const { win, page, url, ask, go, end, allowed } = await this.#window({ url: address, width, height, local: true })
+    const errors = []
+    page.on('console-message', (event) => {
+      if (event.level === 'error' || event.level === 3) errors.push(String(event.message).slice(0, 300))
+      if (errors.length > 30) errors.shift()
+    })
+    page.on('render-process-gone', () => errors.push('The page crashed.'))
+    let size = { width, height }
+    let mouse = { x: 0, y: 0 }
+    const inside = ({ x, y }) => ({
+      x: Math.max(0, Math.min(size.width - 1, Math.round(Number(x)) || 0)),
+      y: Math.max(0, Math.min(size.height - 1, Math.round(Number(y)) || 0)),
+    })
+    const send = (event) => page.sendInputEvent(event)
+    try {
+      await go(url.href)
+    } catch (error) {
+      end()
+      throw error
+    }
+    return {
+      closed: () => win.isDestroyed(),
+      close: end,
+      async shot() {
+        const image = await page.capturePage()
+        if (image.isEmpty()) throw new Error('The picture came out empty')
+        return image.toJPEG(82)
+      },
+      /** Another page on the same port. */
+      async go(to) {
+        if (!(await allowed(new URL(to)))) throw new Error('Only pages on your own port can be opened')
+        await go(new URL(to).href, 800)
+      },
+      async resize(w, h) {
+        size = { width: w, height: h }
+        win.setContentSize(w, h)
+        await wait(400)
+      },
+      async click(at) {
+        mouse = inside(at)
+        page.focus()
+        send({ type: 'mouseMove', ...mouse })
+        send({ type: 'mouseDown', ...mouse, button: 'left', clickCount: 1 })
+        send({ type: 'mouseUp', ...mouse, button: 'left', clickCount: 1 })
+        await wait(500)
+      },
+      async type(text) {
+        page.focus()
+        await page.insertText(String(text))
+        await wait(300)
+      },
+      async key(name) {
+        const keyCode = KEYS[String(name).toLowerCase()]
+        if (!keyCode) throw new Error(`Keys are: ${Object.keys(KEYS).join(', ')}`)
+        page.focus()
+        send({ type: 'keyDown', keyCode })
+        // Enter only sends a form once it also arrives as a character.
+        if (keyCode === 'Enter') send({ type: 'char', keyCode })
+        send({ type: 'keyUp', keyCode })
+        await wait(500)
+      },
+      async scroll(dy) {
+        send({ type: 'mouseWheel', ...mouse, deltaX: 0, deltaY: -Math.max(-4000, Math.min(4000, Math.round(Number(dy)) || 0)) })
+        await wait(400)
+      },
+      /** Where something with these words is, so it can be clicked the way a person finds it. */
+      find: (words) => ask(`(${FIND})(${JSON.stringify(String(words))})`),
+      async read() {
+        const got = (await ask(`(${READ})()`)) ?? {}
+        return { title: got.title ?? '', url: page.getURL(), text: got.text ?? '', controls: got.controls ?? [], errors: errors.splice(0) }
+      },
     }
   }
 }
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+const KEYS = {
+  enter: 'Enter',
+  tab: 'Tab',
+  escape: 'Escape',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  space: 'Space',
+  up: 'Up',
+  down: 'Down',
+  left: 'Left',
+  right: 'Right',
+  home: 'Home',
+  end: 'End',
+  pageup: 'PageUp',
+  pagedown: 'PageDown',
+}
+/** These two only read the page. Nothing on it is changed from here: that's done with the mouse and keys. */
+const FIND = `(words) => {
+  const want = words.trim().toLowerCase()
+  if (!want) return null
+  const shown = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' }
+  const said = (e) => [e.innerText, e.getAttribute('aria-label'), e.getAttribute('placeholder'), e.getAttribute('title'), e.value, e.getAttribute('alt')].filter((t) => typeof t === 'string').map((t) => t.trim().toLowerCase())
+  const best = (list) => {
+    let found = null
+    for (const e of list) {
+      if (!shown(e)) continue
+      const s = said(e)
+      const n = s.includes(want) ? 2 : s.some((t) => t.includes(want)) ? 1 : 0
+      if (!n) continue
+      const r = e.getBoundingClientRect()
+      const area = r.width * r.height
+      if (!found || n > found.n || (n === found.n && area < found.area)) found = { e, n, area }
+    }
+    return found
+  }
+  // Things made to be pressed or typed in come first, then whatever else says it.
+  const hit = best(document.querySelectorAll('button, a, input, textarea, select, summary, label, [role=button], [role=link], [role=tab], [role=menuitem], [role=checkbox], [role=switch]')) ?? best(document.querySelectorAll('body *'))
+  if (!hit) return null
+  hit.e.scrollIntoView({ block: 'center', inline: 'center' })
+  const r = hit.e.getBoundingClientRect()
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2, tag: hit.e.tagName.toLowerCase() }
+}`
+const READ = `() => {
+  const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight }
+  const name = (e) => String(e.innerText || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.value || e.getAttribute('title') || '').trim().replace(/\\s+/g, ' ').slice(0, 60)
+  const controls = [...document.querySelectorAll('button, a[href], input, textarea, select, [role=button], [role=tab], [role=menuitem]')].filter(shown).slice(0, 60).map((e) => {
+    const r = e.getBoundingClientRect()
+    return { kind: e.tagName.toLowerCase() + (e.type && e.tagName === 'INPUT' ? ':' + e.type : ''), name: name(e), x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+  })
+  return { title: String(document.title).slice(0, 300), text: String(document.body?.innerText ?? '').replace(/\\n{3,}/g, '\\n\\n').slice(0, 6000), controls }
+}`
 app.on('login', (event) => event.preventDefault())

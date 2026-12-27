@@ -22,6 +22,8 @@ import { getState, update } from './store'
  * or don't. Each has a page of its own, where a step's session lives in its piece of work.
  */
 export const isLive = (r: Run) => r.status === 'running' || r.status === 'asking'
+/** Said wherever a session's work is about to be merged. */
+export const BEHIND = 'Your code has changed since this started, so it was checked against the older code.'
 export const quickRuns = (runs: Run[]) => runs.filter((r) => r.quick && r.status !== 'discarded').sort((a, b) => b.started - a.started)
 
 /** Shows a session on its page, or a new one when there's no id. */
@@ -82,7 +84,6 @@ export function usualJob(): Job | null {
   return agents?.some((a) => a.state === 'ready') ? usualJobs(agents).write : null
 }
 
-/** Starts a session on what you wrote. One works at a time, the same as steps. */
 /** Who else would work on it as a team, and the check they'd run: the same choices your steps use. */
 export function teamFor(write: Job) {
   const { agents, code } = getRuns()
@@ -99,17 +100,10 @@ export function teamFor(write: Job) {
   }
 }
 
+/** Starts a session on what you wrote. A few can work at once; the desktop app says when there's no room for another. */
 export async function startQuick(goal: string, job: Job, access: Access, team = false) {
   if (!desktop) return false
-  const { runs, code } = getRuns()
-  const busy = runs.find(isLive)
-  if (busy) {
-    toast('Another session is still working', {
-      description: 'One at a time, so each starts from finished code.',
-      ...(busy.quick && { action: { label: 'Open it', onClick: () => showQuick(busy.id) } }),
-    })
-    return false
-  }
+  const { code } = getRuns()
   if (!code?.here) {
     toast('Pick your code folder first', { action: { label: 'Choose', onClick: () => void pickCode() } })
     return false

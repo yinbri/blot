@@ -138,8 +138,10 @@ export function usualSetup() {
 export async function startStep(planId: string, stepId: string) {
   const step = stepsOf(planId).find((s) => s.id === stepId)
   if (!desktop || !step) return void toast('That step isn’t in the plan any more')
-  if (getRuns().runs.some(live))
-    return void toast('Another step is still running', { description: 'One at a time, so each starts from what the last one finished.' })
+  if (getRuns().runs.some((r) => live(r) && !r.quick && r.plan === planId))
+    return void toast('Another step of this plan is still running', {
+      description: 'Steps go in order, so each starts from what the last one finished.',
+    })
   // It would start from code that doesn't have the last step in it.
   const away = getRuns().runs.find((r) => r.plan === planId && r.status === 'merged' && r.pull?.url && !r.pull.here)
   if (away)
@@ -388,7 +390,7 @@ export async function askLead(message: string, context: Context[]) {
           suggest.push({ id: uid(), state: 'open', kind: 'tell', run: run.id, title: stepName(run), text: t.message })
       }
       const first = at(answer.start)
-      if (first && status(answer.start) !== 'merged' && !runs.some(live))
+      if (first && status(answer.start) !== 'merged' && !runs.some((r) => live(r) && !r.quick && r.plan === plan.id))
         suggest.push({ id: uid(), state: 'open', kind: 'start', plan: plan.id, step: first.id })
     }
     const id = uid()

@@ -493,9 +493,9 @@ else {
     event.preventDefault()
     const choice = dialog.showMessageBoxSync({
       type: 'question',
-      message: 'An agent is still working',
-      detail: 'Quitting stops it. What it has written so far is kept, but the step will need to start again.',
-      buttons: ['Quit and stop it', 'Keep working'],
+      message: 'Agents are still working',
+      detail: 'Quitting stops them. What they have written so far is kept, but each will need to be started again.',
+      buttons: ['Quit and stop them', 'Keep working'],
       defaultId: 1,
       cancelId: 1,
     })

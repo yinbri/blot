@@ -27,7 +27,8 @@ export const RUN_STATE: Record<Run['status'], [LucideIcon, string]> = {
 export function NextStep({ planId }: { planId: string }) {
   // Read again whenever the plan or a session changes.
   useStore((s) => s.docs[planId])
-  const busy = useRuns((s) => s.runs.some(live))
+  // Only this plan's own steps hold it up. Other sessions work beside it.
+  const busy = useRuns((s) => s.runs.some((r) => live(r) && !r.quick && r.plan === planId))
   const runs = useRuns((s) => s.runs)
   const next = nextStep(planId)
   // One that's been tried is waiting on you, and has its own buttons.

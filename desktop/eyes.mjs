@@ -33,6 +33,18 @@ const ABOUT = {
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 }
 export const BROWSER = 'browser'
+export const APPROVE = 'approve'
+/** A little under what Claude Code is told to wait, so the answer is always ours. */
+const WAIT = 29 * 60_000
+const ABOUT_APPROVE = {
+  name: APPROVE,
+  description: 'Not for you to call. It asks the person whether a command may run.',
+  inputSchema: {
+    type: 'object',
+    properties: { tool_name: { type: 'string' }, input: { type: 'object' } },
+    required: ['tool_name', 'input'],
+  },
+}
 const ACTIONS = ['open', 'look', 'click', 'type', 'key', 'scroll', 'read', 'close']
 const ABOUT_BROWSER = {
   name: BROWSER,
@@ -138,8 +150,39 @@ export class Eyes {
         },
       })
     if (ask.method === 'ping') return reply({ result: {} })
-    if (ask.method === 'tools/list') return reply({ result: { tools: this.browse ? [ABOUT, ABOUT_BROWSER] : [ABOUT] } })
+    if (ask.method === 'tools/list')
+      return reply({ result: { tools: [ABOUT, ...(this.browse ? [ABOUT_BROWSER] : []), ...(job.approve ? [ABOUT_APPROVE] : [])] } })
     const name = ask.params?.name
+    // Claude Code calls this itself, for a command it would otherwise have refused. The answer is yours.
+    if (ask.method === 'tools/call' && name === APPROVE && job.approve) {
+      const { tool_name: tool, input } = ask.params.arguments ?? {}
+      const verdict = (yes, message) =>
+        reply({
+          result: {
+            content: [
+              { type: 'text', text: JSON.stringify(yes ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message }) },
+            ],
+          },
+        })
+      const command = tool === 'Bash' && typeof input?.command === 'string' ? input.command.trim() : ''
+      if (!command) return verdict(false, 'Only commands can be allowed here. Do it another way.')
+      if (job.asking) return verdict(false, 'Another command is still waiting for an answer. One at a time.')
+      job.asking = true
+      let yes = false
+      try {
+        // Anything but a plain yes is a no: stopped, closed, or too long without an answer.
+        yes =
+          (await Promise.race([job.approve(command.slice(0, 4000)), new Promise((ok) => setTimeout(ok, WAIT, false).unref())]).catch(
+            () => false,
+          )) === true
+      } finally {
+        job.asking = false
+      }
+      return verdict(
+        yes,
+        'The person you work for said no to this command. Don’t try it again another way; carry on without it, or say what you needed it for.',
+      )
+    }
     if (ask.method !== 'tools/call' || !(name === TOOL || (name === BROWSER && this.browse)))
       return reply({ error: { code: -32601, message: 'There’s only the screenshot and the browser here' } })
     const say = (text) => reply({ result: { content: [{ type: 'text', text }], isError: true } })

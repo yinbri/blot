@@ -232,6 +232,53 @@ test('without boxed-in commands the browser needs full access', async (t) => {
   assert.match((await drive(free, open)).content[0].text, /^Open:/)
 })
 
+test('a command waits for your answer, and anything but a yes is a no', async (t) => {
+  const eyes = new Eyes(looker({ camera: {}, command: async () => ({ out: '', code: 0 }), boxed: false }))
+  t.after(() => eyes.stop())
+  const asked = []
+  let answer
+  const url = await eyes.open({ links: [], approve: (command) => (asked.push(command), answer()) })
+  const ask = async (to, args) => {
+    const res = await fetch(to, {
+      method: 'POST',
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'approve', arguments: args } }),
+    })
+    const { result, error } = await res.json()
+    return error ? { error } : JSON.parse(result.content[0].text)
+  }
+  const list = async (to) =>
+    (
+      await (await fetch(to, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) })).json()
+    ).result.tools.map((x) => x.name)
+  assert.deepEqual(await list(url), ['screenshot', 'approve'])
+  // Yes: the command runs exactly as it was shown.
+  answer = async () => true
+  assert.deepEqual(await ask(url, { tool_name: 'Bash', input: { command: ' npm test ' } }), {
+    behavior: 'allow',
+    updatedInput: { command: ' npm test ' },
+  })
+  assert.deepEqual(asked, ['npm test'])
+  // No, a session that was stopped while it waited, and an answer that isn't a plain yes.
+  for (const no of [async () => false, async () => Promise.reject(new Error('Stopped')), async () => 'continue']) {
+    answer = no
+    assert.equal((await ask(url, { tool_name: 'Bash', input: { command: 'rm -rf x' } })).behavior, 'deny')
+  }
+  // Only commands are ever put to you, and only one at a time.
+  assert.equal((await ask(url, { tool_name: 'WebFetch', input: { url: 'https://x.example' } })).behavior, 'deny')
+  assert.equal(asked.length, 4)
+  let let_go
+  answer = () => new Promise((ok) => (let_go = ok))
+  const first = ask(url, { tool_name: 'Bash', input: { command: 'one' } })
+  while (asked.length < 5) await new Promise((r) => setTimeout(r, 5))
+  assert.equal((await ask(url, { tool_name: 'Bash', input: { command: 'two' } })).behavior, 'deny')
+  let_go(true)
+  assert.equal((await first).behavior, 'allow')
+  // A job that wasn't given the choice has no such tool.
+  const plainJob = await eyes.open({ links: [] })
+  assert.deepEqual(await list(plainJob), ['screenshot'])
+  assert.equal((await ask(plainJob, { tool_name: 'Bash', input: { command: 'x' } })).error.code, -32601)
+})
+
 test('Mobbin signs in, searches, renews its key, and forgets it', async (t) => {
   let saved = null
   let challenge = ''

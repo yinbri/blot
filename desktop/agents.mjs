@@ -303,7 +303,12 @@ function claude({ model, effort, full, schema, session, dirs, check, tools, appr
           filesystem: { denyRead: PRIVATE.map((p) => `~/${p}`) },
         },
       }
-  const allowed = [...(tools ? [LOOK, BROWSE] : []), ...(windows && !full && /^[\w@:./ -]+$/.test(check) ? [`Bash(${check})`] : [])]
+  // Loading one of your skills is what that mode is for, so it isn't something to ask about.
+  const allowed = [
+    ...(own ? ['Skill'] : []),
+    ...(tools ? [LOOK, BROWSE] : []),
+    ...(windows && !full && /^[\w@:./ -]+$/.test(check) ? [`Bash(${check})`] : []),
+  ]
   return {
     args: [
       // Safe mode would also turn off our own tool. This leaves out the same things: your settings, hooks, plugins, skills and other tools.

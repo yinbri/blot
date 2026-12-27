@@ -190,29 +190,48 @@
           grid-template-columns: minmax(0, 1fr);
         }
       }
+      .bob {
+        animation: bob 1.2s steps(2, jump-none) infinite;
+      }
+      @keyframes bob {
+        to {
+          transform: translateY(-4%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bob {
+          animation: none;
+        }
+      }
     </style>
   </head>
   <body>
     <main>
-      <h1>Blot the squid</h1>
+      <h1>Blot, round</h1>
       <p>
-        A squid, because that is where ink comes from. Two colours only: one flat colour for all of him, and the dark of his eyes. A wide
-        round mantle with a fin at each side, two small block eyes set wide apart, and six short arms that curl at the ends.
+        A round head, two small block eyes and a spread of arms, after the references. Kept simple: one colour, one darker shade of it, one
+        small highlight, and the dark of his eyes. Six shapes, four ways of shading, six colours.
       </p>
       <div class="grid" id="hero" style="--n: 2"></div>
 
+      <h2>Shapes</h2>
+      <p>The same parts in six proportions, each in a colour of its own.</p>
+      <div class="grid" id="shapes" style="--n: 3"></div>
+
+      <h2>Shading</h2>
+      <p>From flattest to fullest. Flat is two colours in all; the last has four.</p>
+      <div class="grid" id="shading" style="--n: 4"></div>
+
       <h2>Colours</h2>
-      <p>One flat colour each, plus the eyes. Blue is my pick: it is the colour of ink, and it holds on both themes.</p>
+      <p>The picked shape in six colours. Each is one colour and a darker and a paler step of it.</p>
       <div class="grid" id="colours" style="--n: 6"></div>
 
       <h2>Sizes</h2>
-      <p>
-        66px and 88px use the full drawing. At 18px and 32px in the sidebar he is a smaller drawing of the same squid, twelve blocks wide.
-      </p>
+      <p>66px and 88px use the full drawing. At 18px and 32px in the sidebar he is a smaller, flat drawing twelve blocks wide.</p>
       <div class="two" id="sizes"></div>
 
       <h2>Moods</h2>
-      <p>Only the eyes change, and when he writes he lets out a little ink.</p>
+      <p>Only the eyes change.</p>
       <div class="grid" id="moods" style="--n: 5"></div>
 
       <h2>In place</h2>
@@ -222,71 +241,302 @@
       </div>
 
       <footer>
-        Drawn in code as SVG blocks from rows of characters: no image files, and not traced from anything. His arms have two frames and swap
-        a couple of times a second. To adopt him, <code>src/components/blot/sprite.ts</code> would hold these rows in place of the drop.
+        Drawn in code as SVG blocks: no image files, and not traced from anything. The head is a circle worked out block by block, so its
+        proportions are a few numbers. To adopt one, <code>src/components/blot/sprite.ts</code> would hold its rows in place of the drop.
       </footer>
     </main>
 
     <script>
-      // # is him, e is an eye, . is nothing. `arms` is the last rows twice over: two frames that swap.
-      const BIG = {
-        body: [
-          '.......########.......',
-          '.....############.....',
-          '....##############....',
-          '..##################..',
-          '.####################.',
-          '..##################..',
-          '...################...',
-          '...################...',
-          '...###e########e###...',
-          '...###e########e###...',
-          '...################...',
-          '....##############....',
-          '.....############.....',
-        ],
-        arms: [
-          [
-            '.....##.##..##.##.....',
-            '....##..##..##..##....',
-            '..###...#....#...###..',
-            '..#....##....##....#..',
-            '..##..............##..',
+      const G = 24
+      const C = 12
+      /**
+       * A head (rx, ry, centred cy rows down) and arms. Each arm is a path of [blocks out from the middle, rows below the
+       * head], drawn on both sides. `thick` is how many blocks of each arm are doubled, `flat` cuts the head off flat that
+       * many rows below its middle, `eye` is how far below the middle his eyes sit and `gap` how far apart.
+       */
+      const SHAPES = {
+        round: {
+          name: 'Round',
+          says: 'A ball of a head and six arms spread wide. Closest to the references.',
+          colour: 'pink',
+          rx: 7,
+          ry: 6.5,
+          cy: 8,
+          eye: 0,
+          gap: 2,
+          thick: 4,
+          arms: [
+            [
+              [5, -1],
+              [6, 0],
+              [7, 0],
+              [8, 1],
+              [9, 1],
+              [10, 0],
+              [10, -1],
+            ],
+            [
+              [4, 0],
+              [5, 1],
+              [6, 2],
+              [7, 3],
+              [8, 3],
+              [9, 4],
+            ],
+            [
+              [1, 0],
+              [1, 1],
+              [2, 2],
+              [2, 3],
+              [2, 4],
+              [3, 5],
+            ],
           ],
-          [
-            '.....##.##..##.##.....',
-            '.....#..##..##..#.....',
-            '....##..#....#..##....',
-            '...##...##..##...##...',
-            '...#..............#...',
+        },
+        bun: {
+          name: 'Bun',
+          says: 'Wide and low with four stubby legs. The simplest, and the one that survives being tiny.',
+          colour: 'coral',
+          rx: 9,
+          ry: 6,
+          cy: 9,
+          eye: 1,
+          gap: 3,
+          thick: 3,
+          arms: [
+            [
+              [2, 0],
+              [2, 1],
+              [2, 2],
+            ],
+            [
+              [6, 0],
+              [6, 1],
+              [6, 2],
+            ],
           ],
-        ],
+        },
+        squid: {
+          name: 'Squid',
+          says: 'A taller head with a fin each side and arms that trail. The one that still says squid.',
+          colour: 'blue',
+          rx: 5.5,
+          ry: 7.5,
+          cy: 8,
+          eye: 3,
+          gap: 2,
+          thick: 2,
+          fins: true,
+          arms: [
+            [
+              [5, -1],
+              [6, 0],
+              [6, 1],
+              [7, 2],
+              [7, 3],
+            ],
+            [
+              [3, 0],
+              [3, 1],
+              [4, 2],
+              [4, 3],
+              [4, 4],
+              [5, 5],
+            ],
+            [
+              [1, 0],
+              [1, 1],
+              [1, 2],
+              [1, 3],
+              [1, 4],
+              [1, 5],
+            ],
+          ],
+        },
+        curly: {
+          name: 'Curly',
+          says: 'Arms that curl back up at the ends, as if he is waving.',
+          colour: 'violet',
+          rx: 6.5,
+          ry: 6.5,
+          cy: 8,
+          eye: 1,
+          gap: 2,
+          thick: 3,
+          arms: [
+            [
+              [5, 0],
+              [6, 1],
+              [7, 2],
+              [8, 2],
+              [9, 1],
+              [10, 0],
+              [10, -1],
+              [9, -2],
+            ],
+            [
+              [3, 0],
+              [3, 1],
+              [4, 2],
+              [5, 3],
+              [6, 4],
+              [7, 4],
+              [8, 3],
+            ],
+            [
+              [1, 0],
+              [1, 1],
+              [1, 2],
+              [1, 3],
+              [0, 4],
+            ],
+          ],
+        },
+        bell: {
+          name: 'Bell',
+          says: 'A dome cut off flat, with a short fringe of arms. Half squid, half jellyfish.',
+          colour: 'teal',
+          rx: 8,
+          ry: 7,
+          cy: 9,
+          flat: 3,
+          eye: 0,
+          gap: 3,
+          thick: 2,
+          arms: [
+            [
+              [7, 0],
+              [8, 1],
+              [9, 2],
+            ],
+            [
+              [4, 0],
+              [4, 1],
+              [5, 2],
+              [5, 3],
+            ],
+            [
+              [1, 0],
+              [1, 1],
+              [1, 2],
+              [1, 3],
+            ],
+          ],
+        },
+        pip: {
+          name: 'Pip',
+          says: 'A small head on long legs. Livelier, a little spidery.',
+          colour: 'gold',
+          rx: 5,
+          ry: 4.5,
+          cy: 7,
+          eye: 0,
+          gap: 2,
+          thick: 2,
+          arms: [
+            [
+              [4, -1],
+              [5, 0],
+              [6, 1],
+              [7, 2],
+              [8, 3],
+              [9, 4],
+              [9, 5],
+            ],
+            [
+              [3, 0],
+              [3, 1],
+              [4, 2],
+              [5, 3],
+              [5, 4],
+              [5, 5],
+              [6, 6],
+            ],
+            [
+              [1, 0],
+              [1, 1],
+              [1, 2],
+              [1, 3],
+              [1, 4],
+              [2, 5],
+              [2, 6],
+            ],
+          ],
+        },
       }
-      const SMALL = {
-        body: [
-          '....####....',
-          '..########..',
-          '.##########.',
-          '############',
-          '.##########.',
-          '.##e####e##.',
-          '.##e####e##.',
-          '..########..',
-        ],
-        arms: [
-          ['..#.#..#.#..', '.#..#..#..#.'],
-          ['..#.#..#.#..', '..#..##..#..'],
-        ],
-      }
-      // [name, him, his eyes]
+      // [name, him, shade, highlight, eyes]
       const COLOURS = {
-        blue: ['Ink blue', '#4f7df0', '#10131c'],
-        violet: ['Violet', '#8a6cf2', '#141021'],
-        coral: ['Coral', '#ee6a55', '#1e100e'],
-        teal: ['Teal', '#27b3a2', '#0c1a18'],
-        plum: ['Plum', '#c65cc0', '#1c0f1b'],
-        navy: ['Navy', '#2f3a94', '#f4f1ea'],
+        pink: ['Pink', '#ff5fa2', '#cf2f78', '#ffc4de', '#241020'],
+        coral: ['Coral', '#e07a57', '#b3563a', '#f6bfa6', '#24130d'],
+        blue: ['Ink blue', '#4f7df0', '#3156c4', '#b9cdfb', '#10131c'],
+        violet: ['Violet', '#8a6cf2', '#6146c9', '#d3c7fb', '#141021'],
+        teal: ['Teal', '#27b3a2', '#17887b', '#a9e8de', '#0c1a18'],
+        gold: ['Gold', '#f2b233', '#c98612', '#fbe2a3', '#231805'],
       }
+      // What each way of shading does with the shade (d), the highlight (l) and an outline (o).
+      const STYLES = {
+        flat: ['Flat', 'One colour and his eyes.', { d: 1, l: 1 }],
+        shade: ['Shaded', 'A darker edge and every other arm in shade.', { l: 1 }],
+        shine: ['Shaded, with a shine', 'The same, and a small highlight.', {}],
+        outline: ['Outlined', 'Flat, a shine, and an outline in the darker shade.', { d: 1, o: 2 }],
+      }
+      // The sidebar drawing: flat, twelve blocks wide.
+      const SMALL = [
+        '....####....',
+        '..########..',
+        '.##########.',
+        '.##########.',
+        '.##e####e##.',
+        '.##e####e##.',
+        '..########..',
+        '.#.##..##.#.',
+        '#..#....#..#',
+      ]
+
+      /** Every block of one shape, as "x,y" → # body, d shade, l highlight, e eye. */
+      function blocks(sh, mood) {
+        const m = new Map()
+        const put = (x, y, c) => x >= 0 && x < G && y >= 0 && y < G && m.set(`${x},${y}`, c)
+        const both = (dx, y, c) => (put(C - 1 - dx, y, c), put(C + dx, y, c))
+        const cut = sh.flat == null ? Infinity : sh.cy + sh.flat
+        const base = Math.round(Math.min(sh.cy + sh.ry, cut + 1)) - 1
+
+        // Arms first, so the head sits over where they join.
+        sh.arms.forEach((path, a) =>
+          path.forEach(([dx, dy], i) => {
+            const c = a % 2 ? 'd' : '#'
+            both(dx, base + dy, c)
+            if (i < sh.thick && dx > 0) both(dx - 1, base + dy, c)
+          }),
+        )
+        const inside = (x, y) => ((x - C) / sh.rx) ** 2 + ((y - sh.cy) / sh.ry) ** 2 <= 1
+        for (let y = 0; y < G; y++)
+          for (let x = 0; x < G; x++)
+            if (inside(x + 0.5, y + 0.5) && y <= cut) put(x, y, inside(x + 1.9, y + 1.9) && y + 1 <= cut ? '#' : 'd')
+        if (sh.fins) {
+          const r = Math.round(sh.rx)
+          const fy = Math.round(sh.cy - 4)
+          ;(both(r, fy, '#'),
+            both(r, fy + 1, '#'),
+            both(r + 1, fy + 1, '#'),
+            both(r, fy + 2, '#'),
+            both(r + 1, fy + 2, 'd'),
+            both(r, fy + 3, 'd'))
+        }
+        const hx = Math.round(C - sh.rx * 0.55)
+        const hy = Math.round(sh.cy - sh.ry * 0.62)
+        ;(put(hx, hy, 'l'), put(hx + 1, hy, 'l'), put(hx, hy + 1, 'l'))
+
+        const g = sh.gap
+        const ey = Math.round(sh.cy + sh.eye)
+        if (mood === 'happy') (both(g, ey, 'e'), both(g - 1, ey + 1, 'e'), both(g + 1, ey + 1, 'e'))
+        else if (mood === 'asleep') (both(g, ey + 1, 'e'), both(g + 1, ey + 1, 'e'))
+        else if (mood === 'thinking') for (const x of [C - g, C + g + 1]) (put(x, ey - 1, 'e'), put(x, ey, 'e'))
+        else if (mood === 'writing') (both(g, ey + 1, 'e'), both(g, ey + 2, 'e'))
+        else (both(g, ey, 'e'), both(g, ey + 1, 'e'))
+        return m
+      }
+
       const NS = 'http://www.w3.org/2000/svg'
       const svg = (tag, attrs = {}, ...kids) => {
         const e = document.createElementNS(NS, tag)
@@ -300,75 +550,92 @@
         e.append(...kids)
         return e
       }
-      const frames = []
-
-      /** One row of blocks, as runs, so there are no hairlines between neighbours. */
-      function row(text, y, fill) {
-        const out = []
-        for (let x = 0; x < text.length; x++) {
-          if (text[x] === '.') continue
-          let end = x
-          while (end + 1 < text.length && text[end + 1] !== '.') end++
-          out.push(svg('rect', { x, y, width: end - x + 1, height: 1, fill }))
-          x = end
-        }
-        return out
-      }
 
       /** mood: idle | thinking | writing | happy | asleep */
-      function blot(colour = 'blue', { size = 120, mood = 'idle' } = {}) {
-        const [, fill, eye] = COLOURS[colour]
-        const s = size < 40 ? SMALL : BIG
-        const w = s.body[0].length
-        // Centred in a square, so every size sits the same way in a row.
-        const top = (w - s.body.length - s.arms[0].length) / 2
-        const body = svg('g', {}, ...s.body.flatMap((text, i) => row(text, top + i, fill)))
-        const arms = s.arms.map((rows, f) =>
-          svg('g', f ? { display: 'none' } : {}, ...rows.flatMap((text, i) => row(text, top + s.body.length + i, fill))),
-        )
-        if (mood !== 'asleep') frames.push(arms)
-
-        // His eyes are wherever the rows say: one block wide, two tall.
-        const eyes = []
-        const seen = new Set()
-        s.body.forEach((text, y) => {
-          for (let x = 0; x < text.length; x++) {
-            if (text[x] !== 'e' || seen.has(x)) continue
-            seen.add(x)
-            const ey = top + y
-            const put = (dx, dy, width, height) => eyes.push(svg('rect', { x: x + dx, y: ey + dy, width, height, fill: eye }))
-            if (mood === 'happy') (put(0, 0, 1, 1), put(-1, 1, 1, 1), put(1, 1, 1, 1))
-            else if (mood === 'asleep') put(-0.5, 1, 2, 1)
-            else if (mood === 'thinking') put(1, -1, 1, 2)
-            else if (mood === 'writing') put(0, 1, 1, 2)
-            else put(0, 0, 1, 2)
+      function blot(shape = 'round', colour = 'pink', { size = 120, mood = 'idle', style = 'shine', bob = false } = {}) {
+        const [, main, dark, light, eye] = COLOURS[colour]
+        const swap = STYLES[style][2]
+        const tone = { '#': main, d: swap.d ? main : dark, l: swap.l ? main : light, e: eye }
+        const rects = []
+        let box = `0 0 ${G} ${G}`
+        if (size < 40) {
+          box = '0 -1.5 12 12'
+          SMALL.forEach((row, y) => {
+            for (let x = 0; x < row.length; x++)
+              if (row[x] !== '.') rects.push(svg('rect', { x, y, width: 1, height: 1, fill: tone[row[x]] }))
+          })
+        } else {
+          const m = blocks(SHAPES[shape], mood)
+          // Lift him so the drawing is centred in its square.
+          const ys = [...m.keys()].map((k) => +k.split(',')[1])
+          const lift = (G - 1 - Math.max(...ys) - Math.min(...ys)) / 2
+          if (swap.o)
+            for (const at of [...m.keys()]) {
+              const [x, y] = at.split(',').map(Number)
+              for (const [dx, dy] of [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1],
+              ])
+                if (!m.has(`${x + dx},${y + dy}`)) rects.push(svg('rect', { x: x + dx, y: y + dy + lift, width: 1, height: 1, fill: dark }))
+            }
+          for (const [at, c] of m) {
+            const [x, y] = at.split(',').map(Number)
+            rects.push(svg('rect', { x, y: y + lift, width: 1, height: 1, fill: tone[c] }))
           }
-        })
-        // A little ink, let out while he writes.
-        const cloud =
-          mood === 'writing'
-            ? [
-                [1, 9, 2],
-                [0, 12, 1],
-                [2.5, 12.5, 1],
-                [3, 7.5, 1],
-              ].map(([x, y, n]) => svg('rect', { x, y: top + y, width: n, height: n, fill, opacity: 0.55 }))
-            : []
+          box = `-1 -1 ${G + 2} ${G + 2}`
+        }
         return svg(
           'svg',
-          { viewBox: `0 0 ${w} ${w}`, width: size, height: size, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'Blot' },
-          body,
-          ...arms,
-          ...eyes,
-          ...cloud,
+          {
+            viewBox: box,
+            width: size,
+            height: size,
+            'shape-rendering': 'crispEdges',
+            role: 'img',
+            'aria-label': 'Blot',
+            class: bob ? 'bob' : '',
+          },
+          ...rects,
         )
       }
       const $ = (id) => document.getElementById(id)
-      const PICK = 'blue'
+      const PICK = 'round'
+      const HUE = 'pink'
 
       $('hero').append(
-        el('div', { className: 'card' }, blot(PICK, { size: 260 }), el('b', { textContent: 'On the dark theme' })),
-        el('div', { className: 'card', data: { paper: '' } }, blot(PICK, { size: 260 }), el('b', { textContent: 'On the light theme' })),
+        el('div', { className: 'card' }, blot(PICK, HUE, { size: 260, bob: true }), el('b', { textContent: 'On the dark theme' })),
+        el(
+          'div',
+          { className: 'card', data: { paper: '' } },
+          blot(PICK, HUE, { size: 260, bob: true }),
+          el('b', { textContent: 'On the light theme' }),
+        ),
+      )
+
+      for (const id of Object.keys(SHAPES))
+        $('shapes').append(
+          el(
+            'div',
+            { className: 'card', data: id === PICK ? { pick: '' } : {} },
+            blot(id, SHAPES[id].colour, { size: 168 }),
+            el('b', { textContent: SHAPES[id].name }),
+            el('span', { textContent: SHAPES[id].says }),
+            ...(id === PICK ? [el('em', { textContent: 'My pick' })] : []),
+          ),
+        )
+
+      Object.keys(STYLES).forEach((id, i) =>
+        $('shading').append(
+          el(
+            'div',
+            { className: 'card', data: i % 2 ? { paper: '' } : {} },
+            blot(PICK, HUE, { size: 150, style: id }),
+            el('b', { textContent: STYLES[id][0] }),
+            el('span', { textContent: STYLES[id][1] }),
+          ),
+        ),
       )
 
       Object.keys(COLOURS).forEach((id, i) =>
@@ -376,7 +643,7 @@
           el(
             'div',
             { className: 'card', data: i % 2 ? { paper: '' } : {} },
-            blot(id, { size: 110 }),
+            blot(PICK, id, { size: 110 }),
             el('b', { textContent: COLOURS[id][0] }),
           ),
         ),
@@ -384,37 +651,25 @@
 
       for (const paper of [false, true]) {
         const strip = el('div', { className: 'strip', data: paper ? { paper: '' } : {} })
-        for (const size of [18, 32, 66, 88]) strip.append(el('div', {}, blot(PICK, { size }), el('small', { textContent: `${size}` })))
+        for (const size of [18, 32, 66, 88]) strip.append(el('div', {}, blot(PICK, HUE, { size }), el('small', { textContent: `${size}` })))
         $('sizes').append(strip)
       }
 
       for (const mood of ['idle', 'thinking', 'writing', 'happy', 'asleep'])
-        $('moods').append(el('div', { className: 'card' }, blot(PICK, { size: 120, mood }), el('b', { textContent: mood })))
+        $('moods').append(el('div', { className: 'card' }, blot(PICK, HUE, { size: 124, mood }), el('b', { textContent: mood })))
 
       $('side').append(
-        el('header', {}, blot(PICK, { size: 22 }), 'Blot'),
+        el('header', {}, blot(PICK, HUE, { size: 22 }), 'Blot'),
         el('div', {}, 'New session'),
-        el('div', {}, blot(PICK, { size: 18 }), 'Blot', el('small', { textContent: 'Lead' })),
-        el('div', {}, blot('coral', { size: 18 }), 'Composer cleanup', el('small', { textContent: 'Building' })),
-        el('div', {}, blot('teal', { size: 18 }), 'Count the controls', el('small', { textContent: 'Proved' })),
+        el('div', {}, blot(PICK, HUE, { size: 18 }), 'Blot', el('small', { textContent: 'Lead' })),
+        el('div', {}, blot(PICK, 'gold', { size: 18 }), 'Composer cleanup', el('small', { textContent: 'Building' })),
+        el('div', {}, blot(PICK, 'teal', { size: 18 }), 'Count the controls', el('small', { textContent: 'Proved' })),
       )
       $('hello').append(
-        blot(PICK, { size: 110 }),
+        blot(PICK, HUE, { size: 120, bob: true }),
         el('b', { textContent: 'What should change?' }),
         el('span', { textContent: 'Say what you want, and Blot will plan it, build it and prove it.' }),
       )
-
-      // His arms curl and uncurl. Still under reduced motion.
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        let on = 0
-        setInterval(() => {
-          on = 1 - on
-          for (const [a, b] of frames) {
-            a.setAttribute('display', on ? 'none' : 'inline')
-            b.setAttribute('display', on ? 'inline' : 'none')
-          }
-        }, 560)
-      }
     </script>
   </body>
 </html>

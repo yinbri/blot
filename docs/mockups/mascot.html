@@ -280,8 +280,8 @@
       <h1>Blot, in ink</h1>
       <p>
         A blot made the way the old test cards were: ink dropped on paper, the paper folded, and whatever came out. So every one is the same
-        on both sides of a crease, grey rather than black, thin in places, and darker where it pooled at the rim. Two gaps in the ink are
-        his eyes.
+        on both sides of a crease, grey rather than black, thin in places, and darker where it pooled at the rim. Two round eyes make him
+        someone.
       </p>
       <div class="grid" id="shapes" style="--n: 4"></div>
 
@@ -459,21 +459,25 @@
         const y = s.eyes
         const dx = mood === 'thinking' ? 1.6 : mood === 'writing' ? 1.4 : 0
         const dy = mood === 'thinking' ? -2.4 : mood === 'writing' ? 2.2 : 0
-        const rx = small ? 4.4 : 3.3
-        const ry = small ? 6.4 : 5.4
-        const eyes = [50 - s.gap, 50 + s.gap].map((x) =>
-          mood === 'happy'
-            ? svg('path', {
-                d: `M${x - 4.2} ${y + 2} Q${x} ${y - 6} ${x + 4.2} ${y + 2}`,
-                fill: 'none',
-                stroke: ground,
-                'stroke-width': 3,
-                'stroke-linecap': 'round',
-              })
-            : mood === 'asleep'
-              ? svg('path', { d: `M${x - 4} ${y + 1} H${x + 4}`, stroke: ground, 'stroke-width': 3, 'stroke-linecap': 'round' })
-              : svg('ellipse', { cx: x + dx, cy: y + dy, rx, ry, fill: ground }),
-        )
+        // Round eyes with a pupil in them, so he looks at you. Bare gaps in the ink read as empty sockets.
+        const dark = '#141416'
+        const r = small ? 5 : 4.4
+        const line = { fill: 'none', stroke: pale ? ground : '#fbf8f2', 'stroke-width': 2.8, 'stroke-linecap': 'round' }
+        const eyes = [50 - s.gap, 50 + s.gap].flatMap((x) => {
+          if (mood === 'happy') return [svg('path', { d: `M${x - 4.2} ${y + 2} Q${x} ${y - 5.5} ${x + 4.2} ${y + 2}`, ...line })]
+          if (mood === 'asleep') return [svg('path', { d: `M${x - 4} ${y + 1.5} Q${x} ${y + 4.5} ${x + 4} ${y + 1.5}`, ...line })]
+          // On a dark ground he is pale, and a dark eye with a glint in it is friendly enough on its own.
+          if (pale)
+            return [
+              svg('ellipse', { cx: x + dx, cy: y + dy, rx: r - 0.6, ry: r + 0.4, fill: ground }),
+              ...(small ? [] : [svg('circle', { cx: x + dx + 1.3, cy: y + dy - 1.8, r: 1.25, fill: '#f4f1ea' })]),
+            ]
+          return [
+            svg('circle', { cx: x, cy: y, r, fill: '#fbf8f2' }),
+            svg('circle', { cx: x + dx * 0.9, cy: y + 0.5 + dy * 0.6, r: small ? 3.4 : 3.3, fill: dark }),
+            ...(small ? [] : [svg('circle', { cx: x + dx * 0.9 + 0.9, cy: y - 0.5 + dy * 0.6, r: 1.1, fill: '#fbf8f2' })]),
+          ]
+        })
         return svg(
           'svg',
           { viewBox: '0 0 100 100', width: size, height: size, role: 'img', 'aria-label': 'Blot' },

@@ -80,11 +80,11 @@ For a quick fix or a question about your code, open **Build** and press **New se
 - **Answers.** An agent's answer is drawn as a chat message: paragraphs, short lists, `code`, and code blocks with a copy button. Under each message are small controls: copy it, reply to it (it's quoted in the box), and when it was said. Under your own, write it again puts it back in the box. The newest answer shows its controls; older ones show them when you point at them.
 - **What it said and did.** Between the folded steps you read what the agent said along the way. Open the steps to see each command; one that printed something opens to show it, and one that wasn't allowed or failed says so.
 - **Subagents.** Each one an agent starts gets a row: its task, how many steps it took, and a tick when it's done. Open it for what it was asked, what it did and what it reported. While a session works, its subagents are also listed under it in the sidebar.
-- **Usage.** Under the title is how many tokens the session used, and the cost when the agent reports one (Claude does, at list prices).
+- **Usage.** The Details pane shows how many tokens the session used, and the cost when the agent reports one (Claude does, at list prices).
 - **The panel on the right.** Beside a session the Blot panel gets tabs. **Changes** shows what the session changed as a diff, a file at a time, each file folding away under its name. **Files** lists the code as the session has it, changed files first, and opens any of them to read. **Details** shows where it works, each agent and its subagents, what it used and how much it changed. The plus opens a pane; "Read the changes" in the thread opens Changes. Once a session is merged or removed its code is no longer kept apart, so Changes lists the files and Files has nothing to show.
 - **Findings and pull requests.** A team session shows what its reviewer found, the screenshots agents took, and a **Pull request** button next to Merge.
 - **Beside a page.** Hover a session in the sidebar and press the columns button, or choose New session under **Open beside**, to keep it next to a note.
-- **Remove** an ended session to delete its copy and branch.
+- **Remove** an ended session to delete its copy and branch, from its row's menu in the sidebar or from the Details pane. It asks first.
 
 One session or step runs at a time. A session that only answered a question isn't reviewed.
 

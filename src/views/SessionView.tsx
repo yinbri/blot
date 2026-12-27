@@ -1,4 +1,4 @@
-import { CircleAlert, GitMerge, Maximize2, Plus, Trash2, X } from 'lucide-react'
+import { CircleAlert, GitMerge, Maximize2, Plus, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Brand } from '@/components/Brand'
 import { toast } from 'sonner'
@@ -14,8 +14,8 @@ import { Button } from '@/components/ui/button'
 import { desktop } from '@/lib/desktop'
 import { showPane } from '@/lib/panes'
 import { attempt, findAgents, useRuns, type Job, type Run } from '@/lib/runs'
-import { isLive, openQuick, quickStatus, showQuick, tokens, usedBy } from '@/lib/sessions'
-import { getState, update, useStore } from '@/lib/store'
+import { isLive, openQuick, quickStatus, showQuick } from '@/lib/sessions'
+import { update, useStore } from '@/lib/store'
 
 /** It has stopped for you: a change to look at, a choice to make, or an agent that fell over. A question is answered in the box below. */
 function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
@@ -65,17 +65,6 @@ function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
 }
 
 /** What the whole session used. The cost is what the tool itself reports, when it reports one. */
-function Used({ run }: { run: Run }) {
-  const used = usedBy(run)
-  if (!used) return null
-  return (
-    <p className="qs-used" title={`${tokens(used.in)} read, ${tokens(used.cached)} read again from its cache, ${tokens(used.out)} written`}>
-      Used {tokens(used.in + used.out)} tokens
-      {used.cost > 0 && ` · $${used.cost.toFixed(2)} at list prices`}
-    </p>
-  )
-}
-
 /** What it changed, and the only way any of it reaches your code. */
 function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
   const [busy, setBusy] = useState(false)
@@ -135,40 +124,6 @@ function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
 }
 
 /** Takes a session away, with its copy of your code and anything it wrote there. Merged work stays as a record. */
-function Remove({ run }: { run: Run }) {
-  const [sure, setSure] = useState(false)
-  const [busy, setBusy] = useState(false)
-  if (isLive(run) || run.status === 'merged') return null
-  const remove = async () => {
-    setBusy(true)
-    const done = await attempt('It wasn’t removed', async () => (await desktop!.run('discard', run.id), true))
-    setBusy(false)
-    // Back to a new one, unless you've gone somewhere else meanwhile.
-    if (done && getState().sessionId === run.id) showQuick()
-  }
-  if (!sure)
-    return (
-      <Button variant="ghost" size="sm" className="qs-end" disabled={!desktop} onClick={() => setSure(true)}>
-        <Trash2 /> Remove
-      </Button>
-    )
-  return (
-    <div className="qs-sure" role="alertdialog" aria-label="Remove this session">
-      <span>
-        {run.files.length
-          ? 'Discard what it wrote and remove the session? This can’t be undone. Your own code stays as it is.'
-          : 'Remove this session? This can’t be undone.'}
-      </span>
-      <Button variant="outline" size="sm" autoFocus onClick={() => setSure(false)}>
-        Keep it
-      </Button>
-      <Button size="sm" disabled={busy} onClick={() => void remove()}>
-        Remove
-      </Button>
-    </div>
-  )
-}
-
 /** Beside a page, a session can take the whole page or go away again. */
 function PaneTools({ id }: { id: string }) {
   return (
@@ -211,14 +166,15 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
     <div className="qs" data-beside={beside || undefined}>
       <div className="qs-scroll">
         <div className="qs-col">
-          <header className="qs-head">
-            <h1>{run.title}</h1>
-            <Status status={quickStatus(run)} />
-            <Remove run={run} />
-            {beside && <PaneTools id={run.id} />}
-          </header>
+          {/* On a page of its own the tab names it and the sidebar says how it stands. Beside a note it has neither. */}
+          {beside && (
+            <header className="qs-head">
+              <h1>{run.title}</h1>
+              <Status status={quickStatus(run)} />
+              <PaneTools id={run.id} />
+            </header>
+          )}
           {/* More than one agent: who has it now, and who is still to come. */}
-          <Used run={run} />
           {run.kind !== 'small' && <Stages run={run} />}
           <Thread run={run} open={open} onToggle={toggle} />
           <Shots run={run} />

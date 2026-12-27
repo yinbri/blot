@@ -1547,33 +1547,6 @@
   .qs-head .status {
     flex-shrink: 0;
   }
-  .qs-head {
-    flex-wrap: wrap;
-  }
-  /* A long title gives way before the status and Remove are pushed onto a line of their own. */
-  .qs-head h1 {
-    max-width: calc(100% - 15.5rem);
-  }
-  .qs-head > .qs-end {
-    align-self: center;
-    margin-block: -6px;
-    color: var(--muted-foreground);
-  }
-  .qs-sure {
-    display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: var(--accent);
-    font-size: 13.5px;
-    font-weight: 400;
-  }
-  .qs-sure > span {
-    flex: 1 1 260px;
-  }
   /* Beside a page a session has less room: tighter, and the stage boxes shrink to a strip. */
   .qs-pane-tools {
     display: flex;
@@ -1929,13 +1902,6 @@
   }
 
   /* What it used, under the title. */
-  .qs-used {
-    width: fit-content;
-    margin: -6px 0 12px;
-    font-size: 12.5px;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted-foreground);
-  }
 
   /* Sessions and their panes are set in Inter, the way T3 Code is. The rest of Blot keeps its own font. */
   .qs,
@@ -7211,8 +7177,7 @@
   }
   .qs-aside,
   .qs-log,
-  .qs-work-head,
-  .qs-used {
+  .qs-work-head {
     font-size: 13px;
     color: var(--chat-faint);
   }

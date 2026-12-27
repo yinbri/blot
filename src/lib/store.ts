@@ -598,9 +598,10 @@ function numbered(tasks: Task[]): Task[] {
   return tasks.map((t) => (given.has(t.id) ? { ...t, n: given.get(t.id) } : t))
 }
 
-export function addTask(title: string, source?: Source, status: Status = 'next') {
+/** Every new task comes through here, so each gets its number as it's made. `by` is who added it, when it wasn't you. */
+export function addTask(title: string, source?: Source, status: Status = 'next', by?: string) {
   const id = uid()
-  update((s) => ({ tasks: [{ id, title, status, source, n: nextNumber(s.tasks) }, ...s.tasks] }))
+  update((s) => ({ tasks: [{ id, title, status, source, n: nextNumber(s.tasks), ...(by && { by }) }, ...s.tasks] }))
   return id
 }
 

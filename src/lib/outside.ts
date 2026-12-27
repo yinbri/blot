@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { desktop } from './desktop'
 import { blocksFrom } from './links'
 import { editPlan, stepsOf } from './steps'
-import { createPage, getState, update, type Status } from './store'
+import { addTask, createPage, getState, update, type Status } from './store'
 import { uid } from './utils'
 
 /**
@@ -111,7 +111,7 @@ const actions: Record<string, (a: Args, who: string) => string> = {
     const title = words(a.title, 300)
     if (!title) throw new Error('A task needs a title')
     const status = STATUSES.includes(a.status as Status) ? (a.status as Status) : 'next'
-    update((s) => ({ tasks: [{ id: uid(), title, status, by: who }, ...s.tasks] }))
+    addTask(title, undefined, status, who)
     return `Added the task “${title}” as ${status}`
   },
   set_task_status(a) {

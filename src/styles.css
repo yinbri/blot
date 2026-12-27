@@ -8107,7 +8107,7 @@
   }
   .lanes {
     display: grid;
-    grid-template-columns: repeat(4, minmax(176px, 1fr));
+    grid-template-columns: repeat(4, minmax(148px, 1fr));
     gap: 12px;
     align-items: start;
     overflow-x: auto;

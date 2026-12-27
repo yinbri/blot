@@ -89,7 +89,26 @@ For a quick fix or a question about your code, open **Build** and press **New se
 - **Beside a page.** Hover a session in the sidebar and press the columns button, or choose New session under **Open beside**, to keep it next to a note.
 - **Remove** an ended session to delete its copy and branch, from its row's menu in the sidebar or from the Details pane. It asks first.
 
-One session or step runs at a time. A session that only answered a question isn't reviewed.
+A session that only answered a question isn't reviewed.
+
+### Several at once
+
+Up to three sessions can work at the same time, each in a copy of its own. Start another while one is working, and switch between them in the sidebar. A few things still take turns, so they can't trip each other up:
+
+- **Your folder itself.** Only one session with Worktree off works in a code folder at a time, and nothing is merged into that folder while it does.
+- **Merges.** One at a time. If two sessions changed the same lines, the second merge is refused and nothing is changed.
+- **Checks.** The commands Blot runs for sessions on the same code, such as your tests, run one after another, so two don't fight over a port.
+- **A plan's steps.** Still in order. A quick session, or a step of another plan, can work beside one.
+
+When something is merged, any other session that started from the code as it was says so: it was checked against the older code. It can still be merged if nothing clashes.
+
+### Attempts
+
+A step can be tried more than one way. In its setup, set **Attempts** to two or three. Each attempt goes to a different agent where you have more than one signed in (Claude, then Codex, then Gemini), and to the same one again if you don't. They work side by side, each through the whole of test, write, review and prove.
+
+Under the step there's a tab for each: who made it, how much it changed, and whether it was proved. Open one to read its changes. **Keep this one** merges it and removes the others, after asking. Every attempt has to have finished or been stopped first.
+
+Each attempt uses your plan again, so the number isn't remembered: the next step starts back at one. Attempts count towards the three that can work at once.
 
 ### Pull requests
 
@@ -135,7 +154,7 @@ In the desktop app, each piece of work has its own chat with Blot, who has read 
 
 Every step gets a fresh session that reports back to this chat: what it did, what was checked, and anything it needs to ask. Answer there, or open **Sessions** to talk to one directly. You can keep writing to a session until you merge it. If you'd rather collect feedback than send it, choose **Keep in a note** beside the message box.
 
-Steps run one at a time, in order. The first one asks who does what, and the ones after it use the same choices. Turn on **Start the next step after each merge** to keep going. You always do the merging.
+A plan's steps run one at a time, in order, though other sessions can work beside them. The first one asks who does what, and the ones after it use the same choices. Turn on **Start the next step after each merge** to keep going. You always do the merging.
 
 ## Help with a note
 

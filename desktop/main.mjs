@@ -341,6 +341,7 @@ function listen() {
     if (action === 'file') return runs.file(project, id, more)
     if (action === 'merge') return runs.merge(project, id)
     if (action === 'discard') return runs.discard(project, id)
+    if (action === 'undo') return runs.undo(project, id)
     if (action === 'shot') return runs.shot(project, id, more)
     if (action === 'draft') return void runs.draft(project, id, more)
     if (action === 'open-pull') return runs.openPull(project, id, more)

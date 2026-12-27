@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { askAgent, runCommand, SHELLS } from './agents.mjs'
-import { Copies } from './copies.mjs'
+import { Copies, InPlace } from './copies.mjs'
 import { reportOf, Run, savePictures, shotFile } from './loop.mjs'
 import { createPull, pullState } from './pulls.mjs'
 
@@ -45,8 +45,10 @@ function toSpec(from) {
       access: ACCESS.includes(from.access) ? from.access : 'auto',
       shell: SHELLS[from.shell] ? from.shell : Object.keys(SHELLS)[0],
       risky: false,
+      // In your own folder, not a copy. One agent only: a reviewer and a check each need a copy to work in.
+      inplace: from.inplace === true && !team,
       // The branch to start from, when it isn't the one the folder is on. Git's own rules for a name, and no options.
-      from: /^(?!-)[\w./-]{1,200}$/.test(from.from ?? '') && !String(from.from).includes('..') ? from.from : '',
+      from: from.inplace !== true && /^(?!-)[\w./-]{1,200}$/.test(from.from ?? '') && !String(from.from).includes('..') ? from.from : '',
       jobs: team
         ? {
             write,
@@ -185,7 +187,35 @@ export class Runs {
     this.onChange(project, state, from)
   }
   #folder = (id) => path.join(this.home, 'copies', id)
-  #copies = (state) => new Copies({ repo: state.repo, folder: this.#folder(state.id), branch: state.branch })
+  #copies = (state) => {
+    const made = { repo: state.repo, folder: this.#folder(state.id), branch: state.branch }
+    return state.inplace ? Object.assign(new InPlace(made), { tip: state.head ?? state.base }) : new Copies(made)
+  }
+  /** The newest code of a session: its branch, or in your own folder its last checkpoint. */
+  #tip = (state) => (state.inplace ? (state.head ?? state.base) : state.branch)
+  /** Stopped part-way in your own folder: what it had changed by then is still there, so it's counted and can be undone. */
+  async #partial(state) {
+    if (!state.inplace || !state.base || !['stopped', 'failed'].includes(state.status)) return
+    const copies = this.#copies(state)
+    const now = await copies.commit()
+    if (now)
+      Object.assign(state, { head: now, points: [...(state.points ?? [state.base]), now], files: await copies.files(state.base, now) })
+  }
+  /** Puts your folder back to how it was before the session's last change. */
+  async undo(project, id) {
+    const state = this.#get(project, id)
+    if (!state.inplace || !state.base) throw new Error('Only a session that worked in your own folder can be undone')
+    if (this.#live?.run.state.id === id) throw new Error('Stop it first')
+    const copies = this.#copies(state)
+    const points = state.points ?? [state.base]
+    // Anything changed since the last checkpoint goes first; otherwise the last checkpoint itself does.
+    const dirty = (await copies.snap(points.at(-1))) !== points.at(-1)
+    const left = dirty ? points : points.slice(0, -1)
+    if (!left.length) throw new Error('There’s nothing left to undo')
+    const target = left.at(-1)
+    await copies.restore(target)
+    this.#keep(project, { ...state, head: target, points: left, files: await copies.files(state.base, target), undone: true })
+  }
 
   /** Runs one session to its end, saving it as it goes. */
   #begin(project, make, go) {
@@ -208,18 +238,20 @@ export class Runs {
     })
     this.#live = { run, project }
     this.#keep(project, run.state)
-    run.done = go(run).finally(() => {
-      clearTimeout(timer)
-      this.#live = null
-      this.#keep(project, run.state)
-    })
+    run.done = go(run)
+      .then(async (out) => (await this.#partial(run.state).catch(() => {}), out))
+      .finally(() => {
+        clearTimeout(timer)
+        this.#live = null
+        this.#keep(project, run.state)
+      })
     return { state: run.state, done: run.done }
   }
 
   /** The branches of a code folder, for choosing where a session starts. */
   async branches(repo) {
     if (!repo || !existsSync(repo)) return []
-    return new Copies({ repo, folder: '', branch: '' }).branches()
+    return new Copies({ repo, folder: path.join(this.home, 'copies', '_look'), branch: '' }).branches()
   }
 
   start(project, repo, from) {
@@ -279,6 +311,7 @@ export class Runs {
   #finished(project, id) {
     const state = this.#get(project, id)
     if (state.status !== 'ready' || this.#live?.run.state.id === id) throw new Error('Only finished work can go in a pull request')
+    if (state.inplace) throw new Error('This session worked in your own folder. Commit it yourself, then open the pull request')
     return state
   }
   draft(project, id, job) {
@@ -366,14 +399,14 @@ export class Runs {
   async diff(project, id) {
     const state = this.#get(project, id)
     if (state.status === 'merged' || state.status === 'discarded' || !state.base) throw new Error('There’s nothing to show for this run')
-    return this.#copies(state).diff(state.base, state.branch)
+    return this.#copies(state).diff(state.base, this.#tip(state))
   }
   /** The session's code as it stands: its files, and one of them to read. */
   #at(project, id) {
     const state = this.#get(project, id)
     if (state.status === 'merged' || state.status === 'discarded' || !state.base)
       throw new Error('This session’s code is no longer kept apart')
-    return { copies: this.#copies(state), commit: state.branch }
+    return { copies: this.#copies(state), commit: this.#tip(state) }
   }
   async tree(project, id) {
     const { copies, commit } = this.#at(project, id)
@@ -387,6 +420,7 @@ export class Runs {
     const state = this.#get(project, id)
     if (state.status !== 'ready') throw new Error('Only a finished run can be merged')
     if (state.pull?.url) throw new Error('This has a pull request. Merge it on GitHub')
+    if (state.inplace) throw new Error('This session worked in your own folder, so there’s nothing to merge')
     const copies = this.#copies(state)
     await copies.merge(state.on, state.title)
     await copies.remove({ branch: true })
@@ -403,7 +437,9 @@ export class Runs {
   }
   /** Where the changed code is, to open in an editor. */
   place(project, id) {
-    const dir = path.join(this.#folder(this.#get(project, id).id), 'write')
+    const state = this.#get(project, id)
+    if (state.inplace) return state.repo
+    const dir = path.join(this.#folder(state.id), 'write')
     if (!existsSync(dir)) throw new Error('Those files are gone. They’re removed once a run is merged or discarded')
     return dir
   }

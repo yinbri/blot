@@ -664,6 +664,88 @@ describe('a session without a plan', () => {
     )
   })
 
+  test('in your own folder it never commits, counts only its own changes, and each turn can be undone', async (t) => {
+    const { runs, begin, project, repo, git, calls } = setup(t, {
+      write: [
+        ({ put }) => (put('usage.mjs', FIXED), put('new.txt', 'made by the agent\n'), wrote('Zero no longer divides')),
+        ({ put }) => (put('second.txt', 'a second thing\n'), wrote('Added a second file')),
+        () => wrote('Nothing more to do'),
+      ],
+    })
+    // Work of yours that isn't committed: one file edited, one new, one staged.
+    const read = (f) => readFileSync(path.join(repo, f), 'utf8')
+    writeFileSync(path.join(repo, 'ok.test.mjs'), '// mine\n')
+    writeFileSync(path.join(repo, 'mine.txt'), 'mine\n')
+    writeFileSync(path.join(repo, 'staged.txt'), 'staged\n')
+    git('add', 'staged.txt')
+    const head = git('rev-parse', 'HEAD')
+    const yours = () => {
+      assert.equal(git('rev-parse', 'HEAD'), head)
+      assert.equal(git('branch', '--format=%(refname:short)'), 'main')
+      assert.equal(git('diff', '--cached', '--name-only'), 'staged.txt')
+      assert.equal(git('worktree', 'list').split('\n').length, 1)
+      assert.deepEqual([read('ok.test.mjs'), read('mine.txt'), read('staged.txt')], ['// mine\n', 'mine\n', 'staged\n'])
+    }
+    const now = () => runs.list(project)[0]
+    const paths = () => now().files.map((f) => f.path)
+
+    const { state, done } = begin({ ...quick('Stop it dividing by zero'), inplace: true })
+    await done
+    assert.equal(state.status, 'ready', state.problem)
+    assert.equal(state.inplace, true)
+    assert.equal(realpathSync(calls[0].cwd), realpathSync(repo))
+    assert.match(calls[0].prompt, /their real folder, not a copy/)
+    assert.deepEqual(paths(), ['new.txt', 'usage.mjs'])
+    assert.equal(read('usage.mjs'), FIXED)
+    yours()
+    await assert.rejects(() => runs.merge(project, state.id), /nothing to merge/)
+    assert.match(await runs.diff(project, state.id), /made by the agent/)
+
+    runs.tell(project, state.id, 'And a second file')
+    await until(() => now().status === 'ready' && now().files.length === 3)
+    assert.equal(now().points.length, 3)
+
+    // Undo takes back the last turn only.
+    await runs.undo(project, state.id)
+    assert.equal(existsSync(path.join(repo, 'second.txt')), false)
+    assert.deepEqual(paths(), ['new.txt', 'usage.mjs'])
+    assert.equal(read('usage.mjs'), FIXED)
+    yours()
+
+    // The agent is told, since it can't see the button.
+    runs.tell(project, state.id, 'Anything else?')
+    await until(() => now().status === 'ready' && now().talk.at(-1).text === 'Nothing more to do')
+    assert.match(calls[2].prompt, /pressed Undo/)
+
+    // Something left lying around since the last checkpoint goes first, then the first turn.
+    writeFileSync(path.join(repo, 'stray.txt'), 'left behind\n')
+    await runs.undo(project, state.id)
+    assert.equal(existsSync(path.join(repo, 'stray.txt')), false)
+    assert.equal(read('usage.mjs'), FIXED)
+    await runs.undo(project, state.id)
+    assert.equal(read('usage.mjs'), BUGGY)
+    assert.equal(existsSync(path.join(repo, 'new.txt')), false)
+    assert.deepEqual(paths(), [])
+    yours()
+    await assert.rejects(() => runs.undo(project, state.id), /nothing left to undo/)
+
+    // Removing the session leaves the folder alone and takes its checkpoints with it.
+    writeFileSync(path.join(repo, 'usage.mjs'), FIXED)
+    await runs.discard(project, state.id)
+    assert.equal(now().status, 'discarded')
+    assert.equal(read('usage.mjs'), FIXED)
+    assert.equal(git('for-each-ref', 'refs/blot'), '')
+    yours()
+  })
+
+  test('a team never works in your own folder', async (t) => {
+    const { begin, repo, calls } = setup(t, { write: [() => wrote('Nothing needs changing')], review: [] })
+    const { state, done } = begin({ ...quick('Is this right?'), inplace: true, jobs: { write: job('claude'), review: job('gemini') } })
+    await done
+    assert.equal(state.inplace, undefined)
+    assert.notEqual(realpathSync(calls[0].cwd), realpathSync(repo))
+  })
+
   test('it needs a message, and a real step still needs its plan', (t) => {
     const { begin } = setup(t, { write: [] })
     assert.throws(() => begin(quick('  ')), /Write a message first/)

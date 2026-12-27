@@ -6736,38 +6736,96 @@
     outline-offset: 4px;
   }
   .diff section {
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 10px;
     overflow: hidden;
   }
-  .diff h3 {
-    padding: 9px 14px;
-    border-bottom: 1px solid var(--border);
+  .diff section > p {
+    padding: 12px 14px;
+    color: var(--muted-foreground);
     font-size: 13px;
-    font-weight: 600;
   }
-  .diff pre {
-    padding: 8px 0;
+  .diff h3 {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    font: 500 12.5px/1.5 var(--font-mono);
+  }
+  .diff h3 span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .diff h3 i {
+    color: var(--muted-foreground);
+    font: 400 12px var(--font-sans);
+  }
+  .diff h3 b {
+    font-weight: 500;
+  }
+  .diff h3 b[data-line='added'] {
+    color: var(--green);
+  }
+  .diff h3 b[data-line='removed'] {
+    color: var(--red);
+  }
+  .diff-rows {
+    display: grid;
+    grid-template-columns: max-content max-content 2ch minmax(max-content, 1fr);
+    padding: 4px 0;
     overflow-x: auto;
-    font: 400 12.5px/1.65 var(--font-mono);
+    font: 400 12.5px/1.7 var(--font-mono);
   }
-  .diff pre span {
-    display: block;
-    width: max-content;
-    min-width: 100%;
-    padding: 0 14px;
+  .diff-rows > div {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
   }
-  .diff [data-line='added'] {
-    background: var(--accent);
-    box-shadow: inset 3px 0 var(--foreground);
-  }
-  .diff [data-line='removed'] {
+  .diff-rows i {
+    padding: 0 6px 0 12px;
     color: var(--muted-foreground);
-    text-decoration: line-through;
+    font-style: normal;
+    text-align: right;
+    opacity: 0.7;
+    user-select: none;
   }
-  .diff [data-line='gap'] {
-    color: var(--muted-foreground);
+  .diff-rows i + i {
+    padding-left: 4px;
+  }
+  .diff-rows b {
+    font-weight: 400;
+    text-align: center;
+    user-select: none;
+  }
+  .diff-rows code {
+    padding-right: 14px;
+    font: inherit;
+    white-space: pre;
+  }
+  .diff-rows [data-line='added'] {
+    background: color-mix(in srgb, var(--green) 14%, transparent);
+  }
+  .diff-rows [data-line='added'] b {
+    color: var(--green);
+  }
+  .diff-rows [data-line='removed'] {
+    background: color-mix(in srgb, var(--red) 13%, transparent);
+  }
+  .diff-rows [data-line='removed'] b {
+    color: var(--red);
+  }
+  /* Lines left out between two changed places. */
+  .diff-rows [data-line='gap'] {
+    height: 9px;
+    margin: 4px 0;
+    border-block: 1px solid var(--border);
+    background: var(--surface);
   }
   @media (prefers-reduced-motion: reduce) {
     .nav-item .is-running,

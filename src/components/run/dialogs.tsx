@@ -91,29 +91,73 @@ export function ChangesDialog({ run, open, onOpenChange }: { run: Run; open: boo
       )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, run.id])
-  const files = diff.split(/^(?=diff --git )/m).filter(Boolean)
+  const files = diff
+    .split(/^(?=diff --git )/m)
+    .filter(Boolean)
+    .map(readFile)
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Changes" about={run.title} wide>
       <div className="diff" tabIndex={0}>
         {diff && !files.length && <p>Nothing was changed.</p>}
-        {files.map((file, i) => {
-          const lines = file.split('\n')
-          const from = lines.findIndex((l) => l.startsWith('@@'))
-          return (
-            <section key={i}>
-              <h3>{/^diff --git a\/(.*) b\//.exec(lines[0])?.[1] ?? lines[0]}</h3>
-              <pre>
-                {(from < 0 ? ['Not a text file'] : lines.slice(from)).map((line, n) => (
-                  <span key={n} data-line={line[0] === '+' ? 'added' : line[0] === '-' ? 'removed' : line[0] === '@' ? 'gap' : undefined}>
-                    {line[0] === '@' ? '⋯' : line || ' '}
-                    {'\n'}
-                  </span>
-                ))}
-              </pre>
-            </section>
-          )
-        })}
+        {files.map((file) => (
+          <section key={file.path}>
+            <h3>
+              <span>{file.path}</span>
+              {file.note && <i>{file.note}</i>}
+              <b data-line="added">+{file.added}</b>
+              <b data-line="removed">−{file.removed}</b>
+            </h3>
+            {file.rows.length ? (
+              <div className="diff-rows">
+                {file.rows.map((row, n) =>
+                  row.kind === 'gap' ? (
+                    <div key={n} data-line="gap" />
+                  ) : (
+                    <div key={n} data-line={row.kind}>
+                      <i>{row.was ?? ''}</i>
+                      <i>{row.now ?? ''}</i>
+                      <b>{row.kind === 'added' ? '+' : row.kind === 'removed' ? '−' : ''}</b>
+                      <code>{row.text || ' '}</code>
+                    </div>
+                  ),
+                )}
+              </div>
+            ) : (
+              <p>Not a text file</p>
+            )}
+          </section>
+        ))}
       </div>
     </Sheet>
   )
+}
+
+type DiffRow = { kind: 'added' | 'removed' | 'same' | 'gap'; text: string; was?: number; now?: number }
+
+/** One file out of a git diff: its path, how much changed, and each line with its number before and after. */
+function readFile(file: string) {
+  const lines = file.split('\n')
+  const path = /^diff --git a\/(.*) b\//.exec(lines[0])?.[1] ?? lines[0]
+  const note = lines.some((l) => l.startsWith('new file')) ? 'new' : lines.some((l) => l.startsWith('deleted file')) ? 'deleted' : ''
+  const rows: DiffRow[] = []
+  let was = 0
+  let now = 0
+  let added = 0
+  let removed = 0
+  const from = lines.findIndex((l) => l.startsWith('@@'))
+  for (const line of from < 0 ? [] : lines.slice(from)) {
+    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line)
+    if (hunk) {
+      if (rows.length) rows.push({ kind: 'gap', text: '' })
+      was = Number(hunk[1])
+      now = Number(hunk[2])
+    } else if (line[0] === '+') {
+      rows.push({ kind: 'added', text: line.slice(1), now: now++ })
+      added++
+    } else if (line[0] === '-') {
+      rows.push({ kind: 'removed', text: line.slice(1), was: was++ })
+      removed++
+    } else if (line[0] === ' ') rows.push({ kind: 'same', text: line.slice(1), was: was++, now: now++ })
+  }
+  return { path, note, rows, added, removed }
 }

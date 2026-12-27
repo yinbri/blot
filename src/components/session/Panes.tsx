@@ -219,13 +219,21 @@ function DetailsPane({ run, onPane }: { run: Run; onPane: (id: PaneId) => void }
       <div className="spane-body spane-details">
         <h3>Where it works</h3>
         <ul>
-          <Row Icon={FolderGit2} note={kept(run) ? 'A copy of its own' : undefined}>
+          <Row Icon={FolderGit2} note={run.inplace ? 'Your folder itself' : kept(run) ? 'A copy of its own' : undefined}>
             {code?.name ?? 'Your code'}
           </Row>
-          <Row Icon={GitBranch} note={run.status === 'merged' ? 'Merged' : `from ${run.on ?? 'your code'}`}>
-            <code title={run.branch}>{run.branch}</code>
+          {run.inplace ? (
+            <Row Icon={GitBranch} note="not committed">
+              <code>{run.on || 'no branch'}</code>
+            </Row>
+          ) : (
+            <Row Icon={GitBranch} note={run.status === 'merged' ? 'Merged' : `from ${run.on ?? 'your code'}`}>
+              <code title={run.branch}>{run.branch}</code>
+            </Row>
+          )}
+          <Row Icon={Info}>
+            {run.inplace && run.access === 'auto' ? 'Works alone, in your folder' : (ACCESS[run.access ?? ''] ?? 'Works alone')}
           </Row>
-          <Row Icon={Info}>{ACCESS[run.access ?? ''] ?? 'Works alone'}</Row>
           {run.check && (
             <Row Icon={Check} note="check">
               <code>{run.check}</code>

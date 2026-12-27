@@ -1,8 +1,8 @@
-import { CircleAlert, GitMerge, Maximize2, Plus, X } from 'lucide-react'
+import { CircleAlert, GitMerge, Maximize2, Plus, Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Brand } from '@/components/Brand'
 import { toast } from 'sonner'
-import { ChangesDialog } from '@/components/run/dialogs'
+import { ChangesDialog, Sheet } from '@/components/run/dialogs'
 import { JobMenu } from '@/components/run/menus'
 import { PreparePull, Pull } from '@/components/run/Pull'
 import { Founds, Stages } from '@/components/run/RunPanel'
@@ -69,6 +69,7 @@ function NeedsYou({ run, onRead }: { run: Run; onRead: () => void }) {
 function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
   const [busy, setBusy] = useState(false)
   const [preparing, setPreparing] = useState(false)
+  const [undoing, setUndoing] = useState(false)
   if (!run.files.length) return null
   const added = run.files.reduce((n, f) => n + f.added, 0)
   const removed = run.files.reduce((n, f) => n + f.removed, 0)
@@ -77,6 +78,12 @@ function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
     const done = await attempt('It wasn’t merged', async () => (await desktop!.run('merge', run.id), true))
     if (done) toast(`Merged into ${run.on}`)
     setBusy(false)
+  }
+  const undo = async () => {
+    setBusy(true)
+    const done = await attempt('It couldn’t be undone', async () => (await desktop!.run('undo', run.id), true))
+    setBusy(false)
+    if (done) setUndoing(false)
   }
   return (
     <section className="qs-card" aria-label="Changes">
@@ -103,7 +110,12 @@ function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
         {run.files.length > 12 && <li className="qs-more">and {run.files.length - 12} more</li>}
       </ul>
       <div className="qs-card-foot">
-        {run.status === 'ready' && !run.pull?.url && (
+        {run.inplace && !isLive(run) && (run.points?.length ?? 0) > 1 && run.status !== 'discarded' && (
+          <Button size="sm" variant="outline" onClick={() => setUndoing(true)}>
+            <Undo2 /> Undo last change
+          </Button>
+        )}
+        {run.status === 'ready' && !run.inplace && !run.pull?.url && (
           <Button size="sm" disabled={busy} onClick={() => void merge()}>
             <GitMerge /> Merge
           </Button>
@@ -111,12 +123,28 @@ function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
         <Button variant="outline" size="sm" onClick={onRead}>
           Read the changes
         </Button>
-        {run.status === 'ready' && !run.pull && !preparing && (
+        {run.status === 'ready' && !run.inplace && !run.pull && !preparing && (
           <Button variant="outline" size="sm" onClick={() => setPreparing(true)}>
             <Brand id="github" /> Pull request
           </Button>
         )}
       </div>
+      {run.inplace && <p className="qs-card-note">These are already in your folder. Blot hasn’t committed anything.</p>}
+      <Sheet
+        open={undoing}
+        onOpenChange={setUndoing}
+        title="Undo its last change?"
+        about="The files it changed in its last turn go back to how they were just before, and files it made then are deleted. Anything you’ve edited in those same files since goes back too. Your other files aren’t touched."
+      >
+        <footer>
+          <Button variant="outline" autoFocus onClick={() => setUndoing(false)}>
+            Keep it
+          </Button>
+          <Button disabled={busy} onClick={() => void undo()}>
+            Undo
+          </Button>
+        </footer>
+      </Sheet>
       {preparing && run.status === 'ready' && <PreparePull run={run} onDone={() => setPreparing(false)} />}
       {!preparing && run.status === 'ready' && run.pull && <Pull key={run.pull.commit} run={run} onAgain={() => setPreparing(true)} />}
     </section>
@@ -208,6 +236,7 @@ function Open({ run, beside }: { run: Run; beside?: boolean }) {
 
 /** A session on a page of its own: the one that's open, or the start of a new one. */
 export function SessionView({ beside }: { beside?: boolean }) {
+  const inplace = useRuns((r) => r.inplace)
   const id = useStore((s) => s.sessionId)
   const run = useRuns((s) => (id ? s.runs.find((r) => r.id === id && r.quick && r.status !== 'discarded') : undefined))
   useEffect(() => void findAgents(), [])
@@ -217,7 +246,11 @@ export function SessionView({ beside }: { beside?: boolean }) {
       {beside && <PaneTools id="" />}
       <div className="qs-hero">
         <h1>What should change?</h1>
-        <p>Agents work on it in a copy of your code. Nothing reaches your branch until you merge.</p>
+        <p>
+          {inplace
+            ? 'The agent works in your code folder itself. Undo takes back its last change.'
+            : 'The agent works in a copy of your code. Nothing reaches your branch until you merge.'}
+        </p>
         <SessionComposer autoFocus />
       </div>
     </div>

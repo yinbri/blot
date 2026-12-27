@@ -27,9 +27,11 @@ export function RemoveDialog({ run, open, onOpenChange }: { run: Run; open: bool
       onOpenChange={onOpenChange}
       title="Remove this session?"
       about={
-        run.files.length
-          ? `“${run.title}” and what it wrote are discarded. This can’t be undone. Your own code stays as it is.`
-          : `“${run.title}” is removed. This can’t be undone.`
+        run.inplace
+          ? `“${run.title}” and its undo points are removed. This can’t be undone. Your folder stays exactly as it is now, with what it changed still in it.`
+          : run.files.length
+            ? `“${run.title}” and what it wrote are discarded. This can’t be undone. Your own code stays as it is.`
+            : `“${run.title}” is removed. This can’t be undone.`
       }
     >
       <footer>

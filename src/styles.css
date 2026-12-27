@@ -205,14 +205,24 @@
     flex-shrink: 0;
     overflow: visible;
   }
+  /* Blot is violet. A bot takes the colour of whoever makes its model. */
+  .blot {
+    --blot: #8a6cf2;
+  }
+  .blot[data-ink] {
+    --blot: var(--ink);
+  }
   .blot-ink {
-    fill: var(--foreground);
+    fill: var(--blot);
   }
   .blot-soft {
-    fill: color-mix(in srgb, var(--foreground) 68%, var(--background));
+    fill: color-mix(in srgb, var(--blot) 72%, #000);
   }
-  .blot-paper {
-    fill: var(--background);
+  .blot-sheen {
+    fill: color-mix(in srgb, var(--blot) 40%, #fff);
+  }
+  .blot-eye {
+    fill: #15121f;
   }
 
   [data-tone='plan'] {
@@ -8246,14 +8256,8 @@
     flex-shrink: 0;
     place-items: center;
   }
-  .seat-face .blot-ink {
-    fill: var(--wash, var(--ink));
-  }
-  .seat-face .blot-soft {
-    fill: color-mix(in srgb, var(--wash, var(--ink)) 62%, var(--background));
-  }
-  .dark .seat-face .blot-paper {
-    fill: #171717;
+  .seat-face .blot {
+    --blot: var(--ink);
   }
   .seat-dot {
     display: inline-block;

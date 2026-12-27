@@ -91,6 +91,27 @@ export function SessionComposer({ run, autoFocus }: { run?: Run; autoFocus?: boo
   useEffect(() => {
     if (autoFocus) input.current?.focus()
   }, [autoFocus, run?.id])
+  // A message's own controls can put words here: its text to send again, or a quote to answer.
+  useEffect(() => {
+    const put = (e: Event) => {
+      const { text: words, quote } = (e as CustomEvent<{ text: string; quote: boolean }>).detail
+      const lines = words.trim().split('\n')
+      const quoted = `${lines
+        .slice(0, 6)
+        .map((l) => `> ${l}`)
+        .join('\n')}${lines.length > 6 ? '\n> …' : ''}\n\n`
+      // What's already written stays: a quote goes above it, and words to send again go below.
+      setText((was) => (quote ? quoted + was : was.trim() ? `${was.trimEnd()}\n\n${words}` : words))
+      requestAnimationFrame(() => {
+        const box = input.current
+        if (!box) return
+        box.focus()
+        box.setSelectionRange(box.value.length, box.value.length)
+      })
+    }
+    window.addEventListener('blot:compose', put)
+    return () => window.removeEventListener('blot:compose', put)
+  }, [])
 
   const send = async () => {
     if (!words || busy || !desktop) return

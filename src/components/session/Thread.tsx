@@ -5,9 +5,12 @@ import {
   ChevronDown,
   ChevronRight,
   CircleDashed,
+  Copy,
   Eye,
   Globe,
   LoaderCircle,
+  Pencil,
+  Reply,
   Search,
   SquarePen,
   SquareTerminal,
@@ -17,7 +20,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Role, Run, Subagent } from '@/lib/runs'
-import { elapsed, entriesOf, entryWords, summaryOf, threadOf, tokens, workOf, type Entry, type Row } from '@/lib/sessions'
+import { Markdown, inline } from '@/components/session/Markdown'
+import { compose, elapsed, entriesOf, entryWords, saidAt, summaryOf, threadOf, tokens, workOf, type Entry, type Row } from '@/lib/sessions'
 
 /*
  * How a session reads while it works and after: the "Working for" timer, the line of light across what it's doing now,
@@ -86,18 +90,6 @@ const words = (e: Pick<Entry, 'kind' | 'text'>, now = false) => {
 }
 const WHO: Partial<Record<Role, string>> = { write: 'Writer', tests: 'Tester', review: 'Reviewer', final: 'Reviewer' }
 /** Agents write `code` and **bold** the way they would in a chat. Those two are shown as such; the rest stays as written. */
-const inline = (text: string) =>
-  text
-    .split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/)
-    .map((part, i) =>
-      part.length > 2 && part.startsWith('`') ? (
-        <code key={i}>{part.slice(1, -1)}</code>
-      ) : part.length > 4 && part.startsWith('**') ? (
-        <b key={i}>{part.slice(2, -2)}</b>
-      ) : (
-        part
-      ),
-    )
 const paragraphs = (text: string) => text.split(/\n{2,}/).map((p, i) => <p key={i}>{inline(p)}</p>)
 
 /** What a subagent was asked, what it did and what it reported, kept shut until you ask. */
@@ -184,7 +176,7 @@ function AgentRow({ e, agents }: { e: Entry; agents: Agents }) {
           {agent?.result && (
             <div className="qs-agent-report">
               <b>What it reported</b>
-              {paragraphs(agent.result)}
+              <Markdown text={agent.result} />
             </div>
           )}
         </div>
@@ -262,6 +254,51 @@ function Work({ row, run, agents }: { row: Extract<Row, { kind: 'work' }>; run: 
   )
 }
 
+/**
+ * Under a message: copy it, answer it or write it again, and when it was said. They show when you point at the message.
+ * The controls and when they show follow T3 Code's (TimelineAssistantRows, TimelineUserMessageRow, MessageCopyButton).
+ */
+function Meta({ text, at, mine, closed }: { text: string; at: number; mine?: boolean; closed?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => {
+    void navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+  const time = (
+    <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString()}>
+      {saidAt(at)}
+    </time>
+  )
+  const copyButton = (
+    <button
+      onClick={copy}
+      aria-label={copied ? 'Copied' : 'Copy message'}
+      title={copied ? 'Copied' : 'Copy message'}
+      data-done={copied || undefined}
+    >
+      {copied ? <Check /> : <Copy />}
+    </button>
+  )
+  return (
+    <div className="qs-meta">
+      {mine && time}
+      {mine && !closed && (
+        <button onClick={() => compose(text)} aria-label="Write it again" title="Put this back in the box to change and send again">
+          <Pencil />
+        </button>
+      )}
+      {copyButton}
+      {!mine && !closed && (
+        <button onClick={() => compose(text, true)} aria-label="Reply to this" title="Reply to this">
+          <Reply />
+        </button>
+      )}
+      {!mine && time}
+    </div>
+  )
+}
+
 /** Everything said in a session, in order, with the work between. `open` is which subagents are showing their work. */
 export function Thread({ run, open, onToggle }: { run: Run; open: Set<string>; onToggle: (id: string) => void }) {
   const live = run.status === 'running' || run.status === 'asking'
@@ -269,24 +306,32 @@ export function Thread({ run, open, onToggle }: { run: Run; open: Set<string>; o
     () => ({ of: new Map((run.agents ?? []).map((a) => [a.id, a])), work: workOf(entriesOf(run.log)), open, toggle: onToggle, live }),
     [run.agents, run.log, open, onToggle, live],
   )
+  const rows = threadOf(run)
+  // The newest answer keeps its controls showing. A merged session has no box to reply into.
+  const last = live ? undefined : rows.findLast((r) => r.kind === 'session')
+  const closed = run.status === 'merged'
   return (
     <div className="qs-thread" aria-live="polite">
-      {threadOf(run).map((row) =>
+      {rows.map((row) =>
         row.kind === 'work' ? (
           <Work key={row.key} row={row} run={run} agents={agents} />
         ) : row.kind === 'me' ? (
           <div key={row.key} className="qs-me">
-            <p>{row.text}</p>
+            <div className="qs-bubble">
+              <Markdown text={row.text} />
+            </div>
+            <Meta text={row.text} at={row.at} mine closed={closed} />
           </div>
         ) : row.kind === 'aside' ? (
           <div key={row.key} className="qs-said qs-aside">
             {/* With more than one agent on it, who is speaking. */}
             {run.kind !== 'small' && row.role && WHO[row.role] && <b>{WHO[row.role]}</b>}
-            {paragraphs(row.text)}
+            <Markdown text={row.text} />
           </div>
         ) : (
-          <div key={row.key} className="qs-said">
-            {paragraphs(row.text)}
+          <div key={row.key} className="qs-said" data-last={row === last || undefined}>
+            <Markdown text={row.text} />
+            <Meta text={row.text} at={row.at} closed={closed} />
           </div>
         ),
       )}

@@ -146,7 +146,7 @@ export type Entry = {
   out?: string
 }
 export type Row =
-  | { kind: 'me' | 'session'; key: string; text: string }
+  | { kind: 'me' | 'session'; key: string; text: string; at: number }
   /** Something an agent said along the way. */
   | { kind: 'aside'; key: string; text: string; role?: Role }
   /** `first` is the one that carries the turn's timer. */
@@ -196,7 +196,7 @@ export function threadOf(run: Run): Row[] {
     // What you wrote to set it off comes first; anything said once it was working comes after the work.
     const first = Math.min(entries[0]?.at ?? Infinity, said.find((m) => m.from === 'session')?.at ?? Infinity)
     const lead = said.filter((m) => m.from === 'me' && m.at <= first)
-    const say = (m: (typeof said)[number]) => rows.push({ kind: m.from, key: `${m.from}-${m.at}-${rows.length}`, text: m.text })
+    const say = (m: (typeof said)[number]) => rows.push({ kind: m.from, key: `${m.from}-${m.at}-${rows.length}`, text: m.text, at: m.at })
     lead.forEach(say)
     // The work comes in stretches, with what it said along the way between them.
     const stretches: Row[] = []
@@ -291,4 +291,18 @@ export function usedBy(run: Run) {
   const all = Object.values(run.usage ?? {})
   const sum = (key: 'in' | 'cached' | 'out' | 'cost') => all.reduce((n, u) => n + (u?.[key] ?? 0), 0)
   return all.length ? { in: sum('in'), cached: sum('cached'), out: sum('out'), cost: sum('cost') } : null
+}
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+/** When something was said: the time today, and the day too once it's older. */
+export function saidAt(at: number, now = Date.now()) {
+  const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000)
+  const time = clock.format(at)
+  return days <= 0 ? time : days === 1 ? `yesterday at ${time}` : `${day.format(at)}, ${time}`
+}
+
+/** Puts words in the box you write to a session in. `quote` sets them above what's there, as what you're answering. */
+export function compose(text: string, quote = false) {
+  window.dispatchEvent(new CustomEvent('blot:compose', { detail: { text, quote } }))
 }

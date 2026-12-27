@@ -52,6 +52,8 @@ type Desktop = {
     (action: 'answer', id: string, more: { value: 'continue' | 'enough' | 'stop'; job?: Job; role?: Role }): Promise<void>
     (action: 'tell', id: string, text: string): Promise<void>
     (action: 'diff', id: string): Promise<string>
+    (action: 'tree', id: string): Promise<string[]>
+    (action: 'file', id: string, path: string): Promise<{ text: string; binary?: boolean; cut?: boolean }>
     (action: 'merge' | 'discard' | 'push' | 'pull-news' | 'bring', id: string): Promise<void>
     (action: 'shot', id: string, n: number): Promise<Uint8Array | null>
     (action: 'draft', id: string, job: Job): Promise<void>

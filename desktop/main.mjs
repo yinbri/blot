@@ -324,6 +324,8 @@ function listen() {
     if (action === 'answer') return runs.answer(id, more?.value, more?.job)
     if (action === 'tell') return runs.tell(project, id, more)
     if (action === 'diff') return runs.diff(project, id)
+    if (action === 'tree') return runs.tree(project, id)
+    if (action === 'file') return runs.file(project, id, more)
     if (action === 'merge') return runs.merge(project, id)
     if (action === 'discard') return runs.discard(project, id)
     if (action === 'shot') return runs.shot(project, id, more)

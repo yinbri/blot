@@ -360,6 +360,21 @@ export class Runs {
     if (state.status === 'merged' || state.status === 'discarded' || !state.base) throw new Error('There’s nothing to show for this run')
     return this.#copies(state).diff(state.base, state.branch)
   }
+  /** The session's code as it stands: its files, and one of them to read. */
+  #at(project, id) {
+    const state = this.#get(project, id)
+    if (state.status === 'merged' || state.status === 'discarded' || !state.base)
+      throw new Error('This session’s code is no longer kept apart')
+    return { copies: this.#copies(state), commit: state.branch }
+  }
+  async tree(project, id) {
+    const { copies, commit } = this.#at(project, id)
+    return (await copies.tree(commit)).slice(0, 5000)
+  }
+  async file(project, id, file) {
+    const { copies, commit } = this.#at(project, id)
+    return copies.show(commit, String(file))
+  }
   async merge(project, id) {
     const state = this.#get(project, id)
     if (state.status !== 'ready') throw new Error('Only a finished run can be merged')

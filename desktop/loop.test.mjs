@@ -595,6 +595,11 @@ describe('a session without a plan', () => {
       ['usage.mjs'],
     )
     assert.equal(after.talk.at(-1).text, 'Rounds now')
+    // Its files can be listed and read, and nothing outside them.
+    assert.ok((await runs.tree(project, state.id)).includes('usage.mjs'))
+    assert.equal((await runs.file(project, state.id, 'usage.mjs')).text.replaceAll('\r\n', '\n'), HALF.replaceAll('\r\n', '\n'))
+    await assert.rejects(runs.file(project, state.id, '../usage.mjs'), /isn’t in this session/)
+    await assert.rejects(runs.file(project, state.id, 'HEAD'), /isn’t in this session/)
     // The second turn's steps don't take the first turn's names.
     const ids = after.log.filter((l) => l.kind === 'said').map((l) => l.id)
     assert.deepEqual(ids, ['1:item_0', '2:item_0'])

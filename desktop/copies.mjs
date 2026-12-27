@@ -136,6 +136,16 @@ export class Copies {
   diff = async (base, commit) =>
     (await this.git(['diff', '--no-renames', '--no-ext-diff', '--no-textconv', base, commit])).slice(0, 400_000)
 
+  /** Every file as it stands at a commit. */
+  tree = async (commit) => (await this.git(['ls-tree', '-r', '--name-only', '-z', commit])).split('\0').filter(Boolean)
+  /** One file at a commit. It's read out of git and has to be on the list, so a path from the page can't reach anything else. */
+  async show(commit, file) {
+    if (!(await this.tree(commit)).includes(file)) throw new Error('That file isn’t in this session’s code')
+    const text = await this.git(['show', `${commit}:${file}`])
+    if (text.includes('\0')) return { text: '', binary: true }
+    return { text: text.slice(0, 300_000), cut: text.length > 300_000 }
+  }
+
   /** The finished tests, on the code as it was before: every other changed file goes back. */
   async withoutFix(name, base, commit) {
     await this.reset(name, commit)

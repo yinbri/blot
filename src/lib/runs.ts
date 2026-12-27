@@ -321,6 +321,11 @@ export function writersFor(agents: Agent[] | null, write: Job, n: number): Job[]
   const all = [write, ...others]
   return Array.from({ length: n }, (_, i) => all[i % all.length])
 }
+/** One attempt's team. Whoever writes it is never also the one who reviews it, when there's someone else to. */
+export function attemptJobs(jobs: Jobs, write: Job): Jobs {
+  const other = [jobs.review, jobs.final, jobs.write, jobs.tests].find((j) => j && j.provider !== write.provider)
+  return { ...jobs, write, ...(jobs.review.provider === write.provider && other && { review: other }) }
+}
 /** Notes need a good reader more than a deep thinker, and it answers sooner. Only tools that can be kept away from your files. */
 export const NOTE_AGENTS = ['claude', 'codex']
 export function noteJob(agents: Agent[] | null, wanted?: Job): Job | null {

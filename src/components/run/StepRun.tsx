@@ -2,16 +2,16 @@ import { useEditorState, type Editor } from '@tiptap/react'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Play, RotateCcw } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
 import { Usual } from '@/components/run/Where'
 import { RunPanel } from '@/components/run/RunPanel'
 import { Setup } from '@/components/run/Setup'
-import { attempt, findAgents, getRuns, modelName, MOST, useRuns, type Run } from '@/lib/runs'
+import { attempt, attemptJobs, findAgents, getRuns, modelName, MOST, useRuns, type Run } from '@/lib/runs'
 import { desktop } from '@/lib/desktop'
-import { live, setLead, triesOf, useLead } from '@/lib/lead'
+import { live, sameTries, setLead, useLead } from '@/lib/lead'
 import { aroundStep } from '@/lib/steps'
 import { countChecks } from '@/editor/step'
 import { uid } from '@/lib/utils'
@@ -38,9 +38,8 @@ export function StepRun({ editor, getPos }: { editor: Editor; getPos: () => numb
       }
     },
   })
-  const runs = useRuns((s) => s.runs)
   /** Usually one. More when the step was started as several attempts. */
-  const tries = useMemo(() => (id ? triesOf(runs, id) : []), [runs, id])
+  const tries = useRuns((s) => (id ? sameTries(s.runs, id) : NONE))
   const run = tries.at(-1)
   /** Opened from the chat, or from the list of sessions. */
   const asked = useLead((n) => !!id && n.setup === id)
@@ -86,7 +85,7 @@ export function StepRun({ editor, getPos }: { editor: Editor; getPos: () => numb
               const ok = await attempt('That step couldn’t start', () =>
                 desktop!.run('start', null, {
                   ...ask,
-                  jobs: { ...ask.jobs, write },
+                  jobs: writers.length > 1 ? attemptJobs(ask.jobs, write) : ask.jobs,
                   notes: [aroundStep(plan, stepId), ask.notes].filter(Boolean).join('\n\n'),
                   plan,
                   step: stepId,
@@ -125,6 +124,7 @@ export function StepRun({ editor, getPos }: { editor: Editor; getPos: () => numb
   )
 }
 
+const NONE: Run[] = []
 /** How one attempt stands, in a few words: what to compare them by. */
 function tryWords(run: Run) {
   if (run.status === 'running') return 'Working'

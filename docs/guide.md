@@ -74,6 +74,7 @@ By default you get Claude to write, Gemini to review and Codex for the final che
 
 For a quick fix or a question about your code, open **Build** and press **New session**. Write what you want, pick the agent and how much it may do without asking, and send. It works in a copy of your code, the same as a step, and nothing reaches your branch until you press **Merge**.
 
+- **Folder and worktree.** Under the box, the folder's name opens the code folders you've used lately, with **Open a folder** for a new one. **Worktree** shows that the session works in a copy of its own, and its **Branch** list picks the branch that copy starts from. To merge a session that started from another branch, your folder has to be on that branch.
 - **Alone or Team.** Alone, one agent does the work. In a team, a second model reviews it, and if the code folder has a check saved from a plan step, a tester writes unit tests and the check has to pass. The line under the box says who would do what.
 - **While it works** you see a timer, what it's doing now, and a log of what it read, changed and ran, which folds away when the turn ends. A team session also shows its stages as boxes that fill.
 - **Write to it** at any time. Send becomes Stop while it works; once you type, your message is sent for its next turn.

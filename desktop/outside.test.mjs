@@ -237,7 +237,8 @@ test('a command waits for your answer, and anything but a yes is a no', async (t
   t.after(() => eyes.stop())
   const asked = []
   let answer
-  const url = await eyes.open({ links: [], approve: (command) => (asked.push(command), answer()) })
+  const signals = []
+  const url = await eyes.open({ links: [], approve: (command, gone) => (asked.push(command), signals.push(gone), answer()) })
   const ask = async (to, args) => {
     const res = await fetch(to, {
       method: 'POST',
@@ -273,6 +274,30 @@ test('a command waits for your answer, and anything but a yes is a no', async (t
   assert.equal((await ask(url, { tool_name: 'Bash', input: { command: 'two' } })).behavior, 'deny')
   let_go(true)
   assert.equal((await first).behavior, 'allow')
+  // What's shown is all of what would run, so one too long to show is refused unasked.
+  assert.equal((await ask(url, { tool_name: 'Bash', input: { command: 'x'.repeat(2001) } })).behavior, 'deny')
+  assert.equal(asked.length, 5)
+  // Claude Code hanging up takes the question back, so it isn't left on screen to be answered into nothing.
+  let taken
+  answer = () => new Promise(() => {})
+  const hung = new AbortController()
+  const lost = fetch(url, {
+    method: 'POST',
+    signal: hung.signal,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'approve', arguments: { tool_name: 'Bash', input: { command: 'slow' } } },
+    }),
+  }).catch(() => 'hung up')
+  while (asked.length < 6) await new Promise((r) => setTimeout(r, 5))
+  signals.at(-1).addEventListener('abort', () => (taken = true))
+  hung.abort()
+  assert.equal(await lost, 'hung up')
+  while (!taken) await new Promise((r) => setTimeout(r, 5))
+  answer = async () => true
+  assert.equal((await ask(url, { tool_name: 'Bash', input: { command: 'after' } })).behavior, 'allow')
   // A job that wasn't given the choice has no such tool.
   const plainJob = await eyes.open({ links: [] })
   assert.deepEqual(await list(plainJob), ['screenshot'])

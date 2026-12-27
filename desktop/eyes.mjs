@@ -36,6 +36,7 @@ export const BROWSER = 'browser'
 export const APPROVE = 'approve'
 /** A little under what Claude Code is told to wait, so the answer is always ours. */
 const WAIT = 29 * 60_000
+const LONGEST = 2000
 const ABOUT_APPROVE = {
   name: APPROVE,
   description: 'Not for you to call. It asks the person whether a command may run.',
@@ -166,18 +167,31 @@ export class Eyes {
         })
       const command = tool === 'Bash' && typeof input?.command === 'string' ? input.command.trim() : ''
       if (!command) return verdict(false, 'Only commands can be allowed here. Do it another way.')
+      // What you're shown has to be all of what would run.
+      if (command.length > LONGEST)
+        return verdict(
+          false,
+          `That command is longer than ${LONGEST} characters, which is too long to show for a yes or no. Put it in a script file and run that.`,
+        )
       if (job.asking) return verdict(false, 'Another command is still waiting for an answer. One at a time.')
       job.asking = true
+      // The question is taken back if nobody can hear the answer any more: too long, or Claude Code hung up.
+      const gone = new AbortController()
+      const timer = setTimeout(() => gone.abort(), WAIT)
+      res.on('close', () => res.writableFinished || gone.abort())
       let yes = false
       try {
-        // Anything but a plain yes is a no: stopped, closed, or too long without an answer.
+        // Anything but a plain yes is a no.
         yes =
-          (await Promise.race([job.approve(command.slice(0, 4000)), new Promise((ok) => setTimeout(ok, WAIT, false).unref())]).catch(
-            () => false,
-          )) === true
+          (await Promise.race([
+            job.approve(command, gone.signal),
+            new Promise((ok) => gone.signal.addEventListener('abort', () => ok(false), { once: true })),
+          ]).catch(() => false)) === true
       } finally {
+        clearTimeout(timer)
         job.asking = false
       }
+      if (res.destroyed) return
       return verdict(
         yes,
         'The person you work for said no to this command. Don’t try it again another way; carry on without it, or say what you needed it for.',

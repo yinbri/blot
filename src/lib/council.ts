@@ -196,8 +196,15 @@ export function decide(council: Council, turn: Turn) {
 export function removeCouncil(council: Council) {
   stopCouncil(council)
   const before = getState().councils
+  const at = before.findIndex((c) => c.id === council.id)
+  const gone = before[at] ?? council
   update((s) => ({ councils: s.councils.filter((c) => c.id !== council.id), councilId: s.councilId === council.id ? '' : s.councilId }))
-  toast('Council removed', { action: { label: 'Undo', onClick: () => update({ councils: before }) } })
+  // Undo puts this one back where it was and nothing else: another council may have gone on talking since.
+  const back = () =>
+    update((s) =>
+      s.councils.some((c) => c.id === gone.id) ? {} : { councils: [...s.councils.slice(0, at), gone, ...s.councils.slice(at)] },
+    )
+  toast('Council removed', { action: { label: 'Undo', onClick: back } })
 }
 
 /* ---- The line-up for the next council, kept between visits ---- */

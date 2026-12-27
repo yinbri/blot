@@ -306,7 +306,9 @@ export async function load() {
     localStorage.setItem(CHARCOAL, '1')
     state = { ...state, theme: 'dark' }
   }
-  state = { ...state, notes: tidyNotes(state.notes), tasks: numbered(state.tasks) }
+  // A project's numbers start from what it holds, not from the project that was open before.
+  highest = 0
+  state = { ...state, notes: tidyNotes(state.notes), tasks: numbered(taken(state.tasks)) }
   // The panels got slimmer. Only widths nobody had changed follow.
   if (state.askWidth === 372) state = { ...state, askWidth: 320 }
   if (state.navWidth === 272) state = { ...state, navWidth: 248 }
@@ -397,6 +399,7 @@ otherTabs?.addEventListener('message', async () => {
   if (!saved || unsaved) return
   const content = Object.fromEntries(CONTENT.map((k) => [k, saved[k]])) as Pick<State, (typeof CONTENT)[number]>
   stored = state = { ...state, ...content, synced: Date.now() }
+  taken(state.tasks)
   listeners.forEach((l) => l())
 })
 
@@ -588,12 +591,17 @@ export const openFolder = (id: string) => {
 }
 
 /**
- * The highest ticket number given out while this window has been open. A ticket that was moved or removed can still
- * be put back with Undo, so its number stays taken even while it's missing from the list.
+ * The highest ticket number this window has seen, in the list or given out. A ticket that was moved or removed can
+ * still be put back with Undo, so its number stays taken even while it's missing from the list.
  */
 let highest = 0
-/** The next ticket number: one more than any in the list, and than any given out since the window opened. */
-const nextNumber = (tasks: Task[]) => (highest = tasks.reduce((most, t) => Math.max(most, t.n ?? 0), highest) + 1)
+/** Notes the numbers in a list as taken, whether they were given out here or came with the project. */
+function taken(tasks: Task[]) {
+  highest = tasks.reduce((most, t) => Math.max(most, t.n ?? 0), highest)
+  return tasks
+}
+/** The next ticket number: one more than any this window has seen. */
+const nextNumber = (tasks: Task[]) => (taken(tasks), ++highest)
 /** Tasks made before tickets had numbers get them, oldest first. The list keeps the newest on top. */
 function numbered(tasks: Task[]): Task[] {
   if (tasks.every((t) => t.n)) return tasks

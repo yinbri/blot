@@ -53,6 +53,8 @@ type Desktop = {
     (action: 'start', id: null, ask: RunAsk | QuickAsk): Promise<Run>
     (action: 'answer', id: string, more: { value: 'continue' | 'enough' | 'stop'; job?: Job; role?: Role }): Promise<void>
     (action: 'tell', id: string, text: string): Promise<void>
+    /** Another model of the session's own agent, from its next turn. */
+    (action: 'model', id: string, job: Job): Promise<void>
     (action: 'diff', id: string): Promise<string>
     (action: 'tree', id: string): Promise<string[]>
     (action: 'file', id: string, path: string): Promise<{ text: string; binary?: boolean; cut?: boolean }>

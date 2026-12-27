@@ -741,6 +741,19 @@ describe('a session without a plan', () => {
     yours()
   })
 
+  test('it can move to another of its agent’s models and keep the conversation, but not to another agent', async (t) => {
+    const { runs, begin, project, calls } = setup(t, { write: [() => wrote('Nothing needs changing'), () => wrote('Still nothing')] })
+    const { state, done } = begin(quick('Is this right?'))
+    await done
+    const now = () => runs.list(project)[0]
+    assert.throws(() => runs.model(project, state.id, { provider: 'codex', model: 'gpt', effort: 'low' }), /stays with the agent/)
+    runs.model(project, state.id, { provider: 'claude', model: 'haiku', effort: 'low' })
+    assert.equal(now().jobs.write.model, 'haiku')
+    runs.tell(project, state.id, 'And now?')
+    await until(() => !runs.busy && now().talk.at(-1).text === 'Still nothing')
+    assert.deepEqual([calls[1].model, calls[1].effort, calls[1].session], ['haiku', 'low', 'write-1'])
+  })
+
   test('a team never works in your own folder', async (t) => {
     const { begin, repo, calls } = setup(t, { write: [() => wrote('Nothing needs changing')], review: [] })
     const { state, done } = begin({ ...quick('Is this right?'), inplace: true, jobs: { write: job('claude'), review: job('gemini') } })

@@ -395,6 +395,10 @@ export class Run {
     this.#set({ jobs: { ...this.state.jobs, [role]: job } })
     delete this.#sessions[role]
   }
+  /** Another model of the same agent, from its next turn. The conversation carries on: only the model changes. */
+  setModel(job) {
+    this.#set({ jobs: { ...this.state.jobs, write: job } }, false)
+  }
 
   /** Gives the writer its job along with anything you've said since, and passes its questions on to you. */
   async #job(role, copy, prompt, schema, fresh = prompt) {

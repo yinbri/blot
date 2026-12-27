@@ -336,6 +336,7 @@ function listen() {
     if (action === 'start') return runs.start(project, settings.code[project], more).state
     if (action === 'answer') return runs.answer(id, more?.value, more?.job)
     if (action === 'tell') return runs.tell(project, id, more)
+    if (action === 'model') return runs.model(project, id, more)
     if (action === 'diff') return runs.diff(project, id)
     if (action === 'tree') return runs.tree(project, id)
     if (action === 'file') return runs.file(project, id, more)

@@ -377,6 +377,16 @@ export class Runs {
     return existsSync(file) ? readFileSync(file) : null
   }
 
+  /** Changes which of the agent's models a session uses, the way /model does in a terminal agent. It stays with its agent. */
+  model(project, id, from) {
+    const job = asJob(from)
+    const state = this.#get(project, id)
+    if (['merged', 'discarded'].includes(state.status)) throw new Error('This session is finished')
+    if (job.provider !== state.jobs.write.provider)
+      throw new Error('A session stays with the agent it started with. Start a new session to use another one')
+    if (this.#live?.run.state.id === id) return this.#live.run.setModel(job)
+    this.#keep(project, { ...state, jobs: { ...state.jobs, write: job } })
+  }
   answer(id, value, job) {
     const run = this.#live?.run
     if (run?.state.id !== id) throw new Error('That run has already ended')

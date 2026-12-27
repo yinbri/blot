@@ -287,7 +287,15 @@ export class Runs {
       rules: this.rules(project),
       ask: this.ask,
       // Sessions on the same code often run the same check, and two at once would fight over its port and its files.
-      command: (command, more) => this.#turn(`run ${code}`, () => this.command(command, more)),
+      // One that's stopped while it waits its turn gives up there and then.
+      command: (command, more) =>
+        new Promise((ok, no) => {
+          const stop = () => no(new Error('Stopped'))
+          more?.signal?.addEventListener('abort', stop, { once: true })
+          this.#turn(`run ${code}`, () => (more?.signal?.aborted ? Promise.reject(new Error('Stopped')) : this.command(command, more)))
+            .then(ok, no)
+            .finally(() => more?.signal?.removeEventListener('abort', stop))
+        }),
       eyes: this.eyes,
       boxed: this.boxed,
       // Agents report many times a second; the disk and the page don't need every one. Waiting for a quiet moment
@@ -332,13 +340,6 @@ export class Runs {
       }-${randomBytes(3).toString('hex')}`,
     }
     const code = this.#room({ ...spec, repo })
-    if (spec.group)
-      spec.notes = [
-        spec.notes,
-        `This is attempt ${spec.attempt} of ${spec.of} at this step. The others are being made separately, each in a copy of its own, and only one will be kept. Take the approach you judge best, and say in your reply which one you took and why.`,
-      ]
-        .filter(Boolean)
-        .join('\n\n')
     const folder = this.#folder(spec.id)
     mkdirSync(folder, { recursive: true })
     spec.pictures = savePictures(
@@ -388,9 +389,14 @@ export class Runs {
   }
 
   /* ---- Pull requests. Drafting stays here; only `open` and `push` send anything, and only you can ask for them. ---- */
+  /** The other attempts at the same thing that are still around. */
+  #others = (project, state) =>
+    state.group ? this.list(project).filter((r) => r.group === state.group && r.id !== state.id && r.status !== 'discarded') : []
   #finished(project, id) {
     const state = this.#get(project, id)
     if (state.status !== 'ready' || this.#live.has(id)) throw new Error('Only finished work can go in a pull request')
+    // A pull request settles which attempt is kept, and that's decided here first.
+    if (this.#others(project, state).length) throw new Error('Discard the other attempts first, then open the pull request for this one')
     if (state.inplace) throw new Error('This session worked in your own folder. Commit it yourself, then open the pull request')
     return state
   }
@@ -509,7 +515,7 @@ export class Runs {
     return copies.show(commit, String(file))
   }
   /** One merge at a time into each code folder, so two can't both think they went in first. */
-  async merge(project, id) {
+  async merge(project, id, sure) {
     return this.#turn(`git ${codeOf(this.#get(project, id).repo)}`, async () => {
       const state = this.#get(project, id)
       if (state.status !== 'ready' || this.#live.has(id)) throw new Error('Only a finished run can be merged')
@@ -520,8 +526,10 @@ export class Runs {
       if ([...this.#live.values()].some((o) => o.run.state.inplace && o.code === code))
         throw new Error('A session is working in this folder itself. Stop it or let it finish, then merge')
       // Only one attempt is kept. The others have to have stopped, and go once this one is in.
-      const others = state.group ? this.list(project).filter((r) => r.group === state.group && r.id !== id && r.status !== 'discarded') : []
+      const others = this.#others(project, state)
       if (others.some((r) => r.status === 'merged')) throw new Error('Another attempt at this was already merged')
+      // Their copies and branches are deleted, so it has to be asked for in so many words.
+      if (others.length && sure !== true) throw new Error('Keeping this attempt removes the others. Say so first')
       if (others.some((r) => this.#live.has(r.id))) throw new Error('Another attempt is still working. Stop it or let it finish first')
       const copies = this.#copies(state)
       await copies.merge(state.on, state.title)

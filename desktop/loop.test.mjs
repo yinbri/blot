@@ -957,12 +957,19 @@ describe('several at once', () => {
     await two.done
     assert.equal(two.state.status, 'ready', two.state.problem)
     assert.deepEqual([two.state.group, two.state.attempt, two.state.of], ['g1', 2, 2])
-    assert.ok(calls.some((c) => /attempt 2 of 2/.test(c.prompt)))
-    await assert.rejects(runs.merge(project, two.state.id), /Another attempt is still working/)
+    // Each is told it's one of two, outside anything that's only material to read, and leans its own way.
+    const told = (n) => calls.find((c) => c.role === 'write' && new RegExp(`attempt ${n} of 2`).test(c.prompt)).prompt
+    assert.match(told(1), /most direct change/)
+    assert.match(told(2), /different design/)
+    assert.doesNotMatch(told(2).match(/<plan_notes>[\s\S]*<\/plan_notes>/)?.[0] ?? '', /attempt 2 of 2/)
+    await assert.rejects(runs.merge(project, two.state.id, true), /Another attempt is still working/)
     hold.open()
     await one.done
     assert.equal(one.state.status, 'ready', one.state.problem)
-    await runs.merge(project, two.state.id)
+    // Removing the others has to be asked for, and a pull request waits until it's settled.
+    await assert.rejects(runs.merge(project, two.state.id), /removes the others/)
+    assert.throws(() => runs.draft(project, two.state.id, job('codex')), /Discard the other attempts first/)
+    await runs.merge(project, two.state.id, true)
     assert.equal(readFileSync(path.join(repo, 'usage.mjs'), 'utf8'), FIXED)
     const now = (id) => runs.list(project).find((r) => r.id === id).status
     assert.deepEqual([now(one.state.id), now(two.state.id)], ['discarded', 'merged'])
@@ -1003,5 +1010,35 @@ describe('several at once', () => {
     await Promise.all([a.done, b.done])
     assert.deepEqual([a.state.status, b.state.status], ['ready', 'ready'], a.state.problem || b.state.problem)
     assert.equal(most, 1)
+  })
+
+  test('one stopped while its check waits its turn stops there and then', async (t) => {
+    const hold = gate()
+    const tries = new Map()
+    let waiting = 0
+    const { runs, begin } = setup(
+      t,
+      {
+        write: Array(4).fill(({ put, cwd }) => {
+          tries.set(cwd, (tries.get(cwd) ?? 0) + 1)
+          return tries.get(cwd) === 1 ? writeTest({ put }) : wrote('Nothing')
+        }),
+        review: [],
+      },
+      { command: async (command, more) => (waiting++, await hold.wait, runCommand(command, more)) },
+    )
+    const a = begin()
+    await until(() => waiting === 1)
+    const b = begin({ plan: 'plan-2' })
+    await until(() => b.state.doing?.kind === 'command' || b.state.stages.reproduce)
+    await new Promise((ok) => setTimeout(ok, 300))
+    // The second one's check hasn't started: it's behind the first one's.
+    assert.equal(waiting, 1)
+    runs.answer(b.state.id, 'stop')
+    await b.done
+    assert.equal(b.state.status, 'stopped')
+    assert.equal(a.state.status, 'running')
+    hold.open()
+    await runs.stopAll()
   })
 })

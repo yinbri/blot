@@ -206,7 +206,7 @@ function code() {
 /** Code folders used lately, in any project, newest first. */
 const codes = () =>
   [...new Set([settings.code[settings.dir], ...settings.codes, ...Object.values(settings.code)])].filter(Boolean).slice(0, 8)
-function useCode(dir) {
+function keepCode(dir) {
   settings.code[settings.dir] = dir
   settings.codes = [...new Set([dir, ...codes()])].slice(0, 8)
   saveSettings()
@@ -215,7 +215,7 @@ function useCode(dir) {
 function chooseCode(dir) {
   if (!codes().includes(dir)) throw new Error('Not allowed')
   if (!existsSync(dir)) throw new Error('That folder isn’t there any more')
-  useCode(dir)
+  keepCode(dir)
   return code()
 }
 async function pickCode() {
@@ -225,7 +225,7 @@ async function pickCode() {
     buttonLabel: 'Use this folder',
     properties: ['openDirectory'],
   })
-  if (!canceled && filePaths[0]) useCode(filePaths[0])
+  if (!canceled && filePaths[0]) keepCode(filePaths[0])
   return code()
 }
 

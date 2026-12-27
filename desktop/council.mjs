@@ -160,16 +160,21 @@ const tidied = {
   },
 }
 
-/** Asks one seat one thing. Several seats work at once, and stopping stops all of them. */
+/** Asks one seat one thing. Several seats work at once, each for a turn of some council, and a turn is stopped by its id. */
 export class Council {
   #ask
-  #now = new Set()
+  /** Each request being made now, and the turn it belongs to. */
+  #now = new Map()
   constructor(ask = askAgent) {
     this.#ask = ask
   }
-  stop() {
-    for (const stop of this.#now) stop.abort()
-    this.#now.clear()
+  /** Stops the seats working for one turn, and leaves every other turn alone. With no turn, stops them all. */
+  stop(turn) {
+    for (const [stop, its] of this.#now) {
+      if (turn !== undefined && its !== turn) continue
+      stop.abort()
+      this.#now.delete(stop)
+    }
   }
   async ask({ what, job, persona, question, ...more } = {}) {
     if (!Object.hasOwn(SHAPES, what)) throw new Error('Not allowed')
@@ -188,7 +193,7 @@ export class Council {
     if (what !== 'opinion' && !asked.others.length) throw new Error('Nobody else has spoken yet')
     if (this.#now.size >= 8) throw new Error('The council is still talking')
     const stop = new AbortController()
-    this.#now.add(stop)
+    this.#now.set(stop, typeof more.turn === 'string' ? more.turn : '')
     // An empty folder, thrown away afterwards, so there's nothing for it to find.
     const cwd = mkdtempSync(path.join(os.tmpdir(), 'workspace-council-'))
     try {

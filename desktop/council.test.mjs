@@ -113,3 +113,26 @@ test('a tool that can’t be kept from your files gets no seat', async () => {
     /can’t be kept away from your files/,
   )
 })
+
+test('stopping one turn leaves another council’s seats working', async () => {
+  const done = new Map()
+  const council = new Council(
+    ({ signal, prompt }) =>
+      new Promise((yes, no) => {
+        done.set(prompt.includes('Tabs?') ? 'tabs' : 'menus', () => yes({ data: { position: 'Do it', reasons: 'Because.' } }))
+        signal.addEventListener('abort', () => no(new Error('Stopped')))
+      }),
+  )
+  const tabs = council.ask({ what: 'opinion', job, persona: 'skeptic', question: 'Tabs?', turn: 'one' })
+  const menus = council.ask({ what: 'opinion', job, persona: 'builder', question: 'Menus?', turn: 'two' })
+  // A council that isn't talking, as when an old one is removed, stops nobody.
+  council.stop('gone')
+  council.stop('one')
+  await assert.rejects(tabs, /Stopped/)
+  done.get('menus')()
+  assert.equal((await menus).position, 'Do it')
+  // Leaving the project still stops whoever is left.
+  const last = council.ask({ what: 'opinion', job, persona: 'builder', question: 'Menus?', turn: 'two' })
+  council.stop()
+  await assert.rejects(last, /Stopped/)
+})

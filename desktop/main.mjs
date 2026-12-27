@@ -379,7 +379,8 @@ function listen() {
   })
   // Each seat is asked on its own, so the page can show who has spoken. The questions are written in council.mjs.
   handle('council', (action, ask) =>
-    action === 'stop' ? council.stop() : action === 'ask' ? council.ask(ask) : Promise.reject(new Error('Not allowed')),
+    // The page can only stop a turn it names. Stopping everything is for closing a project and quitting.
+    action === 'stop' ? council.stop(String(ask)) : action === 'ask' ? council.ask(ask) : Promise.reject(new Error('Not allowed')),
   )
   handle('link', (url, more) => readLink(String(url), { camera, phone: more?.phone === true }))
   handle('mobbin', async (action, ask) => {

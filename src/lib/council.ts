@@ -96,7 +96,7 @@ export async function convene(question: string, seats: Seat[], chair: Job, counc
   const { id } = council
   const turn: Turn = { id: uid(), question: asked, at: Date.now(), first: {}, second: {}, state: 'first' }
   const mine = { stopped: false }
-  const context = { question: asked, earlier: earlier(council), decided: decided() }
+  const context = { turn: turn.id, question: asked, earlier: earlier(council), decided: decided() }
   put(id, (c) => ({ turns: [...c.turns, turn] }))
   live.set(turn.id, mine)
   tell()
@@ -174,8 +174,9 @@ export function stopCouncil(council: Council) {
     if (!mine) continue
     mine.stopped = true
     putTurn(council.id, t.id, { state: 'stopped' })
+    // Only this turn's seats: another council may be talking at the same time.
+    void desktop?.council('stop', t.id)
   }
-  void desktop?.council('stop')
 }
 
 /** Agreeing is yours to do. This writes the verdict down as a decision, in the words you'd look it up by. */

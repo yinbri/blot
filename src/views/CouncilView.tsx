@@ -386,11 +386,14 @@ export function CouncilView() {
                   </Button>
                 </MenuTrigger>
                 <MenuContent align="end" className="menu-wide">
-                  {councils.slice(0, 20).map((c) => (
-                    <MenuChoice key={c.id} chosen={c.id === id} about={ago(c.started)} onSelect={() => openCouncil(c.id)}>
-                      {c.turns[0]?.question.slice(0, 60) || 'Untitled'}
-                    </MenuChoice>
-                  ))}
+                  {/* Every council that was kept, however many: the list scrolls. */}
+                  <div className="menu-list">
+                    {councils.map((c) => (
+                      <MenuChoice key={c.id} chosen={c.id === id} about={ago(c.started)} onSelect={() => openCouncil(c.id)}>
+                        {c.turns[0]?.question.slice(0, 60) || 'Untitled'}
+                      </MenuChoice>
+                    ))}
+                  </div>
                   {council && (
                     <>
                       <hr />

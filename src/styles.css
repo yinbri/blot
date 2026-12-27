@@ -8054,6 +8054,13 @@
   .menu-wide {
     width: 320px;
   }
+  /* A list inside a menu that can outgrow it. */
+  .menu-list {
+    max-height: min(340px, 50vh);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll) transparent;
+  }
   .menu-item.menu-tall {
     height: auto;
     padding-block: 8px;

@@ -23,6 +23,9 @@ import { getState, update } from './store'
  */
 export const isLive = (r: Run) => r.status === 'running' || r.status === 'asking'
 /** Said wherever a session's work is about to be merged. */
+/** Said once a session has been opened in the agent's own app. */
+export const handedNote = (who: 'claude' | 'codex') =>
+  `Carried on in ${who === 'claude' ? 'Claude Code' : 'Codex'}. Anything changed there hasn’t been checked by Blot.`
 export const BEHIND = 'Your code has changed since this started, so it was checked against the older code.'
 export const quickRuns = (runs: Run[]) => runs.filter((r) => r.quick && r.status !== 'discarded').sort((a, b) => b.started - a.started)
 

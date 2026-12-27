@@ -155,6 +155,8 @@ export type Run = Pick<RunAsk, 'plan' | 'step' | 'title' | 'check' | 'kind' | 'r
   repo?: string
   /** Something else was merged after it started, so it was checked against code that has since moved on. */
   behind?: boolean
+  /** Carried on in the agent's own app, so what Blot proved may no longer be what's there. */
+  handed?: 'claude' | 'codex'
   /** It works in that folder itself, not a copy. Each turn that changed something can be taken back, newest first. */
   inplace?: boolean
   steps?: { from: string; to: string }[]

@@ -67,6 +67,8 @@ SOFTWARE.
 
 How a session reads follows Orca's chat: the 13px type on a 20px line, the width of the column, the bubble around your own messages, how answers are formatted (lists, headings, quotes, code), the box you write in, and the colours of changed lines. The values were read from its source (`src/renderer/src/components/native-chat`) and written again as plain CSS, with every colour mixed from Blot's own; they are in the "How a session reads" rules in `src/styles.css` and `src/components/session/Markdown.tsx`.
 
+Running several sessions at once, each in a Git worktree of its own, is Orca's idea too. None of its code was read for that: the rules for what takes turns are in `desktop/runs.mjs`.
+
 ```text
 MIT License
 

@@ -249,6 +249,9 @@ export class InPlace extends Copies {
   /** The last checkpoint. The loop reads it wherever a copy would give its newest commit. */
   tip = ''
   head = async () => this.tip
+  /** Each turn that changed something: the folder just before the agent worked, and just after. */
+  steps = []
+  #from = ''
 
   get #refs() {
     return `refs/blot/checkpoints/${path.basename(this.folder)}`
@@ -282,20 +285,46 @@ export class InPlace extends Copies {
     if (name !== 'write') throw new Error('Working in your own folder is for one agent with no check. Turn Worktree on for a team')
     this.copies.write = { dir: realpathSync(this.repo), git: (await this.git(['rev-parse', '--absolute-git-dir'])).trim() }
   }
+  /**
+   * Taken just before the agent works. Whatever you changed since its last turn lands in this checkpoint,
+   * so it's never counted as the agent's and Undo never touches it.
+   */
+  async begin() {
+    return (this.tip = this.#from = await this.snap(this.tip))
+  }
   /** Where a copy would commit, this takes a checkpoint. Null when the folder hasn't changed since the last one. */
   async commit() {
-    const now = await this.snap(this.tip)
-    if (now === this.tip) return null
-    return (this.tip = now)
+    const to = await this.snap(this.tip)
+    if (to === this.tip) return null
+    this.steps = [...this.steps, { from: this.#from || this.tip, to }]
+    return (this.tip = this.#from = to)
+  }
+
+  /** What the session's turns changed, and nothing else that happened in the folder meanwhile. */
+  async changed() {
+    const all = new Map()
+    for (const { from, to } of this.steps)
+      for (const f of await this.files(from, to)) {
+        const was = all.get(f.path) ?? { path: f.path, added: 0, removed: 0 }
+        all.set(f.path, { ...was, added: was.added + f.added, removed: was.removed + f.removed })
+      }
+    return [...all.values()].sort((a, b) => (a.path < b.path ? -1 : 1))
+  }
+  async changes() {
+    let text = ''
+    for (const { from, to } of this.steps) text += await this.diff(from, to)
+    return text.slice(0, 400_000)
   }
 
   /**
-   * Puts the folder back to a checkpoint. Only files that differ from it are touched, and only on disk: files made
-   * since are deleted, the others are written back. The folder as it was is checkpointed first, so nothing is lost.
+   * Takes back the last turn. Only the files that turn changed are touched, and only on disk: ones it made are
+   * deleted, the others go back to how they were just before it. The folder as it is now is checkpointed first.
    */
-  async restore(target) {
-    const now = await this.snap(this.tip)
-    const parts = (await this.git(['diff', '--no-renames', '--name-status', '-z', target, now])).split('\0')
+  async undoLast() {
+    const step = this.steps.at(-1)
+    if (!step) throw new Error('There’s nothing left to undo')
+    this.tip = await this.snap(this.tip)
+    const parts = (await this.git(['diff', '--no-renames', '--name-status', '-z', step.from, step.to])).split('\0')
     const back = []
     const top = realpathSync(this.repo)
     for (let i = 0; i + 1 < parts.length; i += 2) {
@@ -309,12 +338,24 @@ export class InPlace extends Copies {
       const index = path.join(this.folder, 'index-back')
       const env = { GIT_INDEX_FILE: index }
       rmSync(index, { force: true })
-      await this.git(['read-tree', target], null, { env })
+      await this.git(['read-tree', step.from], null, { env })
       for (let i = 0; i < back.length; i += 100) await this.git(['checkout-index', '-f', '--', ...back.slice(i, i + 100)], null, { env })
       rmSync(index, { force: true })
     }
-    this.tip = target
+    this.steps = this.steps.slice(0, -1)
+    this.tip = this.#from = await this.snap(this.tip)
   }
+
+  /* What a copy may do to itself must never happen to your folder. */
+  #never() {
+    throw new Error('That isn’t done in your own folder')
+  }
+  reset = () => this.#never()
+  undoEdits = () => this.#never()
+  onlyTests = () => this.#never()
+  withoutFix = () => this.#never()
+  together = () => this.#never()
+  catchUp = () => this.#never()
 
   /* Nothing of yours is ever merged, pushed or deleted for a session like this. */
   merge() {

@@ -189,34 +189,27 @@ export class Runs {
   #folder = (id) => path.join(this.home, 'copies', id)
   #copies = (state) => {
     const made = { repo: state.repo, folder: this.#folder(state.id), branch: state.branch }
-    return state.inplace ? Object.assign(new InPlace(made), { tip: state.head ?? state.base }) : new Copies(made)
+    return state.inplace ? Object.assign(new InPlace(made), { tip: state.head ?? state.base, steps: state.steps ?? [] }) : new Copies(made)
   }
   /** The newest code of a session: its branch, or in your own folder its last checkpoint. */
   #tip = (state) => (state.inplace ? (state.head ?? state.base) : state.branch)
-  /** Stopped part-way in your own folder: what it had changed by then is still there, so it's counted and can be undone. */
+  /** A turn in your own folder that was cut off: what it had changed by then is still there, so it's counted and can be undone. */
   async #partial(state) {
-    if (!state.inplace || !state.base || !['stopped', 'failed'].includes(state.status)) return
+    if (!state.inplace || !state.open || !state.base) return
     const copies = this.#copies(state)
-    const now = await copies.commit()
-    if (now)
-      Object.assign(state, { head: now, points: [...(state.points ?? [state.base]), now], files: await copies.files(state.base, now) })
+    await copies.commit()
+    Object.assign(state, { head: copies.tip, steps: copies.steps, files: await copies.changed(), open: false })
   }
-  /** Puts your folder back to how it was before the session's last change. */
+  /** Takes back the last turn of a session that worked in your own folder. */
   async undo(project, id) {
     const state = this.#get(project, id)
     if (!state.inplace || !state.base) throw new Error('Only a session that worked in your own folder can be undone')
     if (this.#live?.run.state.id === id) throw new Error('Stop it first')
+    await this.#partial(state)
     const copies = this.#copies(state)
-    const points = state.points ?? [state.base]
-    // Anything changed since the last checkpoint goes first; otherwise the last checkpoint itself does.
-    const dirty = (await copies.snap(points.at(-1))) !== points.at(-1)
-    const left = dirty ? points : points.slice(0, -1)
-    if (!left.length) throw new Error('There’s nothing left to undo')
-    const target = left.at(-1)
-    await copies.restore(target)
-    this.#keep(project, { ...state, head: target, points: left, files: await copies.files(state.base, target), undone: true })
+    await copies.undoLast()
+    this.#keep(project, { ...state, head: copies.tip, steps: copies.steps, files: await copies.changed(), undone: true })
   }
-
   /** Runs one session to its end, saving it as it goes. */
   #begin(project, make, go) {
     let timer = 0
@@ -296,6 +289,8 @@ export class Runs {
           ? 'This session is finished. Start a new one for this'
           : 'This step is finished. Start it again, or add a new step for this',
       )
+    // A turn that Blot was closed in the middle of is settled first, so what it left is counted as its own.
+    if (state.inplace && state.open) return this.#partial(state).then(() => void this.#again(project, state, (run) => run.resume(text)))
     this.#again(project, state, (run) => run.resume(text))
   }
   /** Picks up a session that had ended, for one more thing. */
@@ -399,7 +394,8 @@ export class Runs {
   async diff(project, id) {
     const state = this.#get(project, id)
     if (state.status === 'merged' || state.status === 'discarded' || !state.base) throw new Error('There’s nothing to show for this run')
-    return this.#copies(state).diff(state.base, this.#tip(state))
+    const copies = this.#copies(state)
+    return state.inplace ? copies.changes() : copies.diff(state.base, state.branch)
   }
   /** The session's code as it stands: its files, and one of them to read. */
   #at(project, id) {

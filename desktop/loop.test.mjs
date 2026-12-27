@@ -701,31 +701,34 @@ describe('a session without a plan', () => {
     await assert.rejects(() => runs.merge(project, state.id), /nothing to merge/)
     assert.match(await runs.diff(project, state.id), /made by the agent/)
 
+    // Something of yours written between its turns is never taken for its work.
+    writeFileSync(path.join(repo, 'between.txt'), 'mine, between turns\n')
     runs.tell(project, state.id, 'And a second file')
-    await until(() => now().status === 'ready' && now().files.length === 3)
-    assert.equal(now().points.length, 3)
+    await until(() => !runs.busy && now().status === 'ready' && now().files.length === 3)
+    assert.deepEqual(paths(), ['new.txt', 'second.txt', 'usage.mjs'])
+    assert.equal(now().steps.length, 2)
+    assert.doesNotMatch(await runs.diff(project, state.id), /between turns/)
 
-    // Undo takes back the last turn only.
+    // Undo takes back the last turn only, and nothing you did before or after it.
+    writeFileSync(path.join(repo, 'after.txt'), 'mine, after it finished\n')
     await runs.undo(project, state.id)
     assert.equal(existsSync(path.join(repo, 'second.txt')), false)
     assert.deepEqual(paths(), ['new.txt', 'usage.mjs'])
     assert.equal(read('usage.mjs'), FIXED)
+    assert.deepEqual([read('between.txt'), read('after.txt')], ['mine, between turns\n', 'mine, after it finished\n'])
     yours()
 
     // The agent is told, since it can't see the button.
     runs.tell(project, state.id, 'Anything else?')
-    await until(() => now().status === 'ready' && now().talk.at(-1).text === 'Nothing more to do')
+    await until(() => !runs.busy && now().status === 'ready' && now().talk.at(-1).text === 'Nothing more to do')
     assert.match(calls[2].prompt, /pressed Undo/)
 
-    // Something left lying around since the last checkpoint goes first, then the first turn.
-    writeFileSync(path.join(repo, 'stray.txt'), 'left behind\n')
-    await runs.undo(project, state.id)
-    assert.equal(existsSync(path.join(repo, 'stray.txt')), false)
-    assert.equal(read('usage.mjs'), FIXED)
+    // Then the first turn. A file it made is deleted; one it edited goes back.
     await runs.undo(project, state.id)
     assert.equal(read('usage.mjs'), BUGGY)
     assert.equal(existsSync(path.join(repo, 'new.txt')), false)
     assert.deepEqual(paths(), [])
+    assert.deepEqual([read('between.txt'), read('after.txt')], ['mine, between turns\n', 'mine, after it finished\n'])
     yours()
     await assert.rejects(() => runs.undo(project, state.id), /nothing left to undo/)
 

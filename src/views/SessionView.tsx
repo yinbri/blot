@@ -110,7 +110,7 @@ function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
         {run.files.length > 12 && <li className="qs-more">and {run.files.length - 12} more</li>}
       </ul>
       <div className="qs-card-foot">
-        {run.inplace && !isLive(run) && (run.points?.length ?? 0) > 1 && run.status !== 'discarded' && (
+        {run.inplace && !isLive(run) && (run.steps?.length ?? 0) > 0 && run.status !== 'discarded' && (
           <Button size="sm" variant="outline" onClick={() => setUndoing(true)}>
             <Undo2 /> Undo last change
           </Button>
@@ -134,7 +134,7 @@ function Changes({ run, onRead }: { run: Run; onRead: () => void }) {
         open={undoing}
         onOpenChange={setUndoing}
         title="Undo its last change?"
-        about="The files it changed in its last turn go back to how they were just before, and files it made then are deleted. Anything you’ve edited in those same files since goes back too. Your other files aren’t touched."
+        about="The files it changed in its last turn go back to how they were just before that turn, and files it made then are deleted. If you’ve edited one of those same files since, that edit goes too. Every other file is left alone."
       >
         <footer>
           <Button variant="outline" autoFocus onClick={() => setUndoing(false)}>

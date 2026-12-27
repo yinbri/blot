@@ -260,7 +260,7 @@ export class Run {
       Object.assign(this, { base: state.base, brokenBefore })
       const made = { repo: state.repo, folder, branch: state.branch, signal: this.#stopper.signal }
       this.copies = Object.assign(state.inplace ? new InPlace(made) : new Copies(made), { copies, inside, brought })
-      if (state.inplace) this.copies.tip = state.head ?? state.base
+      if (state.inplace) Object.assign(this.copies, { tip: state.head ?? state.base, steps: state.steps ?? [] })
       return
     }
     const { id, plan, step, title, kind, check, jobs, risky, access } = spec
@@ -499,13 +499,14 @@ export class Run {
   }
 
   async #look(why) {
-    const head = await this.copies.head('write')
-    const points = this.state.points ?? [this.base]
-    this.#set({
-      files: await this.copies.files(this.base, head),
-      // In your own folder each turn that changed something is a point to go back to.
-      ...(this.copies.inplace && { head, points: points.at(-1) === head ? points : [...points, head] }),
-    })
+    const { copies } = this
+    const head = await copies.head('write')
+    // In your own folder only its own turns count, and each one that changed something can be undone.
+    this.#set(
+      copies.inplace
+        ? { files: await copies.changed(), head, steps: copies.steps, open: false }
+        : { files: await copies.files(this.base, head) },
+    )
     if (this.state.access === 'ask') await this.#wait({ kind: 'look', text: why })
   }
 
@@ -550,7 +551,7 @@ export class Run {
     const { spec, copies } = this
     const { base, on, changed } = await copies.open(spec.from)
     this.base = base
-    this.#set({ base, on, repo: copies.repo, ...(copies.inplace && { head: base, points: [base] }) })
+    this.#set({ base, on, repo: copies.repo, ...(copies.inplace && { head: base, steps: [] }) })
     if (changed)
       this.#note(
         `${changed === 1 ? 'One change' : `${changed} changes`} you haven’t committed ${changed === 1 ? 'isn’t' : 'aren’t'} included`,
@@ -637,6 +638,7 @@ export class Run {
   async #heard() {
     if (!this.#queue.length) return false
     const { copies, spec, rules } = this
+    await this.#turn()
     const before = await copies.head('write')
     this.#stage('write', 'working')
     const brief = spec.quick ? prompts.quick(spec, rules) : prompts.write(spec, rules)
@@ -652,15 +654,22 @@ export class Run {
     return changed
   }
 
+  /** In your own folder, the moment before the agent works is kept, so what you did since isn't taken for its work. */
+  async #turn() {
+    if (this.copies.inplace) this.#set({ head: await this.copies.begin(), open: true })
+  }
+
   /** A session with no plan: one agent, and no check. It may change the code or only answer. */
   async #quick() {
     const { spec, rules, copies } = this
     this.#stage('write', 'working')
     // The copy is made, so what shows now is the agent thinking.
     this.#set({ doing: null })
+    await this.#turn()
+    const before = await copies.head('write')
     const { summary } = await this.#job('write', 'write', prompts.quick(spec, rules), WRITTEN)
     await copies.commit('write', spec.title)
-    if ((await copies.head('write')) !== this.base) {
+    if ((await copies.head('write')) !== before) {
       this.#did(summary)
       await this.#look('The change is written. Look it over.')
     }

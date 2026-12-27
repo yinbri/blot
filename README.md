@@ -96,6 +96,7 @@ Blot starts these tools as they are, on your own plan. It never sees your passwo
 
 - `npm run dev` opens it in a browser at http://localhost:5199. Notes are saved in that browser, and Blot can only search them.
 - `npm run package:mac` or `npm run package:windows` makes an installer in `release/`. It isn't signed, so your computer will warn you the first time you open it.
+- `npm run install:desktop` (Windows) builds Blot and copies it into `Blot` in your home folder, for a desktop shortcut to open. Close Blot first.
 
 </details>
 
@@ -117,12 +118,13 @@ This is an early personal project. So far it has been used on a Mac, with Claude
 - Gemini
 - opening a pull request on GitHub from the app
 - signing in to Mobbin
-- sessions without a plan, alone or as a team
+- sessions without a plan, started from the app's window (the agents behind them have run for real on Windows, with Claude and Codex)
 
 ## Working on it
 
 ```bash
 npm test          # unit tests
+npm run test:22   # the same, borrowing Node 22 if yours is older
 npm run lint
 npm run format
 npm run build

@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Blot mascot mockups</title>
+    <style>
+      :root {
+        --bg: #171717;
+        --panel: #111;
+        --raised: #212121;
+        --line: #2a2a2a;
+        --fg: #ececec;
+        --dim: #9c9c9c;
+        --paper: #faf7f0;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.5 'Segoe UI',
+          'Noto Sans',
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        overflow-x: clip;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 56px 32px 120px;
+      }
+      h1 {
+        font-size: 34px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+      h2 {
+        margin: 64px 0 6px;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      p {
+        max-width: 68ch;
+        color: var(--dim);
+      }
+      p b {
+        color: var(--fg);
+        font-weight: 600;
+      }
+      canvas {
+        display: block;
+      }
+      .grid {
+        display: grid;
+        min-width: 0;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .card {
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        padding: 26px 12px 16px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .card[data-light] {
+        background: var(--paper);
+        border-color: #e6e1d6;
+        color: #1c1c1c;
+      }
+      .card b {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .card span {
+        font-size: 12.5px;
+        color: var(--dim);
+        text-align: center;
+      }
+      .card[data-light] span {
+        color: #6b665c;
+      }
+      .card[data-pick] {
+        border-color: #dcb964;
+      }
+      .card em {
+        padding: 1px 8px;
+        border-radius: 99px;
+        background: #dcb96426;
+        color: #dcb964;
+        font: 600 11px/18px inherit;
+        font-style: normal;
+      }
+      .sizes {
+        display: flex;
+        flex-wrap: wrap;
+        min-width: 0;
+        align-items: end;
+        gap: 22px;
+        padding: 22px 26px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+      }
+      .sizes[data-light] {
+        background: var(--paper);
+        border-color: #e6e1d6;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .sizes small {
+        display: block;
+        margin-top: 6px;
+        font-size: 11px;
+        text-align: center;
+        color: var(--dim);
+      }
+      .sizes[data-light] small {
+        color: #6b665c;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 20px;
+      }
+      /* In place: the app's own chrome, drawn roughly. */
+      .app {
+        min-width: 0;
+        display: grid;
+        grid-template-columns: 52px 220px 1fr;
+        height: 300px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel);
+        flex: 1 1 520px;
+      }
+      .rail,
+      .side {
+        border-right: 1px solid var(--line);
+        padding: 12px 8px;
+      }
+      .rail {
+        display: grid;
+        align-content: start;
+        justify-items: center;
+        gap: 14px;
+      }
+      .rail i {
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        background: #2b2b2b;
+      }
+      .side .name {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 2px 6px 14px;
+        font-weight: 600;
+      }
+      .side li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 30px;
+        padding: 0 8px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        list-style: none;
+      }
+      .side li:first-of-type {
+        background: #262626;
+      }
+      .side li small {
+        margin-left: auto;
+        color: var(--dim);
+      }
+      .pane {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 10px;
+        margin: 8px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--bg);
+      }
+      .pane h3 {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .pane p {
+        font-size: 13px;
+      }
+      .icons {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--panel);
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        width: 108px;
+        height: 108px;
+        border-radius: 26px;
+      }
+      .wordmark {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 54px;
+        font-weight: 700;
+        letter-spacing: -0.05em;
+      }
+      .seats {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .seat {
+        display: grid;
+        justify-items: start;
+        gap: 4px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 4px 4px 12px 12px;
+        border-top: 2px solid var(--c);
+        background: var(--panel);
+      }
+      .seat b {
+        margin-top: 6px;
+        font-size: 14px;
+        color: var(--c);
+      }
+      .seat span {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      footer {
+        margin-top: 64px;
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--dim);
+      }
+      @media (max-width: 860px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .two,
+        .seats {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Blot, in colour</h1>
+      <p style="margin-top: 10px">
+        Mockups only. Nothing here is in the app. Every one keeps <b>Blot’s own silhouette</b> from <code>sprite.ts</code> (the drop, four
+        feet, two tall eyes) and fills it with a pixel gradient that drifts slowly. The eight fills follow the eight tiles in the
+        pixel-gradient video; the round friendly eyes and one-colour-family-per-character idea come from the Equator boards.
+      </p>
+
+      <h2>Eight fills on the same drop</h2>
+      <p>Each is a different way of turning a smooth gradient into pixels: ordered dither, dots, triangles, bricks, big blocks.</p>
+      <div class="grid" id="all"></div>
+
+      <h2>A softer drop</h2>
+      <p>
+        The same fills on a smooth teardrop instead of the stair-stepped sprite. Closer to the Equator characters’ feel, less like the Blot
+        you have now. The fill does the pixel work, so the outline doesn’t have to.
+      </p>
+      <div class="grid" id="soft"></div>
+
+      <h2>At the sizes the app uses</h2>
+      <p>
+        18px in the sidebar, 66px at the top of his panel, 88px on an empty page. Fine patterns turn to mush at 18px, so the small one uses
+        a coarser grid of the same colours.
+      </p>
+      <div class="two" id="sizes"></div>
+
+      <h2>Moods</h2>
+      <p>The five he already has, on the recommended fill. Only the eyes and the drift change.</p>
+      <div class="grid" id="moods" style="grid-template-columns: repeat(5, 1fr)"></div>
+
+      <h2>In place</h2>
+      <div class="row">
+        <div class="app">
+          <div class="rail"><canvas id="railmark"></canvas><i></i><i></i><i></i><i></i></div>
+          <div class="side">
+            <div class="name"><canvas id="sidemark"></canvas> Blot</div>
+            <li>New session</li>
+            <li><canvas id="leadmark"></canvas> Blot <small>Lead</small></li>
+          </div>
+          <div class="pane">
+            <canvas id="panemark"></canvas>
+            <h3>No decisions yet</h3>
+            <p>Select a sentence in your journal and save it as one.</p>
+          </div>
+        </div>
+        <div class="icons" id="icons"></div>
+      </div>
+      <div class="row">
+        <div class="icons" style="flex: 1; justify-content: center; background: var(--paper); color: #1c1c1c; border-color: #e6e1d6">
+          <div class="wordmark">Bl<canvas id="word1"></canvas>t</div>
+        </div>
+        <div class="icons" style="flex: 1; justify-content: center">
+          <div class="wordmark">Bl<canvas id="word2"></canvas>t</div>
+        </div>
+      </div>
+
+      <h2>One fill for each council member</h2>
+      <p>The council gives each temper a colour already. With these, each gets a fill of its own, and Blot the lead keeps the main one.</p>
+      <div class="seats" id="seats"></div>
+
+      <footer>
+        Drawn in code on a canvas, like the sprite: no image files. The silhouette is copied from
+        <code>src/components/blot/sprite.ts</code>. To adopt one, the sprite’s three flat tones would become a small palette and a pattern
+        function; the moods and sizes stay as they are.
+      </footer>
+    </main>
+
+    <script>
+      // Blot's body, from src/components/blot/sprite.ts.  # ink  + shade  o sheen
+      const BODY = [
+        '..........##..........',
+        '..........###.........',
+        '.........####.........',
+        '........######........',
+        '......##########......',
+        '.....##oo########.....',
+        '....##o###########....',
+        '....#############+....',
+        '....#############+....',
+        '....#############+....',
+        '....#############+....',
+        '....############++....',
+        '.....##########++.....',
+        '......+++++++++++.....',
+      ]
+      const W = 22
+      const H = 19
+      const TOP = 3
+
+      // Dark to light. `eye` is the colour of the eyes, `speck` an accent scattered in.
+      const FILLS = {
+        dusk: {
+          name: 'Dusk',
+          like: 'Periwinkle to navy, an ember inside',
+          style: 'dither',
+          pal: ['#1d2b6b', '#3a4bb0', '#7f8ff0', '#c3c8ff', '#ff7a3d'],
+          eye: '#fff',
+          glow: true,
+        },
+        ember: {
+          name: 'Ember',
+          like: 'Amber dots on near-black',
+          style: 'dots',
+          pal: ['#1d1206', '#7a3a05', '#e8850c', '#ffb81f', '#ffe08a'],
+          eye: '#fff7e0',
+        },
+        mint: {
+          name: 'Mint',
+          like: 'Mint on ink, red specks',
+          style: 'dither',
+          pal: ['#04120e', '#0c3b31', '#37a58c', '#8ff0d2', '#dcfff3'],
+          eye: '#04120e',
+          speck: '#ff4b3a',
+        },
+        brick: {
+          name: 'Brick',
+          like: 'Maroon courses on cream',
+          style: 'bricks',
+          pal: ['#4a0d1c', '#7c1830', '#b5433f', '#f2d9c9', '#fbf3ea'],
+          eye: '#4a0d1c',
+        },
+        moss: {
+          name: 'Moss',
+          like: 'Green scatter on paper',
+          style: 'scatter',
+          pal: ['#0f4d2c', '#1f7a43', '#4fae68', '#b9dfb6', '#f4f4e6'],
+          eye: '#0f4d2c',
+        },
+        plum: {
+          name: 'Plum',
+          like: 'Plum, rose and cream triangles',
+          style: 'triangles',
+          pal: ['#2a0e2c', '#5d1f4f', '#b0456b', '#f09a8a', '#ffe6cf'],
+          eye: '#fff',
+        },
+        ink: {
+          name: 'Ink',
+          like: 'Black and white rings',
+          style: 'rings',
+          pal: ['#0a0a0a', '#0a0a0a', '#f4f4f4', '#f4f4f4', '#fff'],
+          eye: '#fff',
+        },
+        tide: {
+          name: 'Tide',
+          like: 'Big blue blocks, cream foam',
+          style: 'blocks',
+          pal: ['#0b1e5e', '#1f49d6', '#5a9bff', '#bfe0ff', '#fff5df'],
+          eye: '#fff',
+        },
+        // Equator's warm families, for comparison with the cool ones above.
+        sun: {
+          name: 'Sun',
+          like: 'Orange to gold, the Equator warmth',
+          style: 'dither',
+          pal: ['#e8380d', '#ff5a1f', '#ff8a1f', '#ffc21f', '#ffe9a8'],
+          eye: '#fff',
+        },
+        berry: {
+          name: 'Berry',
+          like: 'Magenta to lilac',
+          style: 'dither',
+          pal: ['#b01566', '#ef2d82', '#f563b0', '#c79cf5', '#e7d2ff'],
+          eye: '#fff',
+        },
+      }
+
+      const BAYER = [
+        [0, 8, 2, 10],
+        [12, 4, 14, 6],
+        [3, 11, 1, 9],
+        [15, 7, 13, 5],
+      ]
+      const hash = (x, y) => {
+        const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+        return n - Math.floor(n)
+      }
+      /** The smooth gradient underneath, 0 to 1, drifting with time. */
+      function field(u, v, t, glow) {
+        let f = 0.5 + 0.28 * Math.sin(u * 3.1 + t * 0.7 + Math.sin(v * 2.3 - t * 0.4)) + 0.22 * Math.cos(v * 3.7 - t * 0.5 + u * 1.4)
+        f += 0.25 * (0.5 - v)
+        if (glow) {
+          const dx = u - (0.5 + 0.1 * Math.sin(t * 0.6))
+          const dy = v - (0.36 + 0.04 * Math.cos(t * 0.8))
+          f += 0.75 * Math.exp(-(dx * dx + dy * dy) * 110)
+        }
+        return Math.min(1, Math.max(0, f))
+      }
+
+      /** Which cells are body. `soft` is a smooth teardrop; otherwise the sprite, each of its pixels split into k cells. */
+      function mask(soft, k) {
+        const cols = W * k
+        const rows = H * k
+        const body = Array.from({ length: rows }, () => new Uint8Array(cols))
+        for (let y = 0; y < rows; y++)
+          for (let x = 0; x < cols; x++) {
+            const sx = (x + 0.5) / k
+            const sy = (y + 0.5) / k
+            if (soft) {
+              // A circle with a tip pulled up and a little to the right, like the sprite's.
+              const cx = 11
+              const cy = 11.2
+              const r = 6.6
+              const dx = sx - cx
+              const dy = sy - cy
+              let inside = dx * dx + dy * dy * 1.12 < r * r
+              if (sy < cy - 2) {
+                const up = (cy - 2 - sy) / 6.4
+                const half = 5.6 * Math.pow(Math.max(0, 1 - up), 1.7)
+                inside = up < 1 && Math.abs(sx - (cx + up * 0.8)) < half
+              }
+              if (inside) body[y][x] = sy > cy + 4.6 || dx > 5 ? 2 : 1
+            } else {
+              const row = BODY[Math.floor(sy) - TOP]
+              const c = row?.[Math.floor(sx)]
+              if (c && c !== '.') body[y][x] = c === '+' ? 2 : c === 'o' ? 3 : 1
+            }
+          }
+        return { body, cols, rows }
+      }
+
+      /**
+       * Draws one Blot. size is its width in CSS pixels, k how many gradient cells each sprite pixel gets.
+       * mood: idle | thinking | writing | happy | asleep.
+       */
+      function draw(canvas, fillId, { size = 120, soft = false, k = 3, mood = 'idle', t = 0 } = {}) {
+        const fill = FILLS[fillId]
+        const { body, cols, rows } = mask(soft, k)
+        const px = Math.max(1, Math.round((size * devicePixelRatio) / cols))
+        canvas.width = cols * px
+        canvas.height = rows * px
+        canvas.style.width = `${size}px`
+        canvas.style.height = `${(size * H) / W}px`
+        const g = canvas.getContext('2d')
+        const pal = fill.pal
+        const top = pal.length - (fill.glow ? 2 : 1)
+        const tone = (f, x, y) => {
+          if (fill.glow && f > 0.97) return pal[pal.length - 1]
+          const at = f * top + (BAYER[y & 3][x & 3] + 0.5) / 16 - 0.5
+          return pal[Math.min(top, Math.max(0, Math.round(at)))]
+        }
+        const bob = mood === 'asleep' ? 0 : Math.round(Math.sin(t * 1.6) * 0.5 * k) / k
+        for (let y = 0; y < rows; y++)
+          for (let x = 0; x < cols; x++) {
+            const part = body[y][x]
+            if (!part) continue
+            let f = field(x / cols, y / rows, mood === 'asleep' ? 0 : t, fill.glow)
+            if (part === 2) f *= 0.55
+            if (part === 3) f = Math.min(1, f + 0.45)
+            const X = x * px
+            const Y = y * px
+            const s = fill.style
+            if (s === 'dots') {
+              g.fillStyle = pal[0]
+              g.fillRect(X, Y, px, px)
+              g.fillStyle = pal[2 + Math.min(2, Math.floor(f * 3))]
+              g.beginPath()
+              g.arc(X + px / 2, Y + px / 2, (px / 2) * (0.3 + 0.85 * f), 0, 7)
+              g.fill()
+            } else if (s === 'triangles') {
+              const a = tone(Math.min(1, f + 0.12 * hash(x, y)), x, y)
+              const b = tone(Math.max(0, f - 0.22 * hash(y, x)), x + 2, y + 1)
+              g.fillStyle = a
+              g.fillRect(X, Y, px, px)
+              g.fillStyle = b
+              g.beginPath()
+              if (hash(x * 3, y * 7) > 0.5) (g.moveTo(X, Y), g.lineTo(X + px, Y), g.lineTo(X, Y + px))
+              else (g.moveTo(X + px, Y), g.lineTo(X + px, Y + px), g.lineTo(X, Y + px))
+              g.fill()
+            } else if (s === 'bricks') {
+              // Courses of brick two cells long, on cream. Lighter parts of the gradient lose their bricks.
+              const course = y & 1
+              const bx = Math.floor((x + course) / 2)
+              const there = hash(bx, y) < 1.15 - f * 1.25
+              g.fillStyle = pal[4]
+              g.fillRect(X, Y, px, px)
+              if (there) {
+                g.fillStyle = pal[Math.min(2, Math.floor(hash(bx + 9, y) * 3 * (1 - f * 0.5)))]
+                const gap = Math.max(1, Math.round(px * 0.14))
+                g.fillRect(X + ((x + course) % 2 === 0 ? gap : 0), Y + gap, px - ((x + course) % 2 === 0 ? gap : 0), px - gap)
+              }
+            } else if (s === 'scatter') {
+              const dense = 1 - f
+              g.fillStyle = hash(x, y) < dense * 1.25 ? pal[Math.min(2, Math.floor(hash(y, x + 3) * 3 * (1.2 - dense)))] : pal[4]
+              g.fillRect(X, Y, px, px)
+            } else if (s === 'rings') {
+              const dark = f < 0.5
+              g.fillStyle = dark ? pal[0] : pal[4]
+              g.fillRect(X, Y, px, px)
+              g.strokeStyle = dark ? pal[4] : pal[0]
+              g.lineWidth = Math.max(1, px * (0.1 + 0.3 * Math.abs(f - 0.5)))
+              g.beginPath()
+              g.arc(X + ((x + y) & 1 ? 0 : px), Y + ((x + y) & 1 ? 0 : px), px / 2, 0, 7)
+              g.arc(X + ((x + y) & 1 ? px : 0), Y + ((x + y) & 1 ? px : 0), px / 2, 0, 7)
+              g.stroke()
+            } else if (s === 'blocks') {
+              // Some cells join into bigger blocks, so the gradient steps unevenly.
+              const big = hash(Math.floor(x / 4), Math.floor(y / 4)) > 0.55 ? 4 : hash(Math.floor(x / 2), Math.floor(y / 2)) > 0.5 ? 2 : 1
+              const qx = Math.floor(x / big) * big
+              const qy = Math.floor(y / big) * big
+              const fq = field((qx + big / 2) / cols, (qy + big / 2) / rows, t, false) * (part === 2 ? 0.55 : 1)
+              g.fillStyle = pal[Math.min(4, Math.floor(fq * 5 + (hash(qx, qy) - 0.5) * 0.9))] ?? pal[0]
+              g.fillRect(X, Y, px, px)
+            } else {
+              g.fillStyle = tone(f, x, y)
+              g.fillRect(X, Y, px, px)
+            }
+            if (fill.speck && hash(x * 5, y * 3) > 0.972 && f > 0.3) {
+              g.fillStyle = fill.speck
+              g.fillRect(X, Y, px, px)
+            }
+          }
+        // The sprite draws from a transparent ground, so a ring would fill the square; clip rings and dots back to the body.
+        if (fill.style === 'rings' || fill.style === 'dots') {
+          g.globalCompositeOperation = 'destination-in'
+          g.beginPath()
+          for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (body[y][x]) g.rect(x * px, y * px, px, px)
+          g.fill()
+          g.globalCompositeOperation = 'source-over'
+        }
+        // Feet, in the darkest tone. They stay on the ground.
+        if (mood !== 'asleep') {
+          g.fillStyle = fill.style === 'bricks' || fill.style === 'scatter' ? pal[0] : pal[Math.min(1, pal.length - 1)]
+          const footY = (TOP + BODY.length) * k * px
+          for (const fx of [7, 8, 13, 14]) g.fillRect(fx * k * px, footY, k * px, 2 * k * px)
+        }
+        // Eyes: two tall ones, as he has now, a touch rounder.
+        const u = k * px
+        g.fillStyle = fill.eye
+        const eyeY = (TOP + 8) * u
+        const blink = mood === 'asleep' || Math.floor(t * 2) % 23 === 0
+        const lookX = mood === 'thinking' ? (Math.sin(t) > 0 ? 1 : -1) : mood === 'writing' ? 1 : 0
+        const lookY = mood === 'thinking' ? -1 : mood === 'writing' ? 1 : 0
+        for (const ex of [7, 13]) {
+          g.beginPath()
+          if (mood === 'happy') {
+            g.lineWidth = u * 0.9
+            g.strokeStyle = fill.eye
+            g.lineCap = 'round'
+            g.arc((ex + 1) * u, eyeY + 2.2 * u, 1.3 * u, Math.PI * 1.1, Math.PI * 1.9)
+            g.stroke()
+          } else if (blink) g.roundRect(ex * u, eyeY + 2 * u, 2 * u, 0.8 * u, u * 0.4)
+          else
+            g.roundRect((ex + lookX * 0.6) * u, eyeY + Math.min(0, lookY) * u * 0.6 + Math.max(0, lookY) * u * 0.4, 2 * u, 3 * u, u * 0.9)
+          g.fill()
+        }
+        void bob
+      }
+
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      const live = []
+      const put = (canvas, fillId, opts) => (live.push([canvas, fillId, opts]), draw(canvas, fillId, { ...opts, t: 8 }))
+      const el = (tag, props = {}, ...kids) => {
+        const e = Object.assign(document.createElement(tag), props)
+        for (const [k, v] of Object.entries(props.data ?? {})) e.dataset[k] = v
+        e.append(...kids)
+        return e
+      }
+      const blot = (fillId, opts) => {
+        const c = document.createElement('canvas')
+        put(c, fillId, opts)
+        return c
+      }
+      const PICK = 'dusk'
+      const EIGHT = ['dusk', 'ember', 'mint', 'brick', 'moss', 'plum', 'ink', 'tide']
+
+      for (const id of [...EIGHT, 'sun', 'berry'])
+        document
+          .getElementById('all')
+          .append(
+            el(
+              'div',
+              { className: 'card', data: id === PICK ? { pick: '' } : {} },
+              blot(id, { size: 150 }),
+              el('b', { textContent: FILLS[id].name }),
+              el('span', { textContent: FILLS[id].like }),
+              ...(id === PICK ? [el('em', { textContent: 'My pick' })] : []),
+            ),
+          )
+      for (const id of ['dusk', 'sun', 'berry', 'tide', 'mint', 'plum', 'ember', 'moss'])
+        document
+          .getElementById('soft')
+          .append(el('div', { className: 'card' }, blot(id, { size: 150, soft: true, k: 4 }), el('b', { textContent: FILLS[id].name })))
+      for (const light of [false, true]) {
+        const row = el('div', { className: 'sizes', data: light ? { light: '' } : {} })
+        for (const id of [PICK, 'sun', 'mint'])
+          for (const [size, k] of [
+            [18, 1],
+            [66, 2],
+            [88, 3],
+          ])
+            row.append(el('div', {}, blot(id, { size, k }), el('small', { textContent: `${size}` })))
+        document.getElementById('sizes').append(row)
+      }
+      for (const mood of ['idle', 'thinking', 'writing', 'happy', 'asleep'])
+        document
+          .getElementById('moods')
+          .append(el('div', { className: 'card' }, blot(PICK, { size: 110, mood }), el('b', { textContent: mood })))
+
+      put(document.getElementById('railmark'), PICK, { size: 22, k: 1 })
+      put(document.getElementById('sidemark'), PICK, { size: 22, k: 1 })
+      put(document.getElementById('leadmark'), PICK, { size: 18, k: 1 })
+      put(document.getElementById('panemark'), PICK, { size: 88 })
+      for (const [id, bg] of [
+        [PICK, '#0d1330'],
+        ['sun', '#fff3dc'],
+        ['mint', '#04120e'],
+      ])
+        document.getElementById('icons').append(el('div', { className: 'icon', style: `background:${bg}` }, blot(id, { size: 78, k: 2 })))
+      put(document.getElementById('word1'), 'sun', { size: 52, k: 2 })
+      put(document.getElementById('word2'), PICK, { size: 52, k: 2 })
+      for (const [name, about, id, c] of [
+        ['Skeptic', 'Looks for what breaks', 'brick', '#f09088'],
+        ['Builder', 'The smallest thing that ships', 'ember', '#e59a76'],
+        ['Advocate', 'Speaks for whoever uses it', 'berry', '#eb9cc4'],
+        ['Dreamer', 'What it could become', 'plum', '#bfa3ea'],
+        ['Historian', 'What was tried before', 'moss', '#dcb964'],
+        ['Minimalist', 'What could be left out', 'ink', '#79c7c0'],
+      ])
+        document
+          .getElementById('seats')
+          .append(
+            el(
+              'div',
+              { className: 'seat', style: `--c:${c}` },
+              blot(id, { size: 56, k: 2 }),
+              el('b', { textContent: name }),
+              el('span', { textContent: about }),
+            ),
+          )
+
+      // The fills drift, a few frames a second, the way the sprite ticks. Still under reduced motion.
+      if (!still) {
+        let last = 0
+        const tick = (now) => {
+          if (now - last > 140) {
+            last = now
+            for (const [c, id, opts] of live) draw(c, id, { ...opts, t: 8 + now / 1400 })
+          }
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }
+    </script>
+  </body>
+</html>

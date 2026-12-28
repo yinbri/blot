@@ -2,17 +2,14 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import os from 'node:os'
-import { shells, start, status } from './agents.mjs'
+import { start, status } from './agents.mjs'
 import { Camera } from './camera.mjs'
-import { browser, Eyes, looker } from './eyes.mjs'
 import { Outside } from './outside.mjs'
 import { randomUUID } from 'node:crypto'
 import { fromBrowser, Project } from './files.mjs'
 import { readLink } from './links.mjs'
 import { Mobbin } from './mobbin.mjs'
 import { NoteAgent } from './note-agent.mjs'
-import { Runs } from './runs.mjs'
 
 const mac = process.platform === 'darwin'
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -132,7 +129,6 @@ async function importCopy() {
 
 /* ---- Code and agents ---- */
 const camera = new Camera()
-const eyes = new Eyes(looker({ camera }), browser({ camera }))
 // What your own Claude Code or Codex asks to change from outside. The page makes each change; this only passes it on.
 const asked = new Map()
 const outside = new Outside({
@@ -146,15 +142,6 @@ const outside = new Outside({
       asked.set(id, { ok, no, timer })
       win.webContents.send('outside', { change: { id, action, args, who } })
     }),
-})
-const runs = new Runs({
-  eyes,
-  home:
-    process.env.WORKSPACE_DATA ||
-    (existsSync(path.join(os.homedir(), '.workspace')) ? path.join(os.homedir(), '.workspace') : path.join(os.homedir(), '.blot')),
-  // Only the part of its log the page hasn't had yet.
-  onChange: (project, state, from = 0) =>
-    project === settings.dir && win?.webContents.send('run', { ...state, log: state.log?.slice(from) }, from),
 })
 const noteAgent = new NoteAgent()
 /** Its own, so you can chat while a note is being tidied. */
@@ -202,22 +189,10 @@ function branchOf(dir) {
     return ''
   }
 }
-/** The code folder this project's steps work on, and a guess at how it's tested. */
+/** The code folder this project goes with. */
 function code() {
   const dir = settings.code[settings.dir]
-  let check = ''
-  try {
-    const { scripts } = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'))
-    const has = (f) => existsSync(path.join(dir, f))
-    const real = scripts?.test && !/no test specified/.test(scripts.test)
-    if (real)
-      check = `${has('pnpm-lock.yaml') ? 'pnpm' : has('yarn.lock') ? 'yarn' : has('bun.lock') || has('bun.lockb') ? 'bun run' : 'npm'} test`
-  } catch {
-    if (dir && existsSync(path.join(dir, 'Cargo.toml'))) check = 'cargo test'
-    else if (dir && existsSync(path.join(dir, 'go.mod'))) check = 'go test ./...'
-    else if (dir && ['pyproject.toml', 'pytest.ini', 'setup.py'].some((f) => existsSync(path.join(dir, f)))) check = 'pytest'
-  }
-  return { ...tidyRepo(dir), branch: dir ? branchOf(dir) : '', check, shells: shells(), boxed: mac, recent: codes().map(tidyRepo) }
+  return { ...tidyRepo(dir), branch: dir ? branchOf(dir) : '', recent: codes().map(tidyRepo) }
 }
 /** Code folders used lately, in any project, newest first. */
 const codes = () =>
@@ -332,7 +307,6 @@ function listen() {
   handle('save', save)
   handle('agents', status)
   handle('code', (pick) => (pick === true ? pickCode() : typeof pick === 'string' ? chooseCode(pick) : code()))
-  handle('branches', () => runs.branches(settings.code[settings.dir]))
   handle('outside-done', (id, result) => {
     const waiting = asked.get(id)
     if (!waiting) return
@@ -369,7 +343,6 @@ function listen() {
   })
   // The Mac's own dictation, which types into whatever has the cursor. Nothing is recorded by this app.
   handle('dictate', () => mac && void Menu.sendActionToFirstResponder('startDictation:'))
-  handle('rules', (next) => runs.rules(settings.dir, next))
   handle('note', (action, ask) => {
     const who = action === 'lead' || action === 'stop-lead' ? lead : noteAgent
     return action.startsWith('stop') ? who.stop() : who.ask(ask)
@@ -383,32 +356,6 @@ function listen() {
     else if (action === 'picture') return mobbin.picture(String(ask))
     else if (action !== 'state') throw new Error('Not allowed')
     return mobbin.connected
-  })
-  handle('runs', () => runs.list(settings.dir))
-  handle('run', (action, id, more) => {
-    const project = settings.dir
-    if (action === 'start') return runs.start(project, settings.code[project], more).state
-    if (action === 'answer') return runs.answer(id, more?.value, more?.job)
-    if (action === 'tell') return runs.tell(project, id, more)
-    if (action === 'model') return runs.model(project, id, more)
-    if (action === 'diff') return runs.diff(project, id)
-    if (action === 'tree') return runs.tree(project, id)
-    if (action === 'file') return runs.file(project, id, more)
-    if (action === 'merge') return runs.merge(project, id, more)
-    if (action === 'discard') return runs.discard(project, id)
-    if (action === 'undo') return runs.undo(project, id)
-    if (action === 'shot') return runs.shot(project, id, more)
-    if (action === 'draft') return void runs.draft(project, id, more)
-    if (action === 'open-pull') return runs.openPull(project, id, more)
-    if (action === 'push') return runs.push(project, id)
-    if (action === 'pull-news') return runs.pullNews(project, id)
-    if (action === 'bring') return runs.bring(project, id)
-    if (action === 'open') return openIn(more, runs.place(project, id))
-    if (action === 'hand') {
-      const { dir, command } = runs.handOff(project, id)
-      return openIn('terminal', dir, command)
-    }
-    throw new Error('Not allowed')
   })
   ipcMain.on('save-now', (event, token, changes) => {
     try {
@@ -545,23 +492,7 @@ else {
     if (win?.isMinimized()) win.restore()
     win?.focus()
   })
-  let leaving = false
-  app.on('before-quit', (event) => {
-    if (leaving || !runs.busy) return
-    event.preventDefault()
-    const choice = dialog.showMessageBoxSync({
-      type: 'question',
-      message: 'Agents are still working',
-      detail: 'Quitting stops them. What they have written so far is kept, but each will need to be started again.',
-      buttons: ['Quit and stop them', 'Keep working'],
-      defaultId: 1,
-      cancelId: 1,
-    })
-    if (choice !== 0) return !win && createWindow()
-    leaving = true
-    void runs.stopAll().finally(() => app.quit())
-  })
-  app.on('will-quit', () => (noteAgent.stop(), lead.stop(), mobbin.cancel(), eyes.stop(), outside.stop()))
+  app.on('will-quit', () => (noteAgent.stop(), lead.stop(), mobbin.cancel(), outside.stop()))
   app.on('window-all-closed', () => !mac && app.quit())
   void app.whenReady().then(() => {
     readSettings()

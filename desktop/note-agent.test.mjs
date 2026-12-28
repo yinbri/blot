@@ -30,8 +30,8 @@ test('it gets the note and an empty folder, which is gone afterwards', async () 
 
 test('one at a time, and stopping frees it', async () => {
   const agent = new NoteAgent(({ signal }) => new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('Stopped')))))
-  const first = agent.ask({ what: 'plan', job, title: '', text: 'x' })
-  await assert.rejects(agent.ask({ what: 'plan', job, title: '', text: 'x' }), /still working/)
+  const first = agent.ask({ what: 'tidy', job, title: '', text: 'x' })
+  await assert.rejects(agent.ask({ what: 'tidy', job, title: '', text: 'x' }), /still working/)
   agent.stop()
   await assert.rejects(first, /Stopped/)
   await assert.rejects(agent.ask({ what: 'delete', job, text: 'x' }), /Not allowed/)
@@ -48,7 +48,7 @@ test('the chat’s answer is trimmed to what it may suggest, and pictures go in 
   let seen
   const agent = new NoteAgent(async (o) => {
     seen = { ...o, files: o.pictures.map((p) => existsSync(p)) }
-    return { data: { reply: 'ok', start: 0, tell: [], changes: [], keep: ['https://a.com', 5], find: { query: 'x', platform: 'evil' } } }
+    return { data: { reply: 'ok', start: 1, tell: [{ step: 1, message: 'x' }], keep: ['https://a.com', 5], find: { query: 'x', platform: 'evil' } } }
   })
   const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
   const out = await agent.ask({
@@ -62,6 +62,8 @@ test('the chat’s answer is trimmed to what it may suggest, and pictures go in 
   })
   assert.deepEqual(out.find, { query: 'x', platform: 'web' })
   assert.deepEqual(out.keep, ['https://a.com'])
+  // It can't start or steer anything: those answers are dropped.
+  assert.deepEqual(Object.keys(out).sort(), ['draw', 'find', 'keep', 'reply'])
   assert.deepEqual([seen.files, seen.quiet, seen.tools], [[true], true, undefined])
   assert.equal(seen.prompt.match(/<\/board>/g).length, 1)
 })

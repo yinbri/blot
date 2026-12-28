@@ -1,14 +1,11 @@
-import { Extension, mergeAttributes, Node, NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react'
+import { Extension, mergeAttributes, Node, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { createRoot } from 'react-dom/client'
 import { Check, ImagePlus, X } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { titleOf, pictureOf } from '@/board/find'
 import type { Progress } from '@/lib/plan'
-import type { StepKind } from '@/lib/plan-html'
-import { StepRun } from '@/components/run/StepRun'
 import { go, update, useStore, type BoardItem } from '@/lib/store'
 import { openSide } from '@/lib/work'
 import { Sketch } from '@/views/Sketch'
@@ -23,9 +20,7 @@ export function countChecks(node: PMNode): Progress {
   return n
 }
 
-const roots = new WeakMap<globalThis.Node, ReturnType<typeof createRoot>>()
-
-/** A step, the end goal or testing: a title with ordinary blocks under it. */
+/** A step, the end goal or testing from a plan made before: a title with ordinary blocks under it. It's kept so those pages still open and save as they were. */
 export const Step = Node.create({
   name: 'step',
   // Its own group, so steps sit side by side on the page and never inside each other.
@@ -38,7 +33,7 @@ export const Step = Node.create({
       parseHTML: (el: HTMLElement) => (['goal', 'testing'].includes(el.dataset.step ?? '') ? el.dataset.step : 'step'),
       renderHTML: (a) => ({ 'data-step': a.kind }),
     },
-    /** Given to a step the first time it's started, so its runs can find it. */
+    /** From when steps were run by agents. Kept so a saved plan isn't changed by opening it. */
     id: {
       default: null,
       parseHTML: (el: HTMLElement) => el.dataset.stepId || null,
@@ -70,51 +65,13 @@ export const Step = Node.create({
   },
   /** Writes each count on its title, where the styles turn it into a bar. */
   addProseMirrorPlugins() {
-    const { editor } = this
     return [
       new Plugin({
-        // A copied step is a new piece of work, so it doesn't keep the original's runs.
-        appendTransaction(changes, _before, { doc, tr }) {
-          if (!changes.some((c) => c.docChanged)) return null
-          const seen = new Set<string>()
-          doc.forEach((node, pos) => {
-            if (node.type.name !== 'step' || !node.attrs.id) return
-            if (seen.has(node.attrs.id)) tr.setNodeAttribute(pos, 'id', null)
-            seen.add(node.attrs.id)
-          })
-          return tr.docChanged ? tr : null
-        },
         props: {
           decorations: ({ doc }) => {
             const marks: Decoration[] = []
-            let nth = 0
             doc.forEach((node, pos) => {
               if (node.type.name !== 'step') return
-              if (node.attrs.kind === 'step')
-                marks.push(
-                  Decoration.widget(
-                    pos + node.nodeSize - 1,
-                    (_view, getPos) => {
-                      const box = Object.assign(document.createElement('div'), { className: 'step-run', contentEditable: 'false' })
-                      const root = createRoot(box)
-                      roots.set(box, root)
-                      // The editor can draw this while React is drawing the page, and a root can't start then.
-                      queueMicrotask(() => root.render(<StepRun editor={editor} getPos={getPos} />))
-                      return box
-                    },
-                    {
-                      // Kept by order, so typing in a step doesn't rebuild what's under it.
-                      key: `run-${nth++}`,
-                      side: 1,
-                      ignoreSelection: true,
-                      stopEvent: () => true,
-                      destroy: (box) => {
-                        const root = roots.get(box)
-                        setTimeout(() => root?.unmount())
-                      },
-                    },
-                  ),
-                )
               const { done, all } = countChecks(node)
               if (all)
                 marks.push(
@@ -152,42 +109,6 @@ export function plainStep(node: PMNode) {
   const blocks = [node.type.schema.nodes.paragraph.create(null, node.child(0).content)]
   node.forEach((n, _at, i) => void (i && blocks.push(n)))
   return blocks
-}
-
-/** Uses the current line as the title. Inside another block, the new step goes after it. */
-export function addStep(editor: Editor, kind: StepKind) {
-  return editor.commands.command(({ tr }) => {
-    const { $from } = tr.selection
-    const { step, stepTitle, paragraph, taskList, taskItem, bulletList, listItem, pictures } = tr.doc.type.schema.nodes
-    if ($from.depth === 0) return false
-    const text = $from.parent.type.name === 'stepTitle' ? undefined : $from.parent.content
-    const name = kind === 'goal' ? 'End goal' : 'Testing'
-    const title = text?.size ? text : kind === 'step' ? undefined : tr.doc.type.schema.text(name)
-    const body =
-      kind === 'goal'
-        ? [bulletList.create(null, listItem.create(null, paragraph.create())), pictures.create()]
-        : [taskList.create(null, taskItem.create(null, paragraph.create()))]
-    const node = step.create({ kind }, [stepTitle.create(null, title), ...body])
-    let at = $from.before(1)
-    if ($from.depth === 1) tr.replaceWith(at, $from.after(1), node)
-    else {
-      at = $from.after(1)
-      tr.insert(at, node)
-      if (text) {
-        // Take the line along, with any list or box that held nothing else.
-        let d = $from.depth
-        while (d > 1 && $from.node(d - 1).childCount === 1 && $from.node(d - 1).type.name !== 'step') d--
-        const needed = ['listItem', 'taskItem'].includes($from.node(d - 1).type.name)
-        tr.delete(needed ? $from.start(d) : $from.before(d), needed ? $from.end(d) : $from.after(d))
-        at = tr.mapping.maps[tr.mapping.maps.length - 1].map(at)
-      }
-    }
-    const titled = tr.doc.nodeAt(at)!.child(0).content.size
-    // A named section is ready to fill in; a blank step wants its title first.
-    tr.setSelection(TextSelection.near(tr.doc.resolve(kind === 'step' && !titled ? at + 2 : at + titled + 3)))
-    tr.scrollIntoView()
-    return true
-  })
 }
 
 const Thumb = ({ item }: { item: BoardItem }) =>

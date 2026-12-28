@@ -46,7 +46,7 @@ export function Appearance({ onTheme }: { onTheme: () => void }) {
   }, [])
   const set = (patch: Partial<Notes>) => update((s) => ({ notes: { ...s.notes, ...patch } }))
   return (
-    <Sheet open={open} onOpenChange={setOpen} title="Appearance" about="How your journal, pages and plans look." wide>
+    <Sheet open={open} onOpenChange={setOpen} title="Appearance" about="How your journal and pages look." wide>
       <div className="appearance">
         <Choice
           label="Theme"

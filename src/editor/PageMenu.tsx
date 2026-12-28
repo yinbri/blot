@@ -7,7 +7,6 @@ import {
   MoveHorizontal,
   Palette,
   Smile,
-  Target,
   Trash2,
   Type,
   WandSparkles,
@@ -104,11 +103,6 @@ export function PageOptions({ doc, align }: { doc: Doc; align: 'start' | 'end' }
       {can.includes('feedback') && (
         <MenuItem onSelect={() => void askAbout('feedback', doc.id)}>
           <MessageCircleMore /> Get feedback
-        </MenuItem>
-      )}
-      {can.includes('plan') && (
-        <MenuItem onSelect={() => void askAbout('plan', doc.id)}>
-          <Target /> Make a plan
         </MenuItem>
       )}
       {can.length > 0 && <hr />}

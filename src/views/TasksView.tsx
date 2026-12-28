@@ -1,4 +1,4 @@
-import { Check, Circle, CircleCheckBig, CircleDashed, Ellipsis, Kanban, List, LoaderCircle, Plus, Target, Trash2 } from 'lucide-react'
+import { Check, Circle, CircleCheckBig, CircleDashed, Ellipsis, Kanban, List, LoaderCircle, Plus, Trash2 } from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { useState, type DragEvent, type ReactNode } from 'react'
 import { TasksIcon } from '@/components/icons'
@@ -6,7 +6,6 @@ import { SourceLink } from '@/components/SourceLink'
 import { Button } from '@/components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
 import { glide, leave } from '@/lib/motion'
-import { taskToStep } from '@/lib/plan'
 import { addTask, patchIn, update, useStore, type Status, type Task } from '@/lib/store'
 import { KIND, KINDS, keyOf, moveTicket, PRIORITIES, PRIORITY } from '@/lib/tickets'
 
@@ -24,10 +23,6 @@ const save = (id: string, patch: Partial<Task>) => update((s) => ({ tasks: patch
 
 /** Everything you can do to a ticket, the same from its row and from its card. */
 function TicketMenu({ task, children, label }: { task: Task; children: ReactNode; label: string }) {
-  const docs = useStore((s) => s.docs)
-  const plans = Object.values(docs)
-    .filter((d) => d.kind === 'plan')
-    .sort((a, b) => b.updated - a.updated)
   const priority = task.priority ?? 'none'
   const kind = task.kind ?? 'task'
   return (
@@ -65,17 +60,6 @@ function TicketMenu({ task, children, label }: { task: Task; children: ReactNode
               </MenuItem>
             )
           })}
-        </MenuSub>
-        <MenuSub label="Move to a plan" Icon={Target}>
-          {plans.map((p) => (
-            <MenuItem key={p.id} onSelect={() => taskToStep(task, p.id)}>
-              {p.title || 'Untitled'}
-            </MenuItem>
-          ))}
-          {plans.length > 0 && <hr />}
-          <MenuItem onSelect={() => taskToStep(task)}>
-            <Plus /> New plan
-          </MenuItem>
         </MenuSub>
         <hr />
         <MenuItem danger onSelect={() => update((s) => ({ tasks: s.tasks.filter((t) => t.id !== task.id) }))}>

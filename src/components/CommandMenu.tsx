@@ -4,7 +4,6 @@ import { Palette, Download, Columns2, ImageIcon, Link2, StickyNote, Moon, Plus, 
 import { BoardIcon, JournalIcon, DocIcon, TasksIcon, WorkIcon } from '@/components/icons'
 import { Dialog } from 'radix-ui'
 import { kindOf, titleOf } from '@/board/find'
-import { newPlan } from '@/lib/plan'
 import { desktop } from '@/lib/desktop'
 import { saveCopy } from '@/lib/copy'
 import { getState, go, newPage, openDay, openDoc, showSource, update, useStore } from '@/lib/store'
@@ -48,9 +47,6 @@ export function CommandMenu({ open, onOpenChange, onTheme }: { open: boolean; on
                 <Command.Item onSelect={run(newPage)}>
                   <Plus /> New note
                 </Command.Item>
-                <Command.Item onSelect={run(newPlan)}>
-                  <Plus /> New plan
-                </Command.Item>
                 <Command.Item
                   onSelect={run(() => {
                     const s = getState(),
@@ -74,7 +70,7 @@ export function CommandMenu({ open, onOpenChange, onTheme }: { open: boolean; on
                   </Command.Item>
                 )}
               </Command.Group>
-              <Command.Group heading="Work, notes and plans">
+              <Command.Group heading="Work and notes">
                 {Object.values(docs).map((d) => (
                   <Command.Item key={d.id} value={`${d.title} ${d.id}`} onSelect={run(() => openDoc(d.id))}>
                     <DocIcon doc={d} /> <span>{d.title || (d.kind === 'day' ? d.id : 'Untitled')}</span>

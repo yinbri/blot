@@ -198,13 +198,6 @@ export function tools(dir) {
       { title: words, status: { type: 'string', enum: ['idea', 'next', 'doing', 'done'] } },
       ['title', 'status'],
     ),
-    tick_step: change(
-      dir,
-      'tick_step',
-      'Ticks one box in a plan, or every box of one step. Give the plan by id or exact title, the step by its number as read_note shows them, and optionally the exact words of one box.',
-      { plan: words, step: { type: 'integer', minimum: 1 }, box: words },
-      ['plan', 'step'],
-    ),
   }
 }
 
@@ -221,7 +214,7 @@ export async function answer(ask, has, told = () => {}, state = {}) {
         capabilities: { tools: {} },
         serverInfo: { name: 'blot', version: '2' },
         instructions:
-          'The person’s notes, plans, board, tasks and decisions from their Blot project. Read freely. Save plans, decisions and what you found out here rather than in files in the repository. Changes only work while the project is open in Blot.',
+          'The person’s notes, plans, board, tasks and decisions from their Blot project. Read freely. Save what you found out here rather than in files in the repository. Changes only work while the project is open in Blot.',
       },
     })
   }

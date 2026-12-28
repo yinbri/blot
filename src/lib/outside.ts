@@ -3,7 +3,6 @@ import { useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { desktop } from './desktop'
 import { blocksFrom } from './links'
-import { editPlan, stepsOf } from './steps'
 import { addTask, createPage, getState, update, type Status } from './store'
 
 /**
@@ -97,8 +96,7 @@ const actions: Record<string, (a: Args, who: string) => string> = {
   append_to_note(a, who) {
     const doc = find(words(a.id, 200))
     // A plan is made of steps, and loose words after them would be lost the next time it's opened.
-    if (doc.kind === 'plan')
-      throw new Error('A plan can’t be added to from outside. Tick its steps with tick_step, or add a note beside it')
+    if (doc.kind === 'plan') throw new Error('A plan can’t be added to from outside. Add a note beside it instead')
     const more = htmlOf(words(a.text, 40_000))
     if (!more) throw new Error('Give some text to add')
     // Marked, so it's plain later which part wasn't yours.
@@ -121,27 +119,6 @@ const actions: Record<string, (a: Args, who: string) => string> = {
     if (!task) throw new Error('There’s no task with exactly that title. Use list_tasks to see them.')
     update((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, status } : t)) }))
     return `“${task.title}” is now ${status}`
-  },
-  tick_step(a) {
-    const plan = find(words(a.plan, 200))
-    if (plan.kind !== 'plan') throw new Error('That note isn’t a plan')
-    const step = stepsOf(plan.id)[Number(a.step) - 1]
-    if (!step) throw new Error('That plan has no step with that number')
-    const box = words(a.box, 500).toLowerCase()
-    let ticked = 0
-    editPlan(plan.id, (body) => {
-      const section = [...body.querySelectorAll<HTMLElement>(':scope > [data-step="step"]')][step.n - 1]
-      for (const li of section?.querySelectorAll<HTMLElement>('li[data-checked]') ?? []) {
-        if (box && li.querySelector('p')?.textContent?.trim().toLowerCase() !== box) continue
-        if (li.dataset.checked !== 'true') ticked++
-        li.dataset.checked = 'true'
-      }
-    })
-    if (box && !ticked && !step.checks.some((c) => c.text.toLowerCase() === box))
-      throw new Error('That step has no box with exactly those words')
-    return ticked
-      ? `Ticked ${ticked === 1 ? 'one box' : `${ticked} boxes`} in step ${step.n} of “${plan.title}”`
-      : 'Those were ticked already'
   },
 }
 

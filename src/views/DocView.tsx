@@ -1,6 +1,6 @@
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
-import { Plus, Smile, Target, WandSparkles } from 'lucide-react'
+import { Plus, Smile } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef } from 'react'
 import { Blot } from '@/components/blot/Blot'
@@ -14,19 +14,17 @@ import { HeadingRail } from '@/editor/HeadingRail'
 import { PageMenu } from '@/editor/PageMenu'
 import { keep, SelectionBar } from '@/editor/SelectionBar'
 import { SlashMenu } from '@/editor/SlashMenu'
-import { Where } from '@/components/run/Where'
 import { countChecks } from '@/editor/step'
 import { TableBar } from '@/editor/TableBar'
 import { cutRanges, settleCuts } from '@/lib/editor'
 import { desktop } from '@/lib/desktop'
 import { fillFromIssue, isIssue } from '@/lib/links'
 import { enter, leave } from '@/lib/motion'
-import { newPlan } from '@/lib/plan'
 import { CARDS, getState, go, newPage, openDoc, patchIn, PLACE, update, useStore, type Doc, type Source } from '@/lib/store'
 import { branches, isWork, workOf } from '@/lib/tree'
-import { planFor, putOn } from '@/lib/work'
+import { putOn } from '@/lib/work'
 import { TidyReview } from '@/editor/TidyReview'
-import { askAbout, canDo, useNoteAgent } from '@/lib/note-agent'
+import { useNoteAgent } from '@/lib/note-agent'
 import { titleOf } from '@/board/find'
 import { dayKey, fromDayKey, safeUrl } from '@/lib/utils'
 
@@ -90,8 +88,7 @@ function PlanProgress({ editor }: { editor: Editor }) {
 /** The pages one level down, so a page that holds others shows it. */
 function Inside({ id }: { id: string }) {
   const docs = useStore((s) => s.docs)
-  // A piece of work has its plans in a tab.
-  const list = useMemo(() => (branches(docs).get(id) ?? []).filter((d) => d.kind !== 'plan' || !isWork(docs, id)), [docs, id])
+  const list = useMemo(() => branches(docs).get(id) ?? [], [docs, id])
   if (!list.length) return null
   return (
     <ul className="inside" aria-label="Pages inside this one">
@@ -264,7 +261,7 @@ function Page({ doc }: { doc: Doc }) {
             rows={1}
             aria-label="Title"
             value={doc.title}
-            placeholder={doc.kind === 'day' ? day : doc.kind === 'plan' ? 'Name this plan' : 'Untitled'}
+            placeholder={doc.kind === 'day' ? day : 'Untitled'}
             onChange={(e) => save({ title: e.target.value.replace(/\n/g, '') })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
@@ -284,7 +281,6 @@ function Page({ doc }: { doc: Doc }) {
           </p>
           {doc.kind !== 'day' && <Inside id={doc.id} />}
           {doc.kind === 'plan' && <PlanProgress editor={editor} />}
-          {doc.kind === 'plan' && <Where />}
         </header>
         {review && <TidyReview review={review} put={(json) => editor.chain().setContent(json).focus('start').run()} />}
         <EditorContent editor={editor} hidden={!!review} />
@@ -308,7 +304,7 @@ export function DocView({ kind, beside }: { kind: Doc['kind']; beside?: boolean 
   const docs = useStore((s) => s.docs)
   const synced = useStore((s) => s.synced)
   const width = useStore((s) => s.notes.width)
-  // Plans belong to whichever piece of work is open.
+  // Plans made before belong to whichever piece of work is open.
   const work = useStore((s) => (kind === 'plan' ? (s.planId ? workOf(s.docs, s.planId) : isWork(s.docs, s.workId) ? s.workId : '') : ''))
   const list = Object.values(docs)
     .filter((d) => d.kind === kind && (!work || workOf(docs, d.id) === work))
@@ -316,8 +312,6 @@ export function DocView({ kind, beside }: { kind: Doc['kind']; beside?: boolean 
   const doc = docs[picked] ?? (kind === 'day' ? undefined : list[0])
   const id = doc?.id
   const strip = useRef<HTMLElement>(null)
-  const canMake = !!work && canDo(docs[work]).includes('plan') && !!docs[work].html.replace(/<[^>]*>/g, '').trim()
-  const busy = useNoteAgent((n) => !!n.working)
   useEffect(() => {
     strip.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [id])
@@ -337,9 +331,9 @@ export function DocView({ kind, beside }: { kind: Doc['kind']; beside?: boolean 
                   : short(d.title || 'Untitled', 34)}
               </button>
             ))}
-            {kind !== 'day' && (
-              <button onClick={kind === 'plan' ? (work ? () => planFor(work) : newPlan) : newPage}>
-                <Plus /> New {kind === 'plan' ? 'plan' : 'note'}
+            {kind === 'page' && (
+              <button onClick={newPage}>
+                <Plus /> New note
               </button>
             )}
           </nav>
@@ -358,19 +352,12 @@ export function DocView({ kind, beside }: { kind: Doc['kind']; beside?: boolean 
       )}
       {!doc && kind === 'plan' && (
         <div className="empty">
-          <Target data-tone="plan" strokeWidth={1.5} size={40} />
-          <h2>{work ? 'Make a plan' : 'Plan something'}</h2>
-          <p>Steps to work through, what it should look like at the end, and how you’ll test it.</p>
-          <div className="mt-4 flex gap-2">
-            {canMake && (
-              <Button disabled={busy} onClick={() => void askAbout('plan', work)}>
-                <WandSparkles /> {busy ? 'Making a plan' : 'Make it from my note'}
-              </Button>
-            )}
-            <Button variant={canMake ? 'outline' : 'default'} onClick={work ? () => planFor(work) : newPlan}>
-              {canMake ? 'Start with an empty one' : 'New plan'}
-            </Button>
-          </div>
+          <Blot size={72} watch />
+          <h2>No plans here</h2>
+          <p>This project has none. Start a note instead.</p>
+          <Button className="mt-4" onClick={newPage}>
+            New note
+          </Button>
         </div>
       )}
       {doc && <Page key={`${doc.id} ${synced}`} doc={doc} />}

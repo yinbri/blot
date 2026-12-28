@@ -5,15 +5,14 @@ import { titleOf } from '@/board/find'
 import { extensions } from '@/editor/extensions'
 import { desktop } from './desktop'
 import { drawingWords } from './drawing'
-import { goalHtml, stepHtml } from './plan-html'
-import { findAgents, getRuns, keepSetup, lastSetup, noteJob, why, type Job } from './runs'
-import { createPage, deletePage, getState, ofWork, openDoc, patchIn, update, type Doc, type Message, type State } from './store'
+import { findAgents, getAgents, keepSetup, lastSetup, noteJob, why, type Job } from './agents'
+import { createPage, getState, ofWork, openDoc, patchIn, update, type Doc, type Message, type State } from './store'
 import { forAgent, read, rebuild, tooFar, type Json, type Result, type Tidied } from './tidy'
-import { unfold, workOf } from './tree'
+import { workOf } from './tree'
 import { uid } from './utils'
 
-export type What = 'tidy' | 'feedback' | 'plan'
-export const DOING: Record<What, string> = { tidy: 'Cleaning up your note', feedback: 'Reading your note', plan: 'Making a plan' }
+export type What = 'tidy' | 'feedback'
+export const DOING: Record<What, string> = { tidy: 'Cleaning up your note', feedback: 'Reading your note' }
 export type Review = Result & { docId: string; before: string }
 type Now = { job: Job | null; working: { what: What; docId: string } | null; review: Review | null }
 
@@ -39,14 +38,13 @@ const toJson = (html: string) => createNodeFromContent(html, schema, { slice: fa
 /** The editor adds blank lines of its own, which don't count as writing. */
 const sameNote = (a: string, b: string) => a === b || JSON.stringify(read(toJson(a)).units) === JSON.stringify(read(toJson(b)).units)
 
-/** The note these act on: the one that's open, or the one behind the board or sessions that are. */
+/** The note these act on: the one that's open, or the one behind the board or drawing that is. */
 export function noteHere(s: State): Doc | undefined {
   const id = s.view === 'today' ? s.docId : s.view === 'pages' ? s.pageId : s.view === 'plans' ? s.planId : ofWork(s.view) ? s.workId : ''
   return s.docs[id]
 }
-/** A plan already has its shape, so it only gets feedback. */
-export const canDo = (doc: Doc | undefined): What[] =>
-  !desktop || !doc ? [] : doc.kind === 'plan' ? ['feedback'] : ['tidy', 'feedback', 'plan']
+/** A plan from before already has its shape, so it only gets feedback. */
+export const canDo = (doc: Doc | undefined): What[] => (!desktop || !doc ? [] : doc.kind === 'plan' ? ['feedback'] : ['tidy', 'feedback'])
 
 /** Goes in the chat of whichever piece of work the note is in. */
 const sayAbout = (docId: string, m: Omit<Message, 'id' | 'from'>, from: Message['from'] = 'blot', id = uid()) =>
@@ -73,7 +71,8 @@ export const boardOf = (docId: string) => {
 
 export async function askAbout(what: What, docId: string) {
   const doc = getState().docs[docId]
-  if (!desktop || !doc) return
+  // A chat from before may still hold a request Blot no longer takes.
+  if (!desktop || !doc || !(what in DOING)) return
   if (now.working) return void toast('Blot is still working on something')
   const original = read(toJson(doc.html))
   const text = wordsOf(doc.html)
@@ -86,7 +85,6 @@ export async function askAbout(what: What, docId: string) {
       text: {
         tidy: `Clean up “${nameOf(doc)}”`,
         feedback: `Give me feedback on “${nameOf(doc)}”`,
-        plan: `Make a plan from “${nameOf(doc)}”`,
       }[what],
       act: { what, docId },
     },
@@ -95,7 +93,7 @@ export async function askAbout(what: What, docId: string) {
   const mine = now.working
   try {
     await findAgents()
-    const job = noteJob(getRuns().agents, now.job ?? undefined)
+    const job = noteJob(getAgents().agents, now.job ?? undefined)
     if (now.working !== mine) return
     if (!job) throw new Error('Sign in to Claude or Codex first. Press the model’s name below to see how.')
     const ask = { job, title: doc.title }
@@ -106,7 +104,7 @@ export async function askAbout(what: What, docId: string) {
           .map((l) => JSON.stringify(l))
           .join('\n'),
       })
-    else await (what === 'plan' ? plan : feedback)(doc, { ...ask, text, board: boardOf(docId) })
+    else await feedback(doc, { ...ask, text, board: boardOf(docId) })
   } catch (e) {
     // Stopping it is a choice, not a problem.
     if (now.working === mine) sayAbout(docId, { text: why(e), failed: true })
@@ -239,45 +237,6 @@ async function feedback(doc: Doc, ask: Ask) {
     text: summary || (items.length ? 'Here’s what I’d look at.' : 'Nothing worth raising. I’d go ahead.'),
     ...(items.length && { points: points(doc, items) }),
   })
-}
-
-const topOf = (docs: State['docs'], id: string): string => (docs[id].parent && docs[docs[id].parent!] ? topOf(docs, docs[id].parent!) : id)
-async function plan(doc: Doc, ask: Ask) {
-  const made = await desktop!.note('ask', { ...ask, what: 'plan' })
-  if (over(doc)) return
-  if (!made.steps.length) throw new Error('There isn’t enough in the note to plan from yet. Try asking for feedback first.')
-  const box = document.createElement('p')
-  box.textContent = made.summary
-  const html = `${box.outerHTML}${made.steps.map((s) => stepHtml(s.title, s.checks.length ? s.checks.map((c): [string] => [c]) : [['']])).join('')}${goalHtml(made.goal.length ? made.goal : [''])}${stepHtml('Testing', made.testing.length ? made.testing.map((c): [string] => [c]) : [['']], 'testing')}`
-  const { docs } = getState()
-  // A plan goes in the piece of work the note belongs to. A note at the top becomes one by having a plan.
-  let home: string | undefined = workOf(docs, doc.id) || undefined
-  if (!home && doc.kind === 'page') home = topOf(docs, doc.id)
-  const id = createPage({ kind: 'plan', title: made.title, html, parent: home })
-  if (home) unfold(home)
-  // What was said about the note comes along to the chat its new piece of work has.
-  if (home && !workOf(docs, doc.id))
-    update((s) => {
-      const asked = s.messages.findLast((m) => m.from === 'me')?.id
-      return {
-        messages: s.messages.map((m) =>
-          !m.work && (m.id === asked || [m.points?.docId, m.tidy?.docId].includes(doc.id)) ? { ...m, work: home } : m,
-        ),
-      }
-    })
-  openDoc(id)
-  const name = made.title || 'the plan'
-  sayAbout(doc.id, {
-    text: `I made “${name}” with ${made.steps.length === 1 ? 'one step' : `${made.steps.length} steps`}. Your note is unchanged.${made.questions.length ? ' Before you start, it’s worth settling:' : ''}`,
-    made: id,
-    ...(made.questions.length && {
-      points: points(
-        doc,
-        made.questions.map((text) => ({ kind: 'question' as const, text, quote: '' })),
-      ),
-    }),
-  })
-  toast('Plan made', { action: { label: 'Undo', onClick: () => getState().docs[id] && deletePage(id) } })
 }
 
 /** Feedback as a note of its own, beside the one it's about. */

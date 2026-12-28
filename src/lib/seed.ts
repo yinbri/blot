@@ -1,5 +1,4 @@
 import { NOTES } from './notes'
-import { goalHtml, stepHtml } from './plan-html'
 import type { State } from './store'
 import { dayKey } from './utils'
 
@@ -25,9 +24,8 @@ export function seed(): State {
     tab: 'tab-1',
     docId: today,
     pageId: 'page-quiet-apps',
-    planId: 'plan-composer',
+    planId: '',
     workId: 'page-composer',
-    sessionId: '',
     askOpen: true,
     navOpen: true,
     navWidth: 304,
@@ -69,24 +67,11 @@ export function seed(): State {
       'page-composer': {
         id: 'page-composer',
         kind: 'page',
+        work: true,
         icon: '✏️',
         title: 'Composer',
         updated: now - 27e5,
         html: `<p>The composer has crept up on me. Before I change anything I want to know what I use, and look at how quieter apps do it.</p><div data-callout><p>The box should feel like paper, not a control panel.</p></div>`,
-      },
-      'plan-composer': {
-        id: 'plan-composer',
-        kind: 'plan',
-        parent: 'page-composer',
-        title: 'A calmer composer',
-        updated: now - 18e5,
-        html: `<p>The composer shows everything at once. I want to keep what I use and tuck the rest away.</p>${stepHtml(
-          'Find out what I use',
-          [
-            ['List every control in the composer', true],
-            ['Mark the ones I used this week', true],
-          ],
-        )}${stepHtml('Move the rest behind one button', [['Add the button', true], ['Move the options into a menu', true], ['Make the menu work from the keyboard'], ['Remember the last choice']])}${stepHtml('Make it work on a phone', [['Fit the menu on a small screen'], ['Make the buttons easy to tap']])}${goalHtml(['Three controls at rest, everything else one click away', 'It feels as quiet as the page around it'], ['b1', 'b3', 'b7'])}${stepHtml('Testing', [['Send a message using only the keyboard'], ['Open the menu on a phone'], ['Compare it with the reference pictures']], 'testing')}`,
       },
     },
     drawings: {},

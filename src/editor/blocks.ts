@@ -4,10 +4,7 @@ import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state
 import {
   ChevronRight,
   CodeXml,
-  FlaskConical,
-  Footprints,
   Images,
-  Target,
   Heading1,
   Heading2,
   Heading3,
@@ -25,7 +22,7 @@ import {
 import { PageIcon } from '@/components/icons'
 import { toast } from 'sonner'
 import { pickImage, readImage } from '@/lib/image'
-import { addStep, plainStep } from './step'
+import { plainStep } from './step'
 import { createPage, getState, openDoc } from '@/lib/store'
 
 export type Kind = {
@@ -35,7 +32,7 @@ export type Kind = {
   /** What you can type instead of opening the menu. */
   hint?: string
   words?: string
-  group: 'Basic blocks' | 'Plan' | 'Media and pages'
+  group: 'Basic blocks' | 'Media and pages'
   /** False for things that hold no text, so nothing can be turned into them. */
   turn: boolean
   apply: (editor: Editor) => unknown
@@ -205,33 +202,6 @@ export const KINDS: Kind[] = [
     group: 'Basic blocks',
     turn: false,
     apply: after((e) => e.commands.insertTable({ rows: 3, cols: 3, withHeaderRow: true })),
-  },
-  {
-    id: 'step',
-    label: 'Step',
-    Icon: Footprints,
-    words: 'plan progress stage phase',
-    group: 'Plan',
-    turn: true,
-    apply: (e) => addStep(e, 'step'),
-  },
-  {
-    id: 'goal',
-    label: 'End goal',
-    Icon: Target,
-    words: 'plan finish outcome',
-    group: 'Plan',
-    turn: false,
-    apply: (e) => addStep(e, 'goal'),
-  },
-  {
-    id: 'testing',
-    label: 'Testing',
-    Icon: FlaskConical,
-    words: 'plan check verify test',
-    group: 'Plan',
-    turn: false,
-    apply: (e) => addStep(e, 'testing'),
   },
   {
     id: 'pictures',

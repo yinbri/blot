@@ -7,7 +7,6 @@ import {
   Puzzle,
   Search,
   SquarePen,
-  Target,
   TriangleAlert,
   Undo2,
   WandSparkles,
@@ -20,19 +19,20 @@ import { Blot } from '@/components/blot/Blot'
 import type { Mood } from '@/components/blot/sprite'
 import { Composer, type Action } from '@/components/chat/Composer'
 import { MessageTools } from '@/components/chat/MessageTools'
+import { canUndraw, undraw } from '@/lib/drawing'
 import { DrawingIcon, TasksIcon } from '@/components/icons'
 import { SourceLink } from '@/components/SourceLink'
 import { Button } from '@/components/ui/button'
 import { askAbout, canDo, DOING, noteHere, putBack, saveFeedback, showQuote, stopNote, useNoteAgent, type What } from '@/lib/note-agent'
-import { Drew, Suggestions, RunCard } from '@/components/run/ChatRun'
-import { askLead, canTell, chatHere, giveFeedback, live, planOf, setLead, stepName, stopLead, useLead } from '@/lib/lead'
+import { noteJob, useAgents } from '@/lib/agents'
+import { accept, askBlot, chatHere, refuse, stopBlot, useChat } from '@/lib/chat'
 import { desktop } from '@/lib/desktop'
-import { FeedbackMenu } from '@/views/SessionsView'
-import { getRuns, noteJob, useRuns } from '@/lib/runs'
+import { openSide } from '@/lib/work'
+import { toast } from 'sonner'
 import { Tip } from '@/components/ui/tooltip'
 import { enter, leave, useStill } from '@/lib/motion'
 import { reply } from '@/lib/partner'
-import { addTask, getState, openDoc, patchIn, update, useStore, type Context, type Message } from '@/lib/store'
+import { addTask, getState, openDoc, patchIn, update, useStore, type Context, type Message, type Suggestion } from '@/lib/store'
 import { uid } from '@/lib/utils'
 
 /** Things worth asking right now, made from what's open. */
@@ -80,7 +80,6 @@ function useDrowsy(ms: number) {
 const ACTIONS: Record<What, { label: string; Icon: typeof Check }> = {
   tidy: { label: 'Clean up this note', Icon: WandSparkles },
   feedback: { label: 'Give me feedback', Icon: MessageCircleMore },
-  plan: { label: 'Make a plan from it', Icon: Target },
 }
 const POINTS = {
   question: { label: 'Question', Icon: CircleHelp },
@@ -131,16 +130,62 @@ function Points({ m }: { m: Message }) {
   )
 }
 
+/** What Blot drew. It's already in the drawing, so this is where you look at it or take it back. */
+function Drew({ m }: { m: Message }) {
+  const [gone, setGone] = useState(false)
+  const back = () => {
+    if (!undraw(m.id)) return void toast('You’ve drawn since, so it’s left as it is', { description: 'Undo inside the drawing works too.' })
+    setGone(true)
+    update((s) => ({ messages: patchIn(s.messages, m.id, { drew: 'Put back how it was' }) }))
+  }
+  return (
+    <div className="report" data-ink="purple">
+      <header>
+        <DrawingIcon /> <strong>{m.drew}</strong>
+      </header>
+      <div>
+        {m.work && (
+          <Button size="sm" variant="outline" onClick={() => openSide(m.work!, 'drawing')}>
+            See it
+          </Button>
+        )}
+        {!gone && canUndraw(m.id) && (
+          <Button size="sm" variant="ghost" onClick={back}>
+            Undo
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Something Blot would do, waiting for your yes. */
+function Suggested({ m, s }: { m: Message; s: Suggestion }) {
+  return (
+    <div className="report">
+      <strong>Search Mobbin for “{s.query}”</strong>
+      {s.state === 'open' ? (
+        <div>
+          <Button size="sm" onClick={() => accept(m, s)}>
+            Search
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => refuse(m, s)}>
+            Not now
+          </Button>
+        </div>
+      ) : (
+        <span className="row settled">
+          {s.state === 'done' ? <Check /> : <X />} {s.state === 'done' ? 'Searched' : 'Left out'}
+        </span>
+      )}
+    </div>
+  )
+}
+
 type BubbleProps = { m: Message; onKeep: () => void; last: boolean; busy: boolean; onEdit?: () => void; onAgain?: () => void }
 function Bubble({ m, onKeep, last, busy, onEdit, onAgain }: BubbleProps) {
   const patch = (state: 'added' | 'dismissed') =>
     update((s) => ({ messages: patchIn(s.messages, m.id, { proposal: { ...m.proposal!, state } }) }))
-  if (m.run)
-    return (
-      <li className="msg">
-        <RunCard id={m.run} last={last} />
-      </li>
-    )
   return (
     <motion.li
       className="msg"
@@ -161,7 +206,8 @@ function Bubble({ m, onKeep, last, busy, onEdit, onAgain }: BubbleProps) {
         <SourceLink key={s.docId + s.quote} source={s} />
       ))}
       {m.points && <Points m={m} />}
-      {m.suggest && <Suggestions m={m} />}
+      {/* A chat from before may hold suggestions about steps, which Blot no longer makes. */}
+      {m.suggest?.filter((s) => s.kind === 'mobbin').map((s) => <Suggested key={s.id} m={m} s={s} />)}
       {m.tidy && (
         <Button size="sm" variant="outline" className="mt-3" disabled={m.tidy.back} onClick={() => putBack(m.id)}>
           <Undo2 /> {m.tidy.back ? 'Your version is back' : 'Put my version back'}
@@ -207,25 +253,15 @@ const HEAD_INSIDE = !!desktop && desktop.platform !== 'darwin'
 export function AskPanel() {
   const all = useStore((s) => s.messages)
   const chat = useStore(chatHere)
-  const messages = useMemo(() => all.filter((m) => (m.work ?? '') === chat), [all, chat])
+  // Cards left by sessions, from when Blot ran them, have nothing to show.
+  const messages = useMemo(() => all.filter((m) => (m.work ?? '') === chat && !m.run), [all, chat])
   const name = useStore((s) => s.docs[chat]?.title || 'Untitled')
-  /** A piece of work has a lead to talk to. Loose notes only have a search. */
-  const lead = !!desktop && !!chat
+  /** A piece of work has Blot to talk to. Loose notes only have a search. */
+  const real = !!desktop && !!chat
   const starters = useStarters()
-  const planned = useStore(() => lead && !!planOf(chat))
-  const leads = [
-    { text: planned ? 'Where are we, and what’s next?' : 'What should I settle before planning this?', Icon: Target, tone: 'plan' },
-    ...(planned ? [{ text: 'Does the plan still match my note?', Icon: CircleHelp, tone: undefined }] : []),
-  ]
-  const thinking = useLead((n) => n.thinking)
-  const doing = useLead((n) => n.doing)
-  const to = useLead((n) => n.to)
-  /** The newest card grows as its session reports, so the chat follows it. */
-  const latest = useRuns((s) => {
-    const r = s.runs.find((x) => x.id === messages.at(-1)?.run)
-    return r ? `${r.status} ${r.did?.length} ${r.stages.prove?.note}` : ''
-  })
-  const session = useRuns((s) => s.runs.find((r) => r.id === to && canTell(r)))
+  const asks = [{ text: 'Where does this stand, and what’s still open?', Icon: CircleHelp, tone: undefined }]
+  const thinking = useChat((n) => n.thinking)
+  const doing = useChat((n) => n.doing)
   const context = useStore((s) => s.context)
   /** The message being changed. Sending replaces it and what came after. */
   const [editing, setEditing] = useState<string | null>(null)
@@ -233,7 +269,7 @@ export function AskPanel() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => setSlot(document.getElementById('chat-head')), [])
   const note = useStore(noteHere)
-  const agents = useRuns((s) => s.agents)
+  const agents = useAgents((s) => s.agents)
   const picked = useNoteAgent((n) => n.job)
   const working = useNoteAgent((n) => n.working)
   const actions = canDo(note)
@@ -249,7 +285,7 @@ export function AskPanel() {
   const input = useRef<HTMLTextAreaElement>(null)
   const shown: Mood = working || thinking !== null ? 'thinking' : mood === 'idle' && drowsy ? 'asleep' : mood
   const started = messages.length > 0
-  const busy = mood === 'thinking' || mood === 'writing' || (thinking !== null && !session)
+  const busy = mood === 'thinking' || mood === 'writing' || thinking !== null
 
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms))
   useEffect(
@@ -261,36 +297,27 @@ export function AskPanel() {
   )
   useEffect(() => {
     void thread.current?.scrollTo({ top: thread.current.scrollHeight, behavior: still ? 'auto' : 'smooth' })
-  }, [messages, mood, still, working, thinking, to, latest])
+  }, [messages, mood, still, working, thinking])
   useEffect(() => {
-    if (context.length || to) input.current?.focus()
-  }, [context.length, to])
-  // Moving to other work shouldn't leave you writing to a session you can't see.
-  useEffect(() => {
-    setLead({ to: null })
-    setEditing(null)
-  }, [chat])
+    if (context.length) input.current?.focus()
+  }, [context.length])
+  useEffect(() => setEditing(null), [chat])
 
-  /** Takes a message and everything after it out of the chat. Sessions stay, because they still exist. */
+  /** Takes a message and everything after it out of the chat. */
   const dropFrom = (id: string) =>
     update((s) => {
       const from = s.messages.findIndex((m) => m.id === id)
-      return from < 0 ? {} : { messages: s.messages.filter((m, i) => i < from || (m.work ?? '') !== chat || !!m.run) }
+      return from < 0 ? {} : { messages: s.messages.filter((m, i) => i < from || (m.work ?? '') !== chat) }
     })
   const send = (raw: string, about: Context[] = getState().context) => {
     const message = raw.trim()
     if (!message || busy) return
-    if (editing && !session) dropFrom(editing)
+    if (editing) dropFrom(editing)
     setEditing(null)
-    if (session) {
-      setText('')
-      void giveFeedback(session, message).then((sent) => (sent ? setLead({ to: null }) : setText(message)))
-      return
-    }
-    if (lead) {
+    if (real) {
       setText('')
       update({ context: [] })
-      return void askLead(message, about)
+      return void askBlot(message, about)
     }
     update((s) => ({ messages: [...s.messages, { id: uid(), from: 'me', text: message, context: about }], context: [] }))
     setText('')
@@ -340,16 +367,12 @@ export function AskPanel() {
     finish.current = null
     setMood('idle')
     setEditing(null)
-    if (thinking === chat) stopLead()
-    // Sessions still going keep their place in the chat.
-    update((s) => ({
-      messages: s.messages.filter((m) => (m.work ?? '') !== chat || getRuns().runs.some((r) => r.id === m.run && live(r))),
-      context: [],
-    }))
+    if (thinking === chat) stopBlot()
+    update((s) => ({ messages: s.messages.filter((m) => (m.work ?? '') !== chat), context: [] }))
   }
 
   const tools: Action[] = [
-    ...(lead
+    ...(real
       ? [{ label: 'Draw how it fits together', Icon: DrawingIcon, off: busy, run: () => send('Draw how this fits together.') }]
       : []),
     ...actions.map((what) => ({
@@ -359,12 +382,12 @@ export function AskPanel() {
       run: () => void askAbout(what, note!.id),
     })),
   ]
-  const lastAnswer = messages.findLast((m) => m.from === 'blot' && !m.run)?.id
+  const lastAnswer = messages.findLast((m) => m.from === 'blot')?.id
 
   const head = (
     <>
       <Blot mood={shown} size={24} watch />
-      <strong>{lead ? name : 'Blot'}</strong>
+      <strong>{real ? name : 'Blot'}</strong>
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={shown + (doing ?? '')}
@@ -377,9 +400,7 @@ export function AskPanel() {
             ? DOING[working.what]
             : thinking !== null
               ? (doing ?? 'Thinking')
-              : lead && shown === 'idle'
-                ? 'Led by Blot'
-                : LABEL[shown]}
+              : LABEL[shown]}
         </motion.span>
       </AnimatePresence>
       {started && (
@@ -404,13 +425,13 @@ export function AskPanel() {
               return (
                 <li key={what}>
                   <button className="press" onClick={() => void askAbout(what, note!.id)}>
-                    <Icon data-tone={what === 'plan' ? 'plan' : undefined} /> <span>{label}</span>
+                    <Icon /> <span>{label}</span>
                   </button>
                 </li>
               )
             })}
             {actions.length > 0 && <hr />}
-            {(lead ? leads : starters).map(({ text: s, Icon, tone }) => (
+            {(real ? asks : starters).map(({ text: s, Icon, tone }) => (
               <li key={s}>
                 <button className="press" title={s} onClick={() => send(s)}>
                   <Icon data-tone={tone} /> <span>{s}</span>
@@ -446,7 +467,7 @@ export function AskPanel() {
             {thinking !== null && thinking === chat && (
               <li className="msg working">
                 <span className="shimmer">{doing ?? 'Thinking'}</span>
-                <Button size="sm" variant="ghost" onClick={stopLead}>
+                <Button size="sm" variant="ghost" onClick={stopBlot}>
                   Stop
                 </Button>
               </li>
@@ -466,33 +487,13 @@ export function AskPanel() {
         onText={setText}
         onSend={() => send(text)}
         busy={busy}
-        files={lead && !session}
+        files={real}
         work={chat}
-        actions={session ? [] : tools}
-        job={actions.length > 0 || lead ? job : null}
-        placeholder={
-          session
-            ? session.asking?.kind === 'question'
-              ? 'Your answer'
-              : 'What should change?'
-            : context.length
-              ? 'Ask about this'
-              : lead
-                ? 'Ask, decide or say what’s next'
-                : 'Search your notes'
-        }
+        actions={tools}
+        job={actions.length > 0 || real ? job : null}
+        placeholder={context.length ? 'Ask about this' : real ? 'Ask about this work' : 'Search your notes'}
         tray={
-          session ? (
-            <div className="tray">
-              <span className="chip">
-                <span>To {stepName(session)}</span>
-                <button type="button" aria-label="Talk to Blot instead" onClick={() => setLead({ to: null })}>
-                  <X />
-                </button>
-              </span>
-              {session.asking?.kind !== 'question' && <FeedbackMenu />}
-            </div>
-          ) : editing ? (
+          editing ? (
             <div className="tray">
               <span className="chip">
                 <span>Sending this replaces what came after</span>

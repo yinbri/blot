@@ -1,10 +1,7 @@
 import { X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Diff, readDiff } from '@/components/run/Diff'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { desktop } from '@/lib/desktop'
-import { attempt, type Run } from '@/lib/runs'
 
 export function Sheet({
   open,
@@ -41,61 +38,5 @@ export function Sheet({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  )
-}
-
-/** Saved beside your notes as rules.md, and read by every agent before it starts. */
-export function RulesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const [text, setText] = useState<string | null>(null)
-  useEffect(() => {
-    if (open) void attempt('Your rules couldn’t be opened', () => desktop!.rules()).then((t) => setText(t ?? null))
-    else setText(null)
-  }, [open])
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title="House rules"
-      about="Every agent reads these before each step. One rule on each line."
-    >
-      <textarea
-        aria-label="House rules"
-        rows={8}
-        disabled={text === null}
-        value={text ?? ''}
-        placeholder="Use the components we already have."
-        onChange={(e) => setText(e.target.value)}
-      />
-      <footer>
-        <Button
-          size="sm"
-          disabled={text === null}
-          onClick={() =>
-            void attempt('Your rules weren’t saved', () => desktop!.rules(text!)).then(
-              (saved) => saved !== undefined && onOpenChange(false),
-            )
-          }
-        >
-          Save rules
-        </Button>
-      </footer>
-    </Sheet>
-  )
-}
-
-export function ChangesDialog({ run, open, onOpenChange }: { run: Run; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const [diff, setDiff] = useState('')
-  useEffect(() => {
-    if (open)
-      void attempt('The changes couldn’t be shown', () => desktop!.run('diff', run.id)).then((d) =>
-        d === undefined ? onOpenChange(false) : setDiff(d),
-      )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, run.id])
-  const files = readDiff(diff)
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Changes" about={run.title} wide>
-      {diff && !files.length ? <p>Nothing was changed.</p> : <Diff files={files} />}
-    </Sheet>
   )
 }

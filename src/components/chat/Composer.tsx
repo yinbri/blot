@@ -1,18 +1,18 @@
-import { ArrowUp, FileText, FolderCode, GitBranch, Mic, Paperclip, Plus, X, type LucideIcon } from 'lucide-react'
+import { ArrowUp, CodeXml, FileText, FolderCode, GitBranch, Mic, Paperclip, Plus, SquareTerminal, X, type LucideIcon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { pictureOf, titleOf } from '@/board/find'
-import { BoardIcon } from '@/components/icons'
+import { Brand, hasBrand } from '@/components/Brand'
+import { BoardIcon, FolderIcon } from '@/components/icons'
 import { FolderItems } from '@/components/run/FolderMenu'
 import { JobMenu } from '@/components/run/menus'
-import { OpenerIcon } from '@/components/run/RunPanel'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
+import { attempt, NOTE_AGENTS, pickCode, refreshCode, useAgents, type Job } from '@/lib/agents'
 import { attach, pickFiles } from '@/lib/attach'
 import { desktop } from '@/lib/desktop'
 import { leave, swap } from '@/lib/motion'
 import { pickNoteJob } from '@/lib/note-agent'
-import { attempt, NOTE_AGENTS, pickCode, refreshCode, useRuns, type Job } from '@/lib/runs'
 import { addContext, update, useStore } from '@/lib/store'
 
 export type Action = { label: string; Icon: LucideIcon; off?: boolean; run: () => void }
@@ -66,8 +66,8 @@ function talk(input: HTMLTextAreaElement | null) {
 
 /** The code this chat is about. The branch is read again whenever you come back to the window. */
 export function CodePill() {
-  const code = useRuns((s) => s.code)
-  const openers = useRuns((s) => s.openers)
+  const code = useAgents((s) => s.code)
+  const openers = useAgents((s) => s.openers)
   useEffect(() => {
     refreshCode()
     addEventListener('focus', refreshCode)
@@ -99,6 +99,9 @@ export function CodePill() {
     </Menu>
   )
 }
+const OpenerIcon = ({ id }: { id: string }) =>
+  id === 'files' ? <FolderIcon /> : id === 'terminal' ? <SquareTerminal /> : hasBrand(id) ? <Brand id={id} /> : <CodeXml />
+
 /** Which code this is about, then the apps that can open it. */
 export const CodeItems = ({ openers }: { openers: { id: string; name: string }[] }) => (
   <>
@@ -120,7 +123,7 @@ type Props = {
   onSend: () => void
   placeholder: string
   busy: boolean
-  /** What it's going to, such as a session, instead of the usual things attached. */
+  /** Shown in place of the usual things attached. */
   tray?: ReactNode
   /** Pictures and files only make sense when an agent will read them. */
   files: boolean

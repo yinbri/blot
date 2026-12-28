@@ -27,7 +27,7 @@ export const DrawingIcon = createLucideIcon('drawing', [
   ['rect', { x: 3.5, y: 3.5, width: 9, height: 8, rx: 3, key: 'a' }],
   ['path', { d: 'M8 11.5c0 5 1.5 8.8 4.4 8.8 3 0 2.6-4.8 5.1-4.8 1.7 0 2 2 3 2', key: 'b' }],
 ])
-/** A tray with things in it: the note, board and plan for one job. */
+/** A tray with things in it: the note, board and drawing for one job. */
 export const WorkIcon = createLucideIcon('work', [
   ['rect', { x: 3, y: 8.5, width: 18, height: 12, rx: 4.5, key: 'a' }],
   ['path', { d: 'M6 5.6h12M8.8 13.2a3.3 3.3 0 0 0 6.4 0', key: 'b' }],

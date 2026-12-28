@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { desktop, type LinkInfo } from './desktop'
 import { readPicture } from './image'
-import { why } from './runs'
+import { why } from './agents'
 import { getState, patchDoc, patchIn, update } from './store'
 import { safeUrl } from './utils'
 

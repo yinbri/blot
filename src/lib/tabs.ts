@@ -16,7 +16,6 @@ const noted = (view: State['view']): view is Noted => view in kindOf
 export function placeOf(s: State): Place {
   if (s.view === 'board') return { view: s.view, id: s.boardFolder }
   if (ofWork(s.view)) return { view: s.view, id: s.workId }
-  if (s.view === 'session') return { view: s.view, id: s.sessionId }
   if (noted(s.view)) return { view: s.view, id: s[PLACE[kindOf[s.view]][1]] }
   return { view: s.view, id: '' }
 }
@@ -35,11 +34,9 @@ export function toPlace(s: State, { view, id }: Place): Partial<State> {
       ? { boardFolder: id }
       : ofWork(view)
         ? { workId: id }
-        : view === 'session'
-          ? { sessionId: id }
-          : noted(view)
-            ? { [PLACE[kindOf[view]][1]]: id }
-            : {}
+        : noted(view)
+          ? { [PLACE[kindOf[view]][1]]: id }
+          : {}
   return { ...open, view, split: s.split === view ? null : s.split }
 }
 

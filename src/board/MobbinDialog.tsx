@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { desktop, type Screen } from '@/lib/desktop'
 import { pictureFrom } from '@/lib/links'
 import { closeMobbin, useMobbin } from '@/lib/mobbin'
-import { why } from '@/lib/runs'
+import { why } from '@/lib/agents'
 import { addToBoard } from '@/lib/store'
 
 const KINDS = [

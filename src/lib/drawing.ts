@@ -112,7 +112,7 @@ const print = (d?: Drawing) =>
     .map((e) => `${e.id} ${Math.round(e.x)} ${Math.round(e.y)} ${Math.round(e.width)} ${e.strokeColor} ${e.text ?? ''}`)
     .sort()
     .join('|')
-/** As they were before the lead drew, for as long as the app is open. */
+/** As they were before Blot drew, for as long as the app is open. */
 const undo = new Map<string, { work: string; before: Drawing | undefined; after: string }>()
 export const canUndraw = (message: string) => undo.has(message)
 

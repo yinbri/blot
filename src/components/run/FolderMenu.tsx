@@ -1,10 +1,10 @@
 import { Check, ChevronDown, Folder, FolderOpen } from 'lucide-react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
-import { chooseCode, pickCode, useRuns } from '@/lib/runs'
+import { chooseCode, pickCode, useAgents } from '@/lib/agents'
 
 /** The folders used lately, with the one in use ticked, then the file picker. The same in every menu that picks code. */
 export function FolderItems() {
-  const code = useRuns((s) => s.code)
+  const code = useAgents((s) => s.code)
   const recent = (code?.recent ?? []).filter((r) => r.here)
   return (
     <>
@@ -25,7 +25,7 @@ export function FolderItems() {
 
 /** The code folder, by name. Pressing it lists the folders used lately; only "Open a folder" opens the file picker. */
 export function FolderMenu({ className, plain }: { className?: string; plain?: boolean }) {
-  const code = useRuns((s) => s.code)
+  const code = useAgents((s) => s.code)
   return (
     <Menu>
       <MenuTrigger className={className} title={code?.here ? code.dir : 'Pick the folder with your code'}>

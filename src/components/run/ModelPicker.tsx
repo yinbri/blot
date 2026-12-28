@@ -3,7 +3,7 @@ import { Popover } from 'radix-ui'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { Brand } from '@/components/Brand'
-import { EFFORTS, effortName, findAgents, modelName, useRuns, type Agent, type Job } from '@/lib/runs'
+import { EFFORTS, effortName, findAgents, modelName, useAgents, type Agent, type Job } from '@/lib/agents'
 
 /*
  * Which model does a job, and how hard it thinks. The layout is T3 Code's model picker (apps/web/src/components/chat:
@@ -249,7 +249,7 @@ export function JobMenu({
   align?: 'start' | 'end'
   onChange: (j: Job) => void
 }) {
-  const every = useRuns((s) => s.agents)
+  const every = useAgents((s) => s.agents)
   const agents = only && every ? every.filter((a) => only.includes(a.id)) : every
   const [open, setOpen] = useState(false)
   return (

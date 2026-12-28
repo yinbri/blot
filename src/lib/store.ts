@@ -9,9 +9,10 @@ import { branches, isWork, parentOf, plansOf, unfold, workOf } from './tree'
 import { dayKey, uid } from './utils'
 
 /** 'board' is Inspiration, everything you've kept. 'refs' is the board of one piece of work. */
-export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'session'
+export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'tasks'
+const VIEWS: readonly string[] = ['today', 'pages', 'plans', 'board', 'refs', 'drawing', 'tasks'] satisfies View[]
 /** Views of the piece of work opened last, which have no page of their own. */
-export const ofWork = (v: View) => v === 'refs' || v === 'drawing' || v === 'sessions'
+export const ofWork = (v: View) => v === 'refs' || v === 'drawing'
 export type Status = 'idea' | 'next' | 'doing' | 'done'
 export type Source = { docId: string; traceId: string; quote: string }
 export type Doc = {
@@ -27,7 +28,7 @@ export type Doc = {
   parent?: string
   /** An emoji. */
   icon?: string
-  /** A piece of work, with its own board, plan and sessions. Unset, a page with a plan in it counts as one. */
+  /** A piece of work, with its own board and drawing. Unset, a page with a plan in it counts as one. */
   work?: boolean
   finished?: boolean
   /** On hold, or dropped. Finished and active are told from `finished`. */
@@ -90,21 +91,8 @@ export type Context = {
   /** A picture added from your computer. */ src?: string
   /** The words of a file. */ text?: string
 }
-export type Suggestion = { id: string; state: 'open' | 'done' | 'no' } & (
-  | { kind: 'start'; plan: string; step: string }
-  | { kind: 'mobbin'; query: string; platform: 'web' | 'ios' }
-  | { kind: 'tell'; run: string; title: string; text: string }
-  | {
-      kind: 'plan'
-      plan: string
-      edit: 'add' | 'change' | 'remove'
-      /** The step it's about, or the one a new step follows. */ step: string
-      name: string
-      title: string
-      checks: string[]
-      why: string
-    }
-)
+/** Something Blot suggests. Nothing happens until you say so. */
+export type Suggestion = { id: string; state: 'open' | 'done' | 'no'; kind: 'mobbin'; query: string; platform: 'web' | 'ios' }
 export type Message = {
   id: string
   from: 'me' | 'blot'
@@ -122,16 +110,13 @@ export type Message = {
   }
   /** The piece of work whose chat it's in. Everything else shares one. */
   work?: string
-  /** A session's card, which always shows how it's going now. */
+  /** Left by a session, from when Blot ran them. Not shown. */
   run?: string
-  /** Things the lead suggests. Nothing happens until you say so. */
   suggest?: Suggestion[]
-  /** The page this made. */
-  made?: string
   /** What it changed in the drawing, in words. */
   drew?: string
   /** What a button asked for, so it can be asked again. */
-  act?: { what: 'tidy' | 'feedback' | 'plan'; docId: string }
+  act?: { what: 'tidy' | 'feedback'; docId: string }
   failed?: boolean
 }
 /** Somewhere the main pane can be: a view, and the note, work or folder open in it. */
@@ -147,10 +132,8 @@ export type State = {
   docId: string
   pageId: string
   planId: string
-  /** The piece of work opened last. Its board and sessions can stay open beside something else. */
+  /** The piece of work opened last. Its board can stay open beside something else. */
   workId: string
-  /** The session open on its own page: one started without a plan, or '' for a new one. */
-  sessionId: string
   docs: Record<string, Doc>
   board: BoardItem[]
   folders: Folder[]
@@ -196,8 +179,9 @@ function openToday(s: State): State {
       : (Object.values(docs)
           .filter((d) => d.kind === kind)
           .sort((a, b) => b.updated - a.updated)[0]?.id ?? '')
-  // Saved before tabs existed, or saved oddly: one tab, on today.
-  const tabs = Array.isArray(s.tabs) && s.tabs.length ? s.tabs : [{ id: 'tab-1', place: { view: 'today' as const, id } }]
+  // Saved before tabs existed, or saved oddly: one tab, on today. A tab on a page the app no longer has is dropped.
+  const saved = Array.isArray(s.tabs) ? s.tabs.filter((t) => VIEWS.includes(t?.place?.view)) : []
+  const tabs = saved.length ? saved : [{ id: 'tab-1', place: { view: 'today' as const, id } }]
   return {
     ...s,
     docs,
@@ -207,7 +191,6 @@ function openToday(s: State): State {
     pageId: open('page', s.pageId),
     planId: open('plan', s.planId),
     workId: isWork(docs, s.workId) ? s.workId : '',
-    sessionId: typeof s.sessionId === 'string' ? s.sessionId : '',
     view: 'today',
     split: null,
     context: [],
@@ -446,7 +429,7 @@ export function deletePage(id: string) {
     })
     if (up && state.view === view) openDoc(up)
   }
-  // Its board and sessions have nothing left to belong to.
+  // Its board has nothing left to belong to.
   if (work === id)
     update((s) => ({ workId: '', view: ofWork(s.view) ? 'today' : s.view, split: s.split && ofWork(s.split) ? null : s.split }))
   toast(gone.kind === 'plan' ? 'Plan deleted' : 'Page deleted', {

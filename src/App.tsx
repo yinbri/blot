@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 import { Toaster } from 'sonner'
 import { MobbinDialog } from '@/board/MobbinDialog'
 import { Appearance } from '@/components/Appearance'
-import { SidePanel } from '@/components/session/Panes'
+import { AskPanel } from '@/components/AskPanel'
 import { Blot } from '@/components/blot/Blot'
 import { CommandMenu } from '@/components/CommandMenu'
 import { IconPicker } from '@/components/IconPicker'
@@ -25,8 +25,6 @@ import { getState, newPage, update, useStore, type View } from '@/lib/store'
 import { BoardView, WorkBoard } from '@/views/BoardView'
 import { DocView } from '@/views/DocView'
 import { DrawingView } from '@/views/DrawingView'
-import { SessionsView } from '@/views/SessionsView'
-import { SessionView } from '@/views/SessionView'
 import { TasksView } from '@/views/TasksView'
 
 // The rail of spaces is part of it.
@@ -41,8 +39,6 @@ const Pane = memo(function Pane({ view, beside }: { view: View; beside?: boolean
   if (view === 'board') return <BoardView />
   if (view === 'refs') return <WorkBoard beside={beside} />
   if (view === 'drawing') return <DrawingView />
-  if (view === 'sessions') return <SessionsView />
-  if (view === 'session') return <SessionView beside={beside} />
   return <TasksView />
 })
 
@@ -235,7 +231,7 @@ export function App() {
                     }}
                   />
                 )}
-                <SidePanel />
+                <AskPanel />
               </motion.aside>
             )}
           </AnimatePresence>

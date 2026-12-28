@@ -2,7 +2,7 @@ import { ClipboardPaste, Copy, PencilLine, RefreshCw, type LucideIcon } from 'lu
 import { toast } from 'sonner'
 import { noteHere } from '@/lib/note-agent'
 import { getState, openDoc, update, useStore, type Message } from '@/lib/store'
-import { chatHere } from '@/lib/lead'
+import { chatHere } from '@/lib/chat'
 
 /** Everything a message says, points included. */
 const wordsOf = (m: Message) => [m.text, ...(m.points?.list.map((p) => `- ${p.text}`) ?? [])].filter(Boolean).join('\n')

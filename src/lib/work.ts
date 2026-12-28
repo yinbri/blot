@@ -1,11 +1,10 @@
 import { toast } from 'sonner'
 import { addWhere, createPage, getState, ofWork, openDoc, patchDoc, patchIn, update, type Doc, type State, type View } from './store'
 import { branches, isWork, plansOf, workOf } from './tree'
-import { newPlanInside } from './plan'
 
 /** The sides of a piece of work. */
-export type Side = 'note' | 'refs' | 'drawing' | 'plan' | 'sessions'
-const VIEW: Record<Side, View> = { note: 'pages', refs: 'refs', drawing: 'drawing', plan: 'plans', sessions: 'sessions' }
+export type Side = 'note' | 'refs' | 'drawing'
+const VIEW: Record<Side, View> = { note: 'pages', refs: 'refs', drawing: 'drawing' }
 
 /** Which piece of work the main pane is showing, and which side of it. */
 export function workHere(s: State): { id: string; side: Side } | null {
@@ -20,7 +19,8 @@ export function workHere(s: State): { id: string; side: Side } | null {
           ? s.workId
           : ''
   if (!isWork(s.docs, id)) return null
-  return { id, side: s.view === 'pages' ? 'note' : s.view === 'plans' ? 'plan' : (s.view as Side) }
+  // A plan from before is one of its pages.
+  return { id, side: s.view === 'refs' || s.view === 'drawing' ? s.view : 'note' }
 }
 
 /** The open note and plan for a piece of work, keeping the ones already open if they're part of it. */
@@ -46,7 +46,7 @@ export function newWork() {
   setTimeout(() => document.querySelector<HTMLTextAreaElement>('.pane:first-child .note-title')?.focus(), 120)
 }
 
-/** Gives a page, or a plan that was on its own, its own board, plan and sessions. */
+/** Gives a page, or a plan that was on its own, its own board and drawing. */
 export function makeWork(id: string) {
   const { docs } = getState()
   const doc = docs[id]
@@ -108,10 +108,6 @@ export function setStanding(id: string, to: Standing) {
   toast(`${doc.title || 'Untitled'} ${SAID[to]}`, { action: { label: 'Undo', onClick: () => patchDoc(id, before) } })
 }
 export const finishWork = (id: string, finished: boolean) => setStanding(id, finished ? 'done' : 'active')
-
-export function planFor(id: string) {
-  newPlanInside(id, getState().docs[id]?.title)
-}
 
 /* ---- What's on its board ---- */
 

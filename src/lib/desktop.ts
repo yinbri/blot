@@ -1,5 +1,5 @@
 import type { Doc, State } from './store'
-import type { Agent, Code, Job, QuickAsk, Role, Run, RunAsk } from './runs'
+import type { Agent, Code, Job } from './agents'
 
 import type { Draw } from './drawing'
 import type { Tidied } from './tidy'
@@ -42,33 +42,12 @@ type Desktop = {
   agents: () => Promise<Agent[]>
   /** The code folder: as it is, after asking for one (true), or one used before (its path). */
   code: (pick?: boolean | string) => Promise<Code>
-  branches: () => Promise<string[]>
   openers: () => Promise<{ id: string; name: string }[]>
   /** The commands that let your own Claude Code or Codex read this project's notes. You run them, not Blot. */
   connect: () => Promise<{ name: string; claude: string; codex: string }>
   /** Opens the code folder itself in one of `openers`. */
   openCode: (id: string) => Promise<void>
   dictate: () => Promise<void>
-  rules: (next?: string) => Promise<string>
-  runs: () => Promise<Run[]>
-  run: {
-    (action: 'start', id: null, ask: RunAsk | QuickAsk): Promise<Run>
-    (action: 'answer', id: string, more: { value: 'continue' | 'enough' | 'stop'; job?: Job; role?: Role }): Promise<void>
-    (action: 'tell', id: string, text: string): Promise<void>
-    /** Another model of the session's own agent, from its next turn. */
-    (action: 'model', id: string, job: Job): Promise<void>
-    (action: 'diff', id: string): Promise<string>
-    (action: 'tree', id: string): Promise<string[]>
-    (action: 'file', id: string, path: string): Promise<{ text: string; binary?: boolean; cut?: boolean }>
-    /** Merging one of several attempts removes the others, so that has to be said. */
-    (action: 'merge', id: string, sure?: boolean): Promise<void>
-    /** `hand` opens a terminal in the session's folder with its conversation picked up in the agent's own program. */
-    (action: 'discard' | 'undo' | 'push' | 'pull-news' | 'bring' | 'hand', id: string): Promise<void>
-    (action: 'shot', id: string, n: number): Promise<Uint8Array | null>
-    (action: 'draft', id: string, job: Job): Promise<void>
-    (action: 'open-pull', id: string, words: { title: string; body: string }): Promise<void>
-    (action: 'open', id: string, where: string): Promise<void>
-  }
   /** A link's title, words and picture. Pages open in a window of their own that isn't signed in to anything. */
   link: (url: string, more?: { phone?: boolean }) => Promise<LinkInfo>
   mobbin: {
@@ -83,22 +62,9 @@ type Desktop = {
       ask: NoteAsk & { what: 'feedback' },
     ): Promise<{ summary: string; items: { kind: 'question' | 'gap' | 'risk' | 'idea'; text: string; quote: string }[] }>
     (
-      action: 'ask',
-      ask: NoteAsk & { what: 'plan' },
-    ): Promise<{
-      title: string
-      summary: string
-      steps: { title: string; checks: string[] }[]
-      goal: string[]
-      testing: string[]
-      questions: string[]
-    }>
-    (
       action: 'lead',
       ask: NoteAsk & {
         what: 'lead'
-        plan: string
-        sessions: string
         kept: string
         chat: string
         message: string
@@ -108,9 +74,6 @@ type Desktop = {
       },
     ): Promise<{
       reply: string
-      start: number
-      tell: { step: number; message: string }[]
-      changes: { kind: 'add' | 'change' | 'remove'; step: number; title: string; checks: string[]; why: string }[]
       keep: string[]
       find: { query: string; platform: 'web' | 'ios' }
       draw: Draw
@@ -119,8 +82,6 @@ type Desktop = {
     (action: 'lead', ask: NoteAsk & { what: 'draw'; message: string; drawing: string; pictures: string[] }): Promise<Draw>
     (action: 'stop' | 'stop-lead'): Promise<void>
   }
-  /** A run with only the part of its log that's new, and where in the log that part starts. */
-  onRun: (fn: (run: Run, from?: number) => void) => void
   onMenu: (fn: (action: ProjectAction) => void) => void
   /** What your own agent, working outside Blot, was seen doing or asks to change. */
   onOutside: (

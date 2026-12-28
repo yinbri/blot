@@ -4,12 +4,11 @@ import { pictureOf, titleOf } from '@/board/find'
 import { Brand, siteBrand } from '@/components/Brand'
 import { CodeItems } from '@/components/chat/Composer'
 import { DocIcon, DrawingIcon } from '@/components/icons'
-import { RUN_STATE } from '@/components/run/ChatRun'
 import { Menu, MenuContent, MenuTrigger } from '@/components/ui/menu'
 import { desktop } from '@/lib/desktop'
-import { openSession, setLead, stepName, useLead } from '@/lib/lead'
+import { pickCode, refreshCode, useAgents } from '@/lib/agents'
+import { setChat, useChat } from '@/lib/chat'
 import { progressOf } from '@/lib/plan'
-import { pickCode, refreshCode, useRuns } from '@/lib/runs'
 import { openDoc, update, useStore } from '@/lib/store'
 import { branches, plansOf } from '@/lib/tree'
 import { openSide } from '@/lib/work'
@@ -62,8 +61,8 @@ const Row = ({
 )
 
 function CodeCard() {
-  const code = useRuns((s) => s.code)
-  const openers = useRuns((s) => s.openers)
+  const code = useAgents((s) => s.code)
+  const openers = useAgents((s) => s.openers)
   useEffect(refreshCode, [])
   if (!code?.here)
     return (
@@ -92,19 +91,15 @@ function CodeCard() {
   )
 }
 
-/** What belongs to a piece of work, at a glance: its code, changes, pages and references. */
+/** What belongs to a piece of work, at a glance: its code, pages and references. */
 export function Summary({ id }: { id: string }) {
-  const cards = useLead((n) => n.cards)
+  const cards = useChat((n) => n.cards)
   /** A drawing needs the width more than these do. */
   const split = useStore((s) => !!s.split || s.view === 'drawing')
   const docs = useStore((s) => s.docs)
   const board = useStore((s) => s.board)
   const drawn = useStore((s) => !!s.drawings[id]?.elements.length)
   const plans = plansOf(docs, id)
-  const all = useRuns((s) => s.runs)
-  const runs = all
-    .filter((r) => r.status !== 'discarded' && plans.some((p) => p.id === r.plan) && (r.files.length || r.pull))
-    .sort((a, b) => b.started - a.started)
   const kept = board.filter((b) => b.on?.includes(id)).sort((a, b) => (b.added ?? 0) - (a.added ?? 0))
   const pictures = kept.filter((b) => pictureOf(b)).slice(0, 4)
   const links = kept.flatMap((b) => (b.type === 'link' ? [b] : []))
@@ -150,34 +145,11 @@ export function Summary({ id }: { id: string }) {
         className="side-tool side-close"
         aria-label="Hide these cards"
         title="Hide these cards"
-        onClick={() => setLead({ cards: 'closed' })}
+        onClick={() => setChat({ cards: 'closed' })}
       >
         <X />
       </button>
       {desktop && <CodeCard />}
-      {runs.length > 0 && (
-        <Card title="Changes">
-          <Few list={runs} most={4}>
-            {(r) => {
-              const [Icon] = RUN_STATE[r.status]
-              const sum = (k: 'added' | 'removed') => r.files.reduce((n, f) => n + f[k], 0)
-              return (
-                <Row
-                  key={r.id}
-                  icon={r.pull?.url ? <Brand id="github" /> : <Icon className={r.status === 'running' ? 'is-turning' : undefined} />}
-                  name={stepName(r)}
-                  value={
-                    <>
-                      <b data-ink="green">+{sum('added')}</b> <b data-ink="red">−{sum('removed')}</b>
-                    </>
-                  }
-                  onClick={() => openSession(r)}
-                />
-              )
-            }}
-          </Few>
-        </Card>
-      )}
       {made.length > 0 && (
         <Card title="In this work">
           <Few list={made} most={5}>

@@ -1,4 +1,4 @@
-import type { Doc, PersonaId, Said, State, Verdict } from './store'
+import type { Doc, State } from './store'
 import type { Agent, Code, Job, QuickAsk, Role, Run, RunAsk } from './runs'
 
 import type { Draw } from './drawing'
@@ -14,10 +14,7 @@ export type LinkInfo = {
 }
 export type Screen = { id: string; app: string; url: string; image: string; small: string }
 type NoteAsk = { job: Job; title: string; text: string; board?: string; again?: boolean }
-type Heard = { position: string; text: string }
-/** `turn` is whose question this is, so that turn can be stopped without stopping another council's. */
-type CouncilAsk = { turn: string; job: Job; question: string; earlier?: string; decided?: string; about?: string }
-type Lists = Pick<State, 'board' | 'folders' | 'drawings' | 'tasks' | 'decisions' | 'messages' | 'councils'>
+type Lists = Pick<State, 'board' | 'folders' | 'drawings' | 'tasks' | 'decisions' | 'messages'>
 export type Content = Lists & { docs: Record<string, Doc> }
 export type Changes = Partial<Lists> & { docs: Doc[]; gone: string[]; view: Partial<State> }
 export type ProjectAction = 'open' | 'import' | 'show' | 'switch'
@@ -121,19 +118,6 @@ type Desktop = {
     /** A second look at what it drew, with a picture of how it came out. */
     (action: 'lead', ask: NoteAsk & { what: 'draw'; message: string; drawing: string; pictures: string[] }): Promise<Draw>
     (action: 'stop' | 'stop-lead'): Promise<void>
-  }
-  /** One seat of a council, asked one thing. Several can be asked at once, and 'stop' stops those of one turn. */
-  council: {
-    (action: 'ask', ask: CouncilAsk & { what: 'opinion'; persona: PersonaId }): Promise<Pick<Said, 'position' | 'text' | 'mind'>>
-    (
-      action: 'ask',
-      ask: CouncilAsk & { what: 'rebuttal'; persona: PersonaId; mine: Heard; others: (Heard & { who: string })[] },
-    ): Promise<Required<Pick<Said, 'position' | 'text' | 'moved' | 'agrees' | 'disputes'>>>
-    (
-      action: 'ask',
-      ask: CouncilAsk & { what: 'verdict'; first: (Heard & { who: string })[]; others: (Heard & { who: string })[] },
-    ): Promise<Verdict>
-    (action: 'stop', turn: string): Promise<void>
   }
   /** A run with only the part of its log that's new, and where in the log that part starts. */
   onRun: (fn: (run: Run, from?: number) => void) => void

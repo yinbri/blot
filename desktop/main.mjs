@@ -11,7 +11,6 @@ import { randomUUID } from 'node:crypto'
 import { fromBrowser, Project } from './files.mjs'
 import { readLink } from './links.mjs'
 import { Mobbin } from './mobbin.mjs'
-import { Council } from './council.mjs'
 import { NoteAgent } from './note-agent.mjs'
 import { Runs } from './runs.mjs'
 
@@ -160,7 +159,6 @@ const runs = new Runs({
 const noteAgent = new NoteAgent()
 /** Its own, so you can chat while a note is being tidied. */
 const lead = new NoteAgent()
-const council = new Council()
 
 /** The key Mobbin gives you when you sign in. Your computer encrypts it, and it never reaches the page or an agent. */
 const mobbinFile = () => path.join(app.getPath('userData'), 'mobbin.key')
@@ -308,7 +306,6 @@ function listen() {
   handle('load', () => {
     noteAgent.stop()
     lead.stop()
-    council.stop()
     if (!settings.dir) choose(path.join(root(), 'First project'))
     const dir = settings.dir
     const project = projectAt(dir)
@@ -377,11 +374,6 @@ function listen() {
     const who = action === 'lead' || action === 'stop-lead' ? lead : noteAgent
     return action.startsWith('stop') ? who.stop() : who.ask(ask)
   })
-  // Each seat is asked on its own, so the page can show who has spoken. The questions are written in council.mjs.
-  handle('council', (action, ask) =>
-    // The page can only stop a turn it names. Stopping everything is for closing a project and quitting.
-    action === 'stop' ? council.stop(String(ask)) : action === 'ask' ? council.ask(ask) : Promise.reject(new Error('Not allowed')),
-  )
   handle('link', (url, more) => readLink(String(url), { camera, phone: more?.phone === true }))
   handle('mobbin', async (action, ask) => {
     if (action === 'connect') await mobbin.connect()
@@ -569,7 +561,7 @@ else {
     leaving = true
     void runs.stopAll().finally(() => app.quit())
   })
-  app.on('will-quit', () => (noteAgent.stop(), lead.stop(), council.stop(), mobbin.cancel(), eyes.stop(), outside.stop()))
+  app.on('will-quit', () => (noteAgent.stop(), lead.stop(), mobbin.cancel(), eyes.stop(), outside.stop()))
   app.on('window-all-closed', () => !mac && app.quit())
   void app.whenReady().then(() => {
     readSettings()

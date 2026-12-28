@@ -36,7 +36,6 @@ import { Brand } from '@/components/Brand'
 import { pickIcon } from '@/components/IconPicker'
 import {
   BoardIcon,
-  CouncilIcon,
   DecisionsIcon,
   DocIcon,
   JournalIcon,
@@ -95,7 +94,6 @@ export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }
   { id: 'decisions', label: 'Decisions', Icon: DecisionsIcon, tone: 'decisions' },
   { id: 'session', label: 'New session', Icon: SquareTerminal },
   // Kept last: the lists below are picked out by where they sit.
-  { id: 'council', label: 'Council', Icon: CouncilIcon, tone: 'council' },
 ]
 /** A phone keeps these two as tabs. */
 const PLACES = VIEWS.slice(0, 2)

@@ -17,7 +17,6 @@ export function placeOf(s: State): Place {
   if (s.view === 'board') return { view: s.view, id: s.boardFolder }
   if (ofWork(s.view)) return { view: s.view, id: s.workId }
   if (s.view === 'session') return { view: s.view, id: s.sessionId }
-  if (s.view === 'council') return { view: s.view, id: s.councilId }
   if (noted(s.view)) return { view: s.view, id: s[PLACE[kindOf[s.view]][1]] }
   return { view: s.view, id: '' }
 }
@@ -25,8 +24,6 @@ export function placeOf(s: State): Place {
 export function exists(s: State, { view, id }: Place) {
   if (view === 'board') return !id || s.folders.some((f) => f.id === id)
   if (ofWork(view)) return isWork(s.docs, id)
-  // No id is the page where a new council is set up.
-  if (view === 'council') return !id || s.councils.some((c) => c.id === id)
   return !noted(view) || !id || !!s.docs[id]
 }
 export const samePlace = (a: Place, b: Place) => a.view === b.view && a.id === b.id
@@ -40,11 +37,9 @@ export function toPlace(s: State, { view, id }: Place): Partial<State> {
         ? { workId: id }
         : view === 'session'
           ? { sessionId: id }
-          : view === 'council'
-            ? { councilId: id }
-            : noted(view)
-              ? { [PLACE[kindOf[view]][1]]: id }
-              : {}
+          : noted(view)
+            ? { [PLACE[kindOf[view]][1]]: id }
+            : {}
   return { ...open, view, split: s.split === view ? null : s.split }
 }
 

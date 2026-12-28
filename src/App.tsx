@@ -23,7 +23,6 @@ import { travel } from '@/lib/history'
 import { enter, leave, panel, useMedia } from '@/lib/motion'
 import { getState, newPage, update, useStore, type View } from '@/lib/store'
 import { BoardView, WorkBoard } from '@/views/BoardView'
-import { CouncilView } from '@/views/CouncilView'
 import { DecisionsView } from '@/views/DecisionsView'
 import { DocView } from '@/views/DocView'
 import { DrawingView } from '@/views/DrawingView'
@@ -46,7 +45,6 @@ const Pane = memo(function Pane({ view, beside }: { view: View; beside?: boolean
   if (view === 'sessions') return <SessionsView />
   if (view === 'session') return <SessionView beside={beside} />
   if (view === 'tasks') return <TasksView />
-  if (view === 'council') return <CouncilView />
   return <DecisionsView />
 })
 

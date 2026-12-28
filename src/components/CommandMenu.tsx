@@ -1,7 +1,7 @@
 import { openAppearance } from '@/components/Appearance'
 import { Command } from 'cmdk'
 import { Palette, Download, Columns2, ImageIcon, Link2, StickyNote, Moon, Plus, Sun } from 'lucide-react'
-import { BoardIcon, DecisionsIcon, JournalIcon, DocIcon, TasksIcon, WorkIcon } from '@/components/icons'
+import { BoardIcon, JournalIcon, DocIcon, TasksIcon, WorkIcon } from '@/components/icons'
 import { Dialog } from 'radix-ui'
 import { kindOf, titleOf } from '@/board/find'
 import { newPlan } from '@/lib/plan'
@@ -39,9 +39,6 @@ export function CommandMenu({ open, onOpenChange, onTheme }: { open: boolean; on
                 </Command.Item>
                 <Command.Item onSelect={run(() => go('tasks'))}>
                   <TasksIcon data-tone="tasks" /> Tasks
-                </Command.Item>
-                <Command.Item onSelect={run(() => go('decisions'))}>
-                  <DecisionsIcon data-tone="decisions" /> Decisions
                 </Command.Item>
               </Command.Group>
               <Command.Group heading="Do">

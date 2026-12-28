@@ -9,7 +9,7 @@ import { branches, isWork, parentOf, plansOf, unfold, workOf } from './tree'
 import { dayKey, uid } from './utils'
 
 /** 'board' is Inspiration, everything you've kept. 'refs' is the board of one piece of work. */
-export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'decisions' | 'session'
+export type View = 'today' | 'pages' | 'plans' | 'board' | 'refs' | 'drawing' | 'sessions' | 'tasks' | 'session'
 /** Views of the piece of work opened last, which have no page of their own. */
 export const ofWork = (v: View) => v === 'refs' || v === 'drawing' || v === 'sessions'
 export type Status = 'idea' | 'next' | 'doing' | 'done'

@@ -198,13 +198,6 @@ export function tools(dir) {
       { title: words, status: { type: 'string', enum: ['idea', 'next', 'doing', 'done'] } },
       ['title', 'status'],
     ),
-    add_decision: change(
-      dir,
-      'add_decision',
-      'Records a decision: what was decided, why, and what was turned down.',
-      { title: words, why: words, rejected: words },
-      ['title', 'why'],
-    ),
     tick_step: change(
       dir,
       'tick_step',

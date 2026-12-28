@@ -20,7 +20,7 @@ import { Blot } from '@/components/blot/Blot'
 import type { Mood } from '@/components/blot/sprite'
 import { Composer, type Action } from '@/components/chat/Composer'
 import { MessageTools } from '@/components/chat/MessageTools'
-import { DecisionsIcon, DrawingIcon, TasksIcon } from '@/components/icons'
+import { DrawingIcon, TasksIcon } from '@/components/icons'
 import { SourceLink } from '@/components/SourceLink'
 import { Button } from '@/components/ui/button'
 import { askAbout, canDo, DOING, noteHere, putBack, saveFeedback, showQuote, stopNote, useNoteAgent, type What } from '@/lib/note-agent'
@@ -35,18 +35,16 @@ import { reply } from '@/lib/partner'
 import { addTask, getState, openDoc, patchIn, update, useStore, type Context, type Message } from '@/lib/store'
 import { uid } from '@/lib/utils'
 
-/** Things worth asking right now, made from what's open and what you've decided. */
+/** Things worth asking right now, made from what's open. */
 function useStarters() {
   const doc = useStore(noteHere)
-  const decision = useStore((s) => s.decisions.find((d) => d.title && d.why))
   const title = doc?.title
   return useMemo(
     () => [
       ...(title ? [{ text: `Find notes about “${title}”`, Icon: Search, tone: undefined }] : []),
-      ...(decision ? [{ text: `Why did I decide “${decision.title}”?`, Icon: DecisionsIcon, tone: 'decisions' }] : []),
       ...(title ? [{ text: `Add a task to finish “${title}”`, Icon: TasksIcon, tone: 'tasks' }] : []),
     ],
-    [title, decision],
+    [title],
   )
 }
 const LABEL: Record<Mood, string> = {

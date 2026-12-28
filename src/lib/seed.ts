@@ -248,20 +248,6 @@ export function seed(): State {
       { id: 'k4', title: 'Try hiding half the controls for a day', status: 'idea' },
       { id: 'k5', title: 'Collect ten interface screenshots', status: 'done', source: shape },
     ],
-    decisions: [
-      {
-        id: 'd1',
-        title: 'Give each screen one main action',
-        why: 'It is what the calm apps have in common, and I can test it in a day.',
-        rejected: 'Restyling the buttons. Prettier, but just as crowded.',
-        source: shape,
-      },
-      {
-        id: 'd2',
-        title: 'Open on today’s page, not the board',
-        why: 'Ideas start as sentences. A blank canvas is harder to begin on.',
-        rejected: 'The board as home.',
-      },
-    ],
+    decisions: [],
   }
 }

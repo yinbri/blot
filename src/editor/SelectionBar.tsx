@@ -18,11 +18,11 @@ import {
   Underline,
   type LucideIcon,
 } from 'lucide-react'
-import { DecisionsIcon, TasksIcon } from '@/components/icons'
+import { TasksIcon } from '@/components/icons'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { suggestCuts } from '@/lib/editor'
-import { addContext, addTask, addToBoard, getState, go, update, type Source } from '@/lib/store'
+import { addContext, addTask, addToBoard, getState, go, type Source } from '@/lib/store'
 import { workOf } from '@/lib/tree'
 import { safeUrl, uid } from '@/lib/utils'
 import { openSide } from '@/lib/work'
@@ -49,10 +49,6 @@ const saveAs = {
     addTask(short(sentence(source.quote)), source)
     toast('Task added', { action: { label: 'View', onClick: () => go('tasks') } })
   },
-  decision: (source: Source) => {
-    update((s) => ({ decisions: [{ id: uid(), title: short(sentence(source.quote)), why: '', rejected: '', source }, ...s.decisions] }))
-    toast('Decision saved', { action: { label: 'Add the reason', onClick: () => go('decisions') } })
-  },
   pin: (source: Source) => {
     const work = workOf(getState().docs, source.docId)
     addToBoard([{ type: 'note', w: 220, text: source.quote, ...(work && { on: [work] }) }])
@@ -74,7 +70,6 @@ export function keep(editor: Editor, docId: string, as: keyof typeof saveAs) {
 const KEEP: { as: keyof typeof saveAs; label: string; Icon: LucideIcon }[] = [
   { as: 'ask', label: 'Ask Blot', Icon: MessageCircle },
   { as: 'task', label: 'Task', Icon: TasksIcon },
-  { as: 'decision', label: 'Decision', Icon: DecisionsIcon },
   { as: 'pin', label: 'Pin', Icon: Pin },
 ]
 const STYLES: { mark: string; label: string; keys: string; Icon: LucideIcon }[] = [

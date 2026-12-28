@@ -23,7 +23,6 @@ import { travel } from '@/lib/history'
 import { enter, leave, panel, useMedia } from '@/lib/motion'
 import { getState, newPage, update, useStore, type View } from '@/lib/store'
 import { BoardView, WorkBoard } from '@/views/BoardView'
-import { DecisionsView } from '@/views/DecisionsView'
 import { DocView } from '@/views/DocView'
 import { DrawingView } from '@/views/DrawingView'
 import { SessionsView } from '@/views/SessionsView'
@@ -44,8 +43,7 @@ const Pane = memo(function Pane({ view, beside }: { view: View; beside?: boolean
   if (view === 'drawing') return <DrawingView />
   if (view === 'sessions') return <SessionsView />
   if (view === 'session') return <SessionView beside={beside} />
-  if (view === 'tasks') return <TasksView />
-  return <DecisionsView />
+  return <TasksView />
 })
 
 /** Swaps black and white, opening the new paper out from the button that was pressed. */

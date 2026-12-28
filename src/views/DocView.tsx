@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef } from 'react'
 import { Blot } from '@/components/blot/Blot'
 import { Button } from '@/components/ui/button'
-import { DecisionsIcon, DocIcon, TasksIcon } from '@/components/icons'
+import { DocIcon, TasksIcon } from '@/components/icons'
 import { pickIcon } from '@/components/IconPicker'
 import { insertImage } from '@/editor/blocks'
 import { BlockHandle } from '@/editor/BlockHandle'
@@ -106,31 +106,25 @@ function Inside({ id }: { id: string }) {
   )
 }
 
-/** Tasks and decisions from everywhere, reached from today. */
+/** Tasks from everywhere, reached from today. */
 function Loose() {
   const tasks = useStore((s) => s.tasks.filter((t) => t.status !== 'done').length)
-  const decisions = useStore((s) => s.decisions.length)
   return (
     <>
       <button onClick={() => go('tasks')}>
         <TasksIcon data-tone="tasks" /> {tasks === 1 ? '1 task' : `${tasks} tasks`}
       </button>
-      <button onClick={() => go('decisions')}>
-        <DecisionsIcon data-tone="decisions" /> {decisions === 1 ? '1 decision' : `${decisions} decisions`}
-      </button>
     </>
   )
 }
 
-/** Tasks and decisions saved from this piece of work's own words. */
+/** Tasks saved from this piece of work's own words. */
 function Kept({ work }: { work: string }) {
   const docs = useStore((s) => s.docs)
   const allTasks = useStore((s) => s.tasks)
-  const allDecisions = useStore((s) => s.decisions)
   const mine = (x: { source?: Source }) => !!x.source && workOf(docs, x.source.docId) === work
   const tasks = allTasks.filter(mine)
-  const decisions = allDecisions.filter(mine)
-  if (!tasks.length && !decisions.length) return null
+  if (!tasks.length) return null
   return (
     <aside className="kept" aria-label="Kept from this work">
       {tasks.length > 0 && (
@@ -145,16 +139,6 @@ function Kept({ work }: { work: string }) {
               />{' '}
               <span>{t.title}</span>
             </label>
-          ))}
-        </section>
-      )}
-      {decisions.length > 0 && (
-        <section>
-          <h3>Decisions</h3>
-          {decisions.map((d) => (
-            <button key={d.id} onClick={() => go('decisions')}>
-              <DecisionsIcon data-tone="decisions" /> <span>{d.title || 'Untitled'}</span>
-            </button>
           ))}
         </section>
       )}

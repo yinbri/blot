@@ -24,7 +24,7 @@ function label({ view, id }: Place, docs: Record<string, Doc>, folders: Folder[]
       : { name: 'Inspiration', icon: <BoardIcon data-tone="board" /> }
   }
   const doc = docs[id]
-  if (view === 'tasks' || view === 'decisions' || !doc) return { name: place.label, icon: <place.Icon data-tone={place.tone} /> }
+  if (view === 'tasks' || !doc) return { name: place.label, icon: <place.Icon data-tone={place.tone} /> }
   const name = doc.title || (doc.kind === 'day' ? day(doc.id) : 'Untitled')
   const work = ofWork(view) || isWork(docs, id)
   return { name, icon: work && !doc.icon ? <WorkIcon /> : <DocIcon doc={doc} /> }

@@ -56,7 +56,6 @@ test('your own agent can read a project’s notes, plans, board, tasks and decis
       ['append_to_note', false],
       ['add_task', false],
       ['set_task_status', false],
-      ['add_decision', false],
       ['tick_step', false],
     ],
   )

@@ -36,12 +36,6 @@ export const TasksIcon = createLucideIcon('tasks', [
   ['circle', { cx: 12, cy: 12, r: 8.8, key: 'a' }],
   ['path', { d: 'm8.4 12.3 2.5 2.5 4.8-5.1', key: 'b' }],
 ])
-/** A path that forks: two ways it could have gone. */
-export const DecisionsIcon = createLucideIcon('decisions', [
-  ['circle', { cx: 6, cy: 5.2, r: 2.2, key: 'a' }],
-  ['circle', { cx: 18, cy: 5.2, r: 2.2, key: 'b' }],
-  ['path', { d: 'M6 7.4c0 5 6 3.6 6 8.6M18 7.4c0 5-6 3.6-6 8.6v4.8', key: 'c' }],
-])
 export const WriteIcon = createLucideIcon('write', [
   ['path', { d: 'M12 4H9a5 5 0 0 0-5 5v6a5 5 0 0 0 5 5h6a5 5 0 0 0 5-5v-3', key: 'a' }],
   ['path', { d: 'M17.3 4.1a1.9 1.9 0 0 1 2.7 2.7l-6.4 6.4-3.4.7.7-3.4Z', key: 'b' }],

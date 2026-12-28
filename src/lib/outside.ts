@@ -5,7 +5,6 @@ import { desktop } from './desktop'
 import { blocksFrom } from './links'
 import { editPlan, stepsOf } from './steps'
 import { addTask, createPage, getState, update, type Status } from './store'
-import { uid } from './utils'
 
 /**
  * Changes asked for by your own Claude Code or Codex, outside Blot. They arrive as plain words and are made here,
@@ -122,14 +121,6 @@ const actions: Record<string, (a: Args, who: string) => string> = {
     if (!task) throw new Error('There’s no task with exactly that title. Use list_tasks to see them.')
     update((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, status } : t)) }))
     return `“${task.title}” is now ${status}`
-  },
-  add_decision(a, who) {
-    const title = words(a.title, 300)
-    if (!title) throw new Error('A decision needs a title')
-    update((s) => ({
-      decisions: [{ id: uid(), title, why: words(a.why, 2000), rejected: words(a.rejected, 2000), by: who }, ...s.decisions],
-    }))
-    return `Recorded the decision “${title}”`
   },
   tick_step(a) {
     const plan = find(words(a.plan, 200))

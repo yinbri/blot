@@ -36,7 +36,6 @@ import { Brand } from '@/components/Brand'
 import { pickIcon } from '@/components/IconPicker'
 import {
   BoardIcon,
-  DecisionsIcon,
   DocIcon,
   JournalIcon,
   PageIcon,
@@ -91,7 +90,6 @@ export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }
   { id: 'pages', label: 'Notes', Icon: PageIcon },
   { id: 'plans', label: 'Plans', Icon: Target, tone: 'plan' },
   { id: 'tasks', label: 'Tasks', Icon: TasksIcon, tone: 'tasks' },
-  { id: 'decisions', label: 'Decisions', Icon: DecisionsIcon, tone: 'decisions' },
   { id: 'session', label: 'New session', Icon: SquareTerminal },
   // Kept last: the lists below are picked out by where they sit.
 ]
@@ -136,8 +134,7 @@ export function Sidebar({
   const space = useStore(spaceOf)
   const newSession = useStore((s) => s.view === 'session' && !s.sessionId)
   const tasks = useStore((s) => s.tasks.filter((t) => t.status !== 'done').length)
-  const decisions = useStore((s) => s.decisions.length)
-  const count: Partial<Record<View, number>> = { tasks, decisions }
+  const count: Partial<Record<View, number>> = { tasks }
   const place = (id: View) => () => (id === 'board' ? openFolder('') : id === 'today' ? openDay() : go(id))
   const row = ({ id, label, Icon, tone }: (typeof VIEWS)[number]) => (
     <li key={id}>

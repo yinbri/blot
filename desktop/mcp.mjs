@@ -5,7 +5,7 @@ import { fromHtml, plain } from './links.mjs'
 import { linkFile } from './outside.mjs'
 
 /**
- * A project's notes, plans, board, tasks and decisions, for your own Claude Code or Codex.
+ * A project's notes, board and tasks, for your own Claude Code or Codex. Plans and decisions made before are still read.
  * It runs only when one of them starts it. Reading comes straight from the project's folder and works
  * with Blot closed. It never writes a file: a change is asked of the open app, which makes it the way
  * your own typing would, and refuses when that project isn't the one open.
@@ -133,16 +133,15 @@ export function tools(dir) {
       },
     },
     list_tasks: {
-      description: 'Lists the project’s tasks with their status, and its decisions with why each was made and what was turned down.',
+      description: 'Lists the project’s tasks with their status. Decisions recorded before are listed too, with why each was made.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       run: () => {
         const { tasks = [], decisions = [] } = read()
         const t = tasks.map((x) => `- [${x.status}] ${x.title}`).join('\n') || '- none'
-        const d =
-          decisions
-            .map((x) => `- ${x.title}${x.why ? `\n  Why: ${x.why}` : ''}${x.rejected ? `\n  Turned down: ${x.rejected}` : ''}`)
-            .join('\n') || '- none'
-        return `Tasks:\n${t}\n\nDecisions:\n${d}`
+        const d = decisions
+          .map((x) => `- ${x.title}${x.why ? `\n  Why: ${x.why}` : ''}${x.rejected ? `\n  Turned down: ${x.rejected}` : ''}`)
+          .join('\n')
+        return `Tasks:\n${t}${d ? `\n\nDecisions:\n${d}` : ''}`
       },
     },
     read_board: {
@@ -169,7 +168,7 @@ export function tools(dir) {
     add_note: change(
       dir,
       'add_note',
-      'Adds a new note: a plan you made, a decision record, what you found out, or a write-up of what was done and why. Write it in Markdown: headings, lists, [ ] boxes and fenced code. A code fence may name its file and first line, as in ```ts filename="src/a.ts" line=12.',
+      'Adds a new note: a plan you made, what you found out, or a write-up of what was done and why. Write it in Markdown: headings, lists, [ ] boxes and fenced code. A code fence may name its file and first line, as in ```ts filename="src/a.ts" line=12.',
       {
         title: text,
         text,
@@ -214,7 +213,7 @@ export async function answer(ask, has, told = () => {}, state = {}) {
         capabilities: { tools: {} },
         serverInfo: { name: 'blot', version: '2' },
         instructions:
-          'The person’s notes, plans, board, tasks and decisions from their Blot project. Read freely. Save what you found out here rather than in files in the repository. Changes only work while the project is open in Blot.',
+          'The person’s notes, board and tasks from their Blot project. Read freely. Save what you found out here rather than in files in the repository. Changes only work while the project is open in Blot.',
       },
     })
   }
@@ -246,7 +245,7 @@ const SAID = {
   list_notes: 'Listed the notes',
   read_note: 'Read a note',
   search_notes: 'Searched the notes',
-  list_tasks: 'Read tasks and decisions',
+  list_tasks: 'Read the tasks',
   read_board: 'Read the board',
 }
 

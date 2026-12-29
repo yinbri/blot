@@ -47,7 +47,7 @@ Every task is a ticket. It has a short code made from the project's name and a n
 
 ## Your own agent can read and add to your notes
 
-Claude Code and Codex, run by you outside Blot, can read a project's notes, board and tasks. In **Settings**, choose **Copy the command for Claude Code** (or Codex) and paste it in a terminal once. Blot doesn't run it and doesn't touch their settings; their own `mcp remove` takes it out again.
+Claude Code and Codex, run by you outside Blot, can read a project's notes, board and tasks, and any plans and decisions left from the earlier version. In **Settings**, choose **Copy the command for Claude Code** (or Codex) and paste it in a terminal once. Blot doesn't run it and doesn't touch their settings; their own `mcp remove` takes it out again.
 
 With Blot open on that project, they can also add to it: a new note, more words at the end of a note, a task, or a task's status. They can't delete or rewrite anything. Each change is made by the app itself, so it never lands on top of what you're typing; it shows as a small message, and the note or task says who wrote it. With Blot closed, or open on another project, they can read and nothing more.
 

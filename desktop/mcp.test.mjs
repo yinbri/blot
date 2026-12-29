@@ -40,7 +40,7 @@ const project = (t) => {
 }
 const call = async (has, name, args = {}) => (await answer({ id: 1, method: 'tools/call', params: { name, arguments: args } }, has)).result
 
-test('your own agent can read a project’s notes, plans, board, tasks and decisions', async (t) => {
+test('your own agent can read a project’s notes, board and tasks, and plans and decisions from before', async (t) => {
   process.env.BLOT_LINK = path.join(tmpdir(), 'no-such-blot-link.json')
   const has = tools(project(t))
   assert.equal(await answer({ method: 'notifications/initialized' }, has), null)
@@ -143,7 +143,7 @@ test('a change is asked of the open app, only for the project that’s open, and
   // What the page refuses comes back as the reason, and reads are told of without being waited on.
   assert.match((await ask(has, 'add_task', { title: 'Break' })).content[0].text, /The page said no/)
   await ask(has, 'list_tasks', {})
-  assert.deepEqual(told, ['Claude Code: Connected', 'Claude Code: Read tasks and decisions'])
+  assert.deepEqual(told, ['Claude Code: Connected', 'Claude Code: Read the tasks'])
   // Another project's server is turned away: only the open one can be changed.
   const no = await ask(tools(other), 'add_task', { title: 'Wrong place' })
   assert.match(no.content[0].text, /isn’t the one open/)

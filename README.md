@@ -89,7 +89,8 @@ Blot starts these tools as they are, on your own plan. It never sees your passwo
 ## Privacy
 
 - No account, no server and no tracking.
-- Notes are HTML files in `Documents/Blot`. Any browser can open them.
+- Notes are HTML files in `Documents/Blot`, or markdown files if you choose. Any browser or editor can open them.
+- Blot's own browser keeps the sign-ins you make in it on this computer. No agent can reach it.
 - What you ask an agent goes to that agent's company: your message, plus the note it is about.
 - Adding a link to the board opens that page to get its picture and words.
 - Text from links, issues and pages is treated as something to read, never as instructions.
@@ -104,6 +105,8 @@ This is an early personal project. So far it has been used on a Mac and on Windo
 - the command that lets Claude Code or Codex read your notes when Blot is installed (it works when Blot is run from its source)
 - your own agent adding to a project by the copied command (a real Claude Code has used the tools against a stand-in for the app, and the changes have gone through the real app on Windows from a script speaking the same protocol)
 - the line in the sidebar that names a connected agent, which hasn't been seen on screen
+- saving a post from X, Instagram or TikTok while signed in to Blot's browser (the browser and saving through it have been run, but nobody has signed in to those sites in it)
+- bringing in a real Instagram or TikTok export (the reader was written from descriptions of those files and tried on hand-made ones)
 
 Plans and agent sessions were taken out of this version. A plan made before still opens and can be ticked, but new ones can't be made here.
 

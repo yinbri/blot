@@ -15,7 +15,15 @@ First project/
   board.json  tasks.json  chat.json
 ```
 
-Notes are HTML files, so any browser can open them. Close the app before you edit them somewhere else. Deleted notes go to the Trash or Recycle Bin. Pictures you remove stay in `Pictures`.
+Notes are HTML files, so any browser can open them. Close the app before you edit them somewhere else.
+
+### Markdown files
+
+A project can keep its notes as markdown files instead: choose **Keep notes as markdown files** in the project's menu. Every note is written again as a `.md` file, and the HTML file it was is moved to a `Before markdown` folder in the project. **Keep notes as HTML files** in the same menu switches back.
+
+Headings, paragraphs, bold, italic, code, links, lists, to-dos, quotes, code blocks and dividers become markdown. Anything markdown has no way to write (a table, a callout, coloured or highlighted words, a picture, an empty line) stays in the file as the HTML it was, so nothing is lost. Each file opens with three lines about the note, which Blot needs to read it back. Obsidian and other markdown apps can open the folder, and a coding agent can read the notes straight from it.
+
+The note looks the same in Blot either way. Only the file on disk changes. Deleted notes go to the Trash or Recycle Bin. Pictures you remove stay in `Pictures`.
 
 A project used with the earlier version may also hold `Plans/`, `Runs/`, `decisions.json`, `councils.json` and `rules.md`. Blot leaves them where they are.
 
@@ -39,11 +47,21 @@ Every open page is a tab along the top. Press + for a new one, up to twelve. Ctr
 
 At the right of the tabs are the page's options (⋯), **Share** and **Open beside**, which puts a second page next to the one you're on.
 
+### Status
+
+A note or a piece of work is Active, On hold, Completed or Dropped. Set it from **Status** in the note's menu. Completed and dropped ones fold away under their own headings in the sidebar, and on-hold ones sit under **On hold**.
+
+### Dashboard
+
+The dashboard button in the rail (desktop app) shows every project you've opened on one page: its open tasks, the notes you touched last and what you saved last. Click anything to go there. If it's in another project, Blot switches to that project first. **Focus on it** opens a project on its tasks.
+
 ## Tickets
 
 Every task is a ticket. It has a short code made from the project's name and a number, like `FP-12`, and can carry a priority (urgent, high, medium or low) and a type (task, feature or bug) from its menu.
 
 **List** groups tickets under Doing, Next, Ideas and Done. **Board** shows the same four as columns: drag a card to another column to change its state, or press + on a column to add one there. Blot remembers which of the two you last used.
+
+Each ticket has a page of its own. Click a card's code on the board, or the page button on a row in the list, to open it. Its status, priority and type are along the top, and the rest is a note: write the details, drop in pictures, and ask Blot about it in the chat. The page is made the first time you open it, and it shares the ticket's name. It doesn't show in the list of notes.
 
 ## Your own agent can read and add to your notes
 
@@ -88,6 +106,8 @@ In the desktop app, Blot can do two things with the open note, using Claude or C
 - **Clean up** fixes spelling and grammar and gives the note some structure, in your own words. You see what changed first, and nothing is saved until you press **Use this**. Your version can always be put back.
 - **Feedback** lists questions, gaps, risks and ideas beside the note. None of it goes into the note. You can save it as a note of its own.
 
+In the chat box, type `/` to pick one by name: `/clean`, `/feedback`, `/mindmap` or `/draw`. The same actions are listed when the chat is empty, and in the + menu.
+
 Pick the model under the message box. It's given the note's text and, for feedback, the names of what's on that work's board. Pictures are only sent when you attach them in the chat. It has no access to your files, your code or the internet.
 
 ## Board
@@ -106,9 +126,23 @@ In the desktop app, a link you add gets its picture and words:
 
 Pages are opened in a hidden window that isn't signed in to anything and is thrown away afterwards, so pages that need a login won't show. Blot never asks for your X, Pinterest or Mobbin password.
 
+### Posts that need a sign-in
+
+For X, Instagram or TikTok posts that only show when you're signed in, press **Open Blot's browser** in the Add window. It is a browser window of Blot's own, with the site's name in its title bar. Sign in there yourself, once. After that, a link from a site you've visited there is saved the way you'd see it. Links from any other site are still opened by the throwaway window. Blot's agents can't reach this browser. **Sign out everywhere** clears it.
+
+### Bringing in saved posts
+
+**Bring in from Instagram or TikTok** in the Add window reads the file each of them gives you when you ask for a copy of your own data: `saved_posts.json` from Instagram, `user_data_tiktok.json` from TikTok. Tick the posts you want and they are added as links, tagged with where they came from. Their pictures aren't fetched, because opening hundreds of posts at once is the kind of thing that gets an account locked. Open a saved post and choose **New picture** to get its picture. Videos aren't downloaded.
+
 ## Drawing
 
-Each piece of work has one drawing, for flowcharts and rough layouts, made with [Excalidraw](https://github.com/excalidraw/excalidraw). It can sit beside the board, note or chat. Blot reads the boxes, arrows and words in it, and in the desktop app can draw in it too: ask, or choose **Draw how it fits together** from the + menu. It looks at the result once and fixes what came out wrong. **Undo** under its message takes the whole change back. Shapes are only removed if your message asks for it. In the desktop app it's saved as an ordinary `.excalidraw` file in `Drawings/`.
+Each piece of work has one drawing, for flowcharts and rough layouts, made with [Excalidraw](https://github.com/excalidraw/excalidraw). It can sit beside the board, note or chat. Blot reads the boxes, arrows and words in it, and in the desktop app can draw in it too: ask, or choose **Draw how it fits together** from the + menu. It looks at the result once and fixes what came out wrong. **Undo** under its message takes the whole change back.
+
+### Mind maps
+
+**Turn this note into a mind map** (or `/mindmap` in the chat) draws the note's headings and lists as a mind map in the drawing. It is made from the note's outline, so no agent is asked and nothing is sent anywhere. A plain note becomes a piece of work first, since that is what has a drawing.
+
+To grow a map by hand, select a box and press **Tab** to add one under it, or **Enter** to add one beside it. Type its name and press Enter, or Tab to keep going from the new box. The map is laid out again each time. A box with nothing above it keeps Excalidraw's own Enter, which types into it. Shapes are only removed if your message asks for it. In the desktop app it's saved as an ordinary `.excalidraw` file in `Drawings/`.
 
 ## Shortcuts
 

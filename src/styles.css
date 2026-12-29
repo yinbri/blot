@@ -982,6 +982,16 @@
   .nav-item.quiet {
     color: var(--muted-foreground);
   }
+  /* A page inside another that is completed or dropped stays where it is, and steps back. */
+  .nav-item[data-standing] {
+    color: var(--muted-foreground);
+  }
+  .nav-item:is([data-standing='done'], [data-standing='dropped']) span {
+    text-decoration: line-through;
+  }
+  .menu-tick {
+    margin-left: auto;
+  }
   .nav-item[aria-expanded='true']:not(.quiet),
   .nested[aria-current],
   .row .nav-item[aria-current] {

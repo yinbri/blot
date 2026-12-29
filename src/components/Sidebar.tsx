@@ -1,5 +1,7 @@
 import {
   ChevronRight,
+  Check,
+  Circle,
   CircleCheckBig,
   CirclePause,
   CircleSlash,
@@ -14,7 +16,6 @@ import {
   PenLine,
   ListChecks,
   Plus,
-  RotateCcw,
   Search,
   Settings,
   Smile,
@@ -30,16 +31,7 @@ import { toast } from 'sonner'
 import { openAppearance } from '@/components/Appearance'
 import { Brand } from '@/components/Brand'
 import { pickIcon } from '@/components/IconPicker'
-import {
-  BoardIcon,
-  DocIcon,
-  JournalIcon,
-  PageIcon,
-  Side,
-  TasksIcon,
-  WorkIcon,
-  WriteIcon,
-} from '@/components/icons'
+import { BoardIcon, DocIcon, JournalIcon, PageIcon, Side, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
 import { ProjectMenu } from '@/components/ProjectMenu'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
 import { saveCopy } from '@/lib/copy'
@@ -69,7 +61,7 @@ import {
   ofWork,
 } from '@/lib/store'
 import { above, branches, canMove, fold, isWork, moveDoc, rename, unfold } from '@/lib/tree'
-import { makeWork, newWork, openSide, plainNote, putOn, setStanding, standingOf, workHere } from '@/lib/work'
+import { makeWork, newWork, openSide, plainNote, putOn, setStanding, standingOf, workHere, type Standing } from '@/lib/work'
 
 export const VIEWS: { id: View; label: string; Icon: LucideIcon; tone?: string }[] = [
   { id: 'today', label: 'Today', Icon: JournalIcon, tone: 'journal' },
@@ -292,7 +284,7 @@ function Lists({ part }: { part: 'work' | 'notes' }) {
   const docs = useStore((s) => s.docs)
   const current = useStore(openRow)
   const treeOpen = useStore((s) => s.treeOpen)
-  const folds = useMemo(() => treeOpen.filter((t) => Object.values(FOLD).includes(t)), [treeOpen])
+  const folds = useMemo(() => treeOpen.filter((t) => FOLDS.includes(t)), [treeOpen])
   const tree = useMemo(() => branches(docs), [docs])
   const toWork = useDrop(makeWork)
   const toNotes = useDrop((id) => (isWork(getState().docs, id) ? plainNote(id) : moveDoc(id, '')))
@@ -301,26 +293,43 @@ function Lists({ part }: { part: 'work' | 'notes' }) {
     const trail = above(getState().docs, current).map((d) => d.id)
     if (trail.length) unfold(...trail)
     const at = current && getState().docs[trail[0] ?? current]
-    if (at && standingOf(at) !== 'active') unfold(FOLD[standingOf(at)])
+    if (at && standingOf(at) !== 'active') unfold(foldOf(isWork(getState().docs, at.id) ? 'work' : 'notes', standingOf(at)))
   }, [current])
   const top = tree.get('') ?? []
   const work = top.filter((d) => isWork(docs, d.id))
   const open = work.filter((d) => standingOf(d) === 'active')
   // Put away, each kind under its own heading with how many there are.
-  const away = (
-    [
-      ['hold', 'On hold'],
-      ['done', 'Finished'],
-      ['dropped', 'Dropped'],
-    ] as const
-  ).map(([key, name]) => ({ key, name, docs: work.filter((d) => standingOf(d) === key) }))
-  const notes = top.filter((d) => !work.includes(d))
   const rows = (list: Doc[]) => (
     <ul>
       {list.map((d) => (
         <Row key={d.id} doc={d} tree={tree} depth={0} current={current} />
       ))}
     </ul>
+  )
+  const notes = top.filter((d) => !work.includes(d))
+  const list = part === 'notes' ? notes : work
+  const away = (
+    [
+      ['hold', 'On hold'],
+      ['done', 'Completed'],
+      ['dropped', 'Dropped'],
+    ] as const
+  ).map(([key, name]) => ({ key, name, fold: foldOf(part, key), docs: list.filter((d) => standingOf(d) === key) }))
+  const live = notes.filter((d) => standingOf(d) === 'active')
+  const folded = away.map(
+    ({ key, name, fold: at, docs: put }) =>
+      put.length > 0 && (
+        <Fragment key={key}>
+          <button
+            className="nav-item quiet"
+            aria-expanded={folds.includes(at)}
+            onClick={() => (folds.includes(at) ? fold(at) : unfold(at))}
+          >
+            <ChevronRight className="twist" /> <span>{name}</span> <em>{put.length}</em>
+          </button>
+          <Fold open={folds.includes(at)}>{rows(put)}</Fold>
+        </Fragment>
+      ),
   )
   const { over: overWork, ...dropWork } = toWork
   const { over: overNotes, ...dropNotes } = toNotes
@@ -333,7 +342,8 @@ function Lists({ part }: { part: 'work' | 'notes' }) {
             <Plus />
           </button>
         </div>
-        {notes.length ? rows(notes) : <p className="nav-empty">Loose ideas that aren’t work yet.</p>}
+        {live.length ? rows(live) : !notes.length && <p className="nav-empty">Loose ideas that aren’t work yet.</p>}
+        {folded}
       </section>
     )
   return (
@@ -346,21 +356,7 @@ function Lists({ part }: { part: 'work' | 'notes' }) {
           </button>
         </div>
         {open.length ? rows(open) : <p className="nav-empty">Something you want to get done, with its own note, board and drawing.</p>}
-        {away.map(
-          ({ key, name, docs: put }) =>
-            put.length > 0 && (
-              <Fragment key={key}>
-                <button
-                  className="nav-item quiet"
-                  aria-expanded={folds.includes(FOLD[key])}
-                  onClick={() => (folds.includes(FOLD[key]) ? fold(FOLD[key]) : unfold(FOLD[key]))}
-                >
-                  <ChevronRight className="twist" /> <span>{name}</span> <em>{put.length}</em>
-                </button>
-                <Fold open={folds.includes(FOLD[key])}>{rows(put)}</Fold>
-              </Fragment>
-            ),
-        )}
+        {folded}
       </section>
     </>
   )
@@ -395,6 +391,7 @@ function Row({ doc, tree, depth, current }: { doc: Doc; tree: Map<string, Doc[]>
           className="nav-item"
           title={name}
           aria-current={doc.id === current ? 'page' : undefined}
+          data-standing={depth > 0 && standingOf(doc) !== 'active' ? standingOf(doc) : undefined}
           onClick={(e) => visit(e, () => (work ? openSide(doc.id, 'note') : openDoc(doc.id)))}
           onAuxClick={(e) => aside(e) && openInTab(() => (work ? openSide(doc.id, 'note') : openDoc(doc.id)))}
           draggable
@@ -458,39 +455,42 @@ function RowMenu({ doc }: { doc: Doc }) {
 /** Turning notes into work and back, and putting finished work away. */
 export function WorkItems({ doc }: { doc: Doc }) {
   const work = useStore((s) => isWork(s.docs, doc.id))
-  const standing = standingOf(doc)
   if (!work)
     return (
-      <MenuItem onSelect={() => makeWork(doc.id)}>
-        <WorkIcon /> Make it a piece of work
-      </MenuItem>
+      <>
+        {doc.kind === 'page' && <StatusItems doc={doc} />}
+        <MenuItem onSelect={() => makeWork(doc.id)}>
+          <WorkIcon /> Make it a piece of work
+        </MenuItem>
+      </>
     )
   return (
     <>
-      {standing !== 'active' && (
-        <MenuItem onSelect={() => setStanding(doc.id, 'active')}>
-          <RotateCcw /> {standing === 'hold' ? 'Pick it up again' : 'Open it again'}
-        </MenuItem>
-      )}
-      {standing === 'active' && (
-        <MenuItem onSelect={() => setStanding(doc.id, 'hold')}>
-          <CirclePause /> Put on hold
-        </MenuItem>
-      )}
-      {!doc.finished && (
-        <>
-          <MenuItem onSelect={() => setStanding(doc.id, 'done')}>
-            <CircleCheckBig /> Mark as finished
-          </MenuItem>
-          <MenuItem onSelect={() => setStanding(doc.id, 'dropped')}>
-            <CircleSlash /> Drop it
-          </MenuItem>
-        </>
-      )}
+      <StatusItems doc={doc} />
       <MenuItem onSelect={() => plainNote(doc.id)}>
         <PageIcon /> Make it a plain note
       </MenuItem>
     </>
+  )
+}
+
+const STATUS: { key: Standing; label: string; Icon: typeof Circle }[] = [
+  { key: 'active', label: 'Active', Icon: Circle },
+  { key: 'hold', label: 'On hold', Icon: CirclePause },
+  { key: 'done', label: 'Completed', Icon: CircleCheckBig },
+  { key: 'dropped', label: 'Dropped', Icon: CircleSlash },
+]
+/** Where a note or a piece of work stands. Completed and dropped ones are folded away in the sidebar. */
+export function StatusItems({ doc }: { doc: Doc }) {
+  const standing = standingOf(doc)
+  return (
+    <MenuSub label="Status" value={STATUS.find((x) => x.key === standing)!.label} Icon={STATUS.find((x) => x.key === standing)!.Icon}>
+      {STATUS.map(({ key, label, Icon }) => (
+        <MenuItem key={key} onSelect={() => key !== standing && setStanding(doc.id, key)}>
+          <Icon /> {label} {key === standing && <Check className="menu-tick" />}
+        </MenuItem>
+      ))}
+    </MenuSub>
   )
 }
 
@@ -536,6 +536,9 @@ async function copyConnect(who: 'claude' | 'codex') {
 
 /** The name each put-away kind folds under. `finished` is the one that was there first. */
 const FOLD: Record<string, string> = { hold: 'on-hold', done: 'finished', dropped: 'dropped' }
+/** Work and notes each fold their own put-away lists. */
+const foldOf = (part: 'work' | 'notes', key: string) => (part === 'work' ? FOLD[key] : `notes-${FOLD[key]}`)
+const FOLDS = Object.values(FOLD).flatMap((f) => [f, `notes-${f}`])
 
 /** Your own agent, working outside Blot, while it's reading or changing this project. */
 function Visiting() {

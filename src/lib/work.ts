@@ -96,7 +96,7 @@ export function plainNote(id: string) {
 export type Standing = 'active' | 'hold' | 'done' | 'dropped'
 export const standingOf = (doc: Pick<Doc, 'finished' | 'status'>): Standing =>
   doc.finished ? (doc.status === 'dropped' ? 'dropped' : 'done') : doc.status === 'hold' ? 'hold' : 'active'
-const SAID: Record<Standing, string> = { active: 'is open again', hold: 'is on hold', done: 'is finished', dropped: 'is dropped' }
+const SAID: Record<Standing, string> = { active: 'is active again', hold: 'is on hold', done: 'is completed', dropped: 'is dropped' }
 export function setStanding(id: string, to: Standing) {
   const doc = getState().docs[id]
   if (!doc) return

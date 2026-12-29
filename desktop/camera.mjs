@@ -21,7 +21,7 @@ export class Camera {
   }
 
   /** A window of its own that can only reach what it's allowed to. Whoever asks for it has to destroy it. */
-  async #window({ url: address, width, height, local }) {
+  async #window({ url: address, width, height, local, session: kept }) {
     const url = new URL(address)
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw new Error('Only web pages can be photographed')
     const port = (u) => u.port || (/^(https|wss):$/.test(u.protocol) ? '443' : '80')
@@ -35,25 +35,27 @@ export class Camera {
     }
     if (!(await allowed(url))) throw new Error('That page can’t be reached from here')
 
-    const own = session.fromPartition(`camera-${randomUUID()}`, { cache: false })
+    // A session you signed in to yourself comes with its own rules already, and is never thrown away here.
+    const own = kept ?? session.fromPartition(`camera-${randomUUID()}`, { cache: false })
     let astray = false
-    own.setPermissionRequestHandler((_contents, _permission, done) => done(false))
-    own.setPermissionCheckHandler(() => false)
-    own.on('will-download', (event) => event.preventDefault())
-    own.webRequest.onBeforeRequest((details, done) => {
-      let to
-      try {
-        to = new URL(details.url)
-      } catch {
-        return done({ cancel: true })
-      }
-      void Promise.resolve(allowed(to)).then(
-        (ok) => done({ cancel: !ok }),
-        () => done({ cancel: true }),
-      )
-    })
+    if (!kept) own.setPermissionRequestHandler((_contents, _permission, done) => done(false))
+    if (!kept) own.setPermissionCheckHandler(() => false)
+    if (!kept) own.on('will-download', (event) => event.preventDefault())
+    if (!kept)
+      own.webRequest.onBeforeRequest((details, done) => {
+        let to
+        try {
+          to = new URL(details.url)
+        } catch {
+          return done({ cancel: true })
+        }
+        void Promise.resolve(allowed(to)).then(
+          (ok) => done({ cancel: !ok }),
+          () => done({ cancel: true }),
+        )
+      })
     // A name can lead somewhere else by the time it's used, so where it really went is checked too.
-    if (!local)
+    if (!local && !kept)
       own.webRequest.onResponseStarted((details) => {
         if (details.ip && !isPublic(details.ip.replace(/^\[|\]$/g, ''))) astray = true
       })
@@ -105,19 +107,19 @@ export class Camera {
     }
     const end = () => {
       if (!win.isDestroyed()) win.destroy()
-      void own.clearStorageData().catch(() => {})
+      if (!kept) void own.clearStorageData().catch(() => {})
     }
     return { win, page, url, ask, go, end, allowed, strayed: () => astray }
   }
 
-  async #shoot({ url: address, width = 1280, height = 800, local = false, crop = '' }) {
-    const { page, url, ask, go, end, strayed } = await this.#window({ url: address, width, height, local })
+  async #shoot({ url: address, width = 1280, height = 800, local = false, crop = '', session: kept, settle }) {
+    const { page, url, ask, go, end, strayed } = await this.#window({ url: address, width, height, local, session: kept })
     try {
-      await go(url.href)
+      await go(url.href, settle)
       const found =
         (await ask(`(() => {
         const box = ${crop ? `document.querySelector(${JSON.stringify(crop)})?.getBoundingClientRect()` : 'null'}
-        const about = document.querySelector('meta[name="description"], meta[property="og:description"]')?.content
+        const about = document.querySelector('meta[property="og:description"], meta[name="description"]')?.content
         return { title: String(document.title).slice(0, 500), about: String(about ?? '').slice(0, 1000), box: box && [box.x, box.y, box.width, box.height] }
       })()`)) ?? {}
       if (crop && !found.box) throw new Error('There’s nothing to see there')

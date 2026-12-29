@@ -1,6 +1,6 @@
-import { Search, X } from 'lucide-react'
+import { Globe, Search, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { desktop } from '@/lib/desktop'
@@ -77,6 +77,9 @@ function Form({ folder, work, onDone }: { folder: string; work?: string; onDone:
   const [into, setInto] = useState(folder)
   const [over, setOver] = useState(false)
   const file = useRef<HTMLInputElement>(null)
+  /** Whether Blot's browser holds any sign-ins. */
+  const [signed, setSigned] = useState(false)
+  useEffect(() => void desktop?.browser('state').then(setSigned, () => {}), [])
   const count = shots.length + (text.trim() ? 1 : 0)
   const take = async (files: Iterable<File>) => {
     const more = await readShots(files)
@@ -153,7 +156,7 @@ function Form({ folder, work, onDone }: { folder: string; work?: string; onDone:
         rows={1}
         aria-label="Link or note"
         value={text}
-        placeholder="Or paste a link from X, Pinterest or anywhere, or write a note"
+        placeholder="Or paste a link from X, Instagram, Pinterest or anywhere, or write a note"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -180,6 +183,43 @@ function Form({ folder, work, onDone }: { folder: string; work?: string; onDone:
           >
             <Search /> Search Mobbin
           </Button>
+        </div>
+      )}
+      {desktop && (
+        <div className="field-row">
+          <span>Sign-ins</span>
+          <div className="field-tools">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const url = safeUrl(text.trim())?.href
+                void desktop!.browser('open', url).then(
+                  () => setSigned(true),
+                  (e: Error) => toast(e.message),
+                )
+              }}
+            >
+              <Globe /> Open Blot’s browser
+            </Button>
+            {signed && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  void desktop!.browser('forget').then(() => (setSigned(false), toast('Signed out everywhere in Blot’s browser')))
+                }
+              >
+                Sign out everywhere
+              </Button>
+            )}
+          </div>
+          <p className="field-help">
+            For posts on X, Instagram or TikTok that only show when you’re signed in. Sign in there yourself, once. Blot never sees your
+            password, and saves a link from that site the way you’d see it.
+          </p>
         </div>
       )}
       <footer>

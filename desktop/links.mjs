@@ -135,7 +135,9 @@ export function siteOf(address) {
   const issue = /^\/([\w.-]{1,100})\/([\w.-]{1,100})\/(?:issues|pull)\/(\d{1,9})/.exec(url.pathname)
   if (host === 'github.com' && issue && ![issue[1], issue[2]].some((p) => /^\.+$/.test(p)))
     return { site: 'github', repo: `${issue[1]}/${issue[2]}`, number: Number(issue[3]) }
-  return { site: isLoopback(url.hostname) ? 'local' : 'page', url: url.href }
+  const named =
+    host === 'instagram.com' ? 'Instagram' : /(^|\.)tiktok\.com$/.test(host) ? 'TikTok' : ['x.com', 'twitter.com'].includes(host) ? 'X' : ''
+  return { site: isLoopback(url.hostname) ? 'local' : 'page', url: url.href, ...(named && { named }) }
 }
 
 /** An issue through your own GitHub tool when it's signed in, so private ones work too. */
@@ -168,7 +170,7 @@ async function issueFrom({ repo, number }) {
  * What a link is about: a title, any words worth keeping, who made it, and a picture of it.
  * Everything here is somebody else's work, so it's only ever kept as text and pictures.
  */
-export async function readLink(address, { camera, fetchJson = json, fetch = get, phone = false }) {
+export async function readLink(address, { camera, fetchJson = json, fetch = get, phone = false, signedIn }) {
   let at = siteOf(address)
   if (!at) throw new Error('That isn’t a web link')
   if (at.site === 'pin-short') {
@@ -176,9 +178,26 @@ export async function readLink(address, { camera, fetchJson = json, fetch = get,
     if (at?.site !== 'pinterest') throw new Error('That Pinterest link doesn’t lead to a pin')
   }
   if (at.site === 'x') {
+    // A post X won't show to strangers is opened the way you'd see it, once you've signed in to X in Blot's browser.
+    const mine = signedIn ? await signedIn(address) : null
     const about = await fetchJson(
       `https://publish.x.com/oembed?omit_script=1&dnt=true&url=${encodeURIComponent(`https://x.com/${at.user}/status/${at.id}`)}`,
-    )
+    ).catch((error) => {
+      if (!mine) throw error
+      return null
+    })
+    if (!about) {
+      const url = `https://x.com/${at.user}/status/${at.id}`
+      const shot = await camera.shoot({ url, width: 1280, height: 800, session: mine, settle: 3500 })
+      return {
+        site: 'X',
+        title: line(shot.title, 90) || 'Post on X',
+        said: plain(shot.about, 600),
+        by: '',
+        picture: shot.picture,
+        signedIn: true,
+      }
+    }
     const said = fromHtml(/<p[^>]*>([\s\S]*?)<\/p>/.exec(String(about.html))?.[1], 8000)
     const by = line(about.author_name)
     // The post as X shows it on other sites, with its pictures. Its words are enough without one.
@@ -214,10 +233,13 @@ export async function readLink(address, { camera, fetchJson = json, fetch = get,
       },
     }
   }
+  // A site you've signed in to in Blot's browser is opened the way you'd see it. Anything else is opened by a stranger.
+  const kept = at.site === 'page' && signedIn ? await signedIn(at.url) : null
   const { picture, title, about } = await camera.shoot({
     url: at.url,
     ...(phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }),
     local: at.site === 'local',
+    ...(kept && { session: kept, settle: 3500 }),
   })
-  return { site: '', title: line(title), said: plain(about, 600), by: '', picture }
+  return { site: at.named ?? '', title: line(title), said: plain(about, 600), by: '', picture, ...(kept && { signedIn: true }) }
 }

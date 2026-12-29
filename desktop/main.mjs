@@ -8,6 +8,7 @@ import { Outside } from './outside.mjs'
 import { randomUUID } from 'node:crypto'
 import { fromBrowser, Project } from './files.mjs'
 import { readLink } from './links.mjs'
+import { browserUsed, forgetBrowser, knows, openBrowser, signedInSession } from './browser.mjs'
 import { Mobbin } from './mobbin.mjs'
 import { NoteAgent } from './note-agent.mjs'
 
@@ -347,7 +348,19 @@ function listen() {
     const who = action === 'lead' || action === 'stop-lead' ? lead : noteAgent
     return action.startsWith('stop') ? who.stop() : who.ask(ask)
   })
-  handle('link', (url, more) => readLink(String(url), { camera, phone: more?.phone === true }))
+  handle('link', (url, more) =>
+    readLink(String(url), {
+      camera,
+      phone: more?.phone === true,
+      signedIn: async (to) => ((await knows(to)) ? signedInSession() : null),
+    }),
+  )
+  // Blot's own browser, where you sign in yourself. The page can open it, ask whether it's been used, and clear it.
+  handle('browser', async (action, url) => {
+    if (action === 'open') await openBrowser(typeof url === 'string' ? url : '', win)
+    else if (action === 'forget') await forgetBrowser()
+    return browserUsed()
+  })
   handle('mobbin', async (action, ask) => {
     if (action === 'connect') await mobbin.connect()
     else if (action === 'cancel') mobbin.cancel()

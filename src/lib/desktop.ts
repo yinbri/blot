@@ -50,6 +50,8 @@ type Desktop = {
   dictate: () => Promise<void>
   /** A link's title, words and picture. Pages open in a window of their own that isn't signed in to anything. */
   link: (url: string, more?: { phone?: boolean }) => Promise<LinkInfo>
+  /** Blot's own browser, which you sign in to yourself. Gives whether it holds any sign-ins. */
+  browser: (action: 'state' | 'open' | 'forget', url?: string) => Promise<boolean>
   mobbin: {
     (action: 'state' | 'connect' | 'cancel' | 'forget'): Promise<boolean>
     (action: 'search', ask: { query: string; platform: 'web' | 'ios' }): Promise<{ screens: Screen[]; notice: string }>

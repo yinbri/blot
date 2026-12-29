@@ -5618,6 +5618,17 @@
   .field-row .picker {
     color: var(--foreground);
   }
+  .field-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .field-help {
+    grid-column: 2;
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
   .add-box footer {
     display: flex;
     justify-content: flex-end;

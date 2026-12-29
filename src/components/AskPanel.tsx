@@ -4,6 +4,7 @@ import {
   FileText,
   Lightbulb,
   MessageCircleMore,
+  Network,
   Puzzle,
   Search,
   SquarePen,
@@ -17,7 +18,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Blot } from '@/components/blot/Blot'
 import type { Mood } from '@/components/blot/sprite'
-import { Composer, type Action } from '@/components/chat/Composer'
+import { Composer, type Command } from '@/components/chat/Composer'
 import { MessageTools } from '@/components/chat/MessageTools'
 import { canUndraw, undraw } from '@/lib/drawing'
 import { DrawingIcon, TasksIcon } from '@/components/icons'
@@ -27,6 +28,7 @@ import { askAbout, canDo, DOING, noteHere, putBack, saveFeedback, showQuote, sto
 import { noteJob, useAgents } from '@/lib/agents'
 import { accept, askBlot, chatHere, refuse, stopBlot, useChat } from '@/lib/chat'
 import { desktop } from '@/lib/desktop'
+import { mapNote } from '@/lib/map-note'
 import { openSide } from '@/lib/work'
 import { toast } from 'sonner'
 import { Tip } from '@/components/ui/tooltip'
@@ -81,6 +83,7 @@ const ACTIONS: Record<What, { label: string; Icon: typeof Check }> = {
   tidy: { label: 'Clean up this note', Icon: WandSparkles },
   feedback: { label: 'Give me feedback', Icon: MessageCircleMore },
 }
+const NAMES: Record<What, string> = { tidy: 'clean', feedback: 'feedback' }
 const POINTS = {
   question: { label: 'Question', Icon: CircleHelp },
   gap: { label: 'Missing', Icon: Puzzle },
@@ -207,7 +210,11 @@ function Bubble({ m, onKeep, last, busy, onEdit, onAgain }: BubbleProps) {
       ))}
       {m.points && <Points m={m} />}
       {/* A chat from before may hold suggestions about steps, which Blot no longer makes. */}
-      {m.suggest?.filter((s) => s.kind === 'mobbin').map((s) => <Suggested key={s.id} m={m} s={s} />)}
+      {m.suggest
+        ?.filter((s) => s.kind === 'mobbin')
+        .map((s) => (
+          <Suggested key={s.id} m={m} s={s} />
+        ))}
       {m.tidy && (
         <Button size="sm" variant="outline" className="mt-3" disabled={m.tidy.back} onClick={() => putBack(m.id)}>
           <Undo2 /> {m.tidy.back ? 'Your version is back' : 'Put my version back'}
@@ -371,16 +378,28 @@ export function AskPanel() {
     update((s) => ({ messages: s.messages.filter((m) => (m.work ?? '') !== chat), context: [] }))
   }
 
-  const tools: Action[] = [
-    ...(real
-      ? [{ label: 'Draw how it fits together', Icon: DrawingIcon, off: busy, run: () => send('Draw how this fits together.') }]
-      : []),
+  /** A mind map is made from the note's outline, with no agent, so it works for any note that isn't a day. */
+  const canMap = !!note && note.kind !== 'day'
+  const tools: Command[] = [
     ...actions.map((what) => ({
+      name: NAMES[what],
       label: ACTIONS[what].label,
       Icon: ACTIONS[what].Icon,
       off: !!working,
       run: () => void askAbout(what, note!.id),
     })),
+    ...(canMap ? [{ name: 'mindmap', label: 'Turn this note into a mind map', Icon: Network, run: () => void mapNote(note.id) }] : []),
+    ...(real
+      ? [
+          {
+            name: 'draw',
+            label: 'Draw how it fits together',
+            Icon: DrawingIcon,
+            off: busy,
+            run: () => send('Draw how this fits together.'),
+          },
+        ]
+      : []),
   ]
   const lastAnswer = messages.findLast((m) => m.from === 'blot')?.id
 
@@ -396,11 +415,7 @@ export function AskPanel() {
           exit={{ opacity: 0, y: -4 }}
           transition={leave}
         >
-          {working
-            ? DOING[working.what]
-            : thinking !== null
-              ? (doing ?? 'Thinking')
-              : LABEL[shown]}
+          {working ? DOING[working.what] : thinking !== null ? (doing ?? 'Thinking') : LABEL[shown]}
         </motion.span>
       </AnimatePresence>
       {started && (
@@ -430,7 +445,14 @@ export function AskPanel() {
                 </li>
               )
             })}
-            {actions.length > 0 && <hr />}
+            {canMap && (
+              <li>
+                <button className="press" onClick={() => void mapNote(note.id)}>
+                  <Network /> <span>Turn this note into a mind map</span>
+                </button>
+              </li>
+            )}
+            {(actions.length > 0 || canMap) && <hr />}
             {(real ? asks : starters).map(({ text: s, Icon, tone }) => (
               <li key={s}>
                 <button className="press" title={s} onClick={() => send(s)}>
@@ -490,8 +512,11 @@ export function AskPanel() {
         files={real}
         work={chat}
         actions={tools}
+        commands={tools}
         job={actions.length > 0 || real ? job : null}
-        placeholder={context.length ? 'Ask about this' : real ? 'Ask about this work' : 'Search your notes'}
+        placeholder={
+          context.length ? 'Ask about this' : real ? 'Ask about this work, or type / for more' : 'Search your notes, or type / for more'
+        }
         tray={
           editing ? (
             <div className="tray">

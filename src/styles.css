@@ -5783,6 +5783,68 @@
   .starters {
     margin: 0 -8px;
   }
+  /* Typed over a new box in a mind map, where the box is. */
+  .map-name {
+    position: fixed;
+    z-index: 30;
+    box-sizing: border-box;
+    padding: 0 10px;
+    border: 2px solid var(--ring, #7aa2f7);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 15px;
+    text-align: center;
+    color: var(--foreground);
+    background: var(--background);
+    outline: none;
+  }
+  /* What you can ask for by name, shown over the box while you type a slash. */
+  .slash-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 0 6px;
+    padding: 0 0 6px;
+    list-style: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .slash-list button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    text-align: left;
+    color: var(--muted-foreground);
+  }
+  .slash-list li[aria-selected='true'] button {
+    color: var(--foreground);
+    background: var(--accent);
+  }
+  .slash-list li[aria-disabled] button {
+    opacity: 0.5;
+  }
+  .slash-list svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.7;
+    flex-shrink: 0;
+  }
+  .slash-list span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .slash-list kbd {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+  }
   .starters button {
     display: flex;
     align-items: center;

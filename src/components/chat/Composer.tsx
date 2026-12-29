@@ -16,6 +16,8 @@ import { pickNoteJob } from '@/lib/note-agent'
 import { addContext, update, useStore } from '@/lib/store'
 
 export type Action = { label: string; Icon: LucideIcon; off?: boolean; run: () => void }
+/** Something to ask for by name: type / in the box. */
+export type Command = Action & { name: string }
 
 function PlusMenu({ actions, files, work }: { actions: Action[]; files: boolean; work: string }) {
   const board = useStore((s) => s.board)
@@ -129,11 +131,23 @@ type Props = {
   files: boolean
   work: string
   actions: Action[]
+  commands?: Command[]
   job: Job | null
 }
-export function Composer({ input, text, onText, onSend, placeholder, busy, tray, files, work, actions, job }: Props) {
+export function Composer({ input, text, onText, onSend, placeholder, busy, tray, files, work, actions, commands = [], job }: Props) {
   const context = useStore((s) => s.context)
   const [over, setOver] = useState(false)
+  // A slash and nothing after it but a word: the list of things to ask for.
+  const typed = /^\/(\S*)$/.exec(text)?.[1].toLowerCase()
+  const found = typed === undefined ? [] : commands.filter((c) => c.name.startsWith(typed) || c.label.toLowerCase().includes(typed))
+  const [pick, setPick] = useState(0)
+  const at = Math.min(pick, Math.max(0, found.length - 1))
+  const runCommand = (c: Command) => {
+    if (c.off) return
+    onText('')
+    setPick(0)
+    c.run()
+  }
   const takes = (list: DataTransfer) => files && [...list.types].includes('Files')
   return (
     <div className="composer-box">
@@ -185,6 +199,17 @@ export function Composer({ input, text, onText, onSend, placeholder, busy, tray,
               </AnimatePresence>
             </div>
           ))}
+        {found.length > 0 && (
+          <ul className="slash-list" role="listbox" aria-label="Things to ask for">
+            {found.map((c, i) => (
+              <li key={c.name} role="option" aria-selected={i === at} aria-disabled={c.off || undefined}>
+                <button type="button" tabIndex={-1} onMouseEnter={() => setPick(i)} onClick={() => runCommand(c)}>
+                  <c.Icon /> <span>{c.label}</span> <kbd>/{c.name}</kbd>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           ref={input}
           rows={1}
@@ -198,6 +223,20 @@ export function Composer({ input, text, onText, onSend, placeholder, busy, tray,
             void attach(e.clipboardData.files)
           }}
           onKeyDown={(e) => {
+            if (found.length && !e.nativeEvent.isComposing) {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                return setPick((at + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length)
+              }
+              if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault()
+                return runCommand(found[at])
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                return onText('')
+              }
+            }
             if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
             e.preventDefault()
             onSend()

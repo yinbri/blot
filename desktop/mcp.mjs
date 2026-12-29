@@ -19,7 +19,16 @@ const wordsOf = (doc) =>
     ? text(doc.html)
     : doc.md.startsWith('<!--blot:html-->\n')
       ? text(doc.md.slice(17))
-      : plain(doc.md.replace(/<img[^>]*>/gi, ''), 40_000)
+      : plain(
+          doc.md
+            .split('\n')
+            // A block markdown couldn't carry is HTML on a line of its own. Read it as words too.
+            .map((l) => (l.startsWith('<') ? text(l.replace(/&#10;/g, '\n')) : l.replace(/<\/?[a-zA-Z][^>]*>/g, '')))
+            .join('\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim(),
+          40_000,
+        )
 const text = (html, most = 40_000) =>
   fromHtml(
     String(html ?? '')

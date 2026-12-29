@@ -204,18 +204,30 @@ export class Project {
   #readDoc(file, missing) {
     const page = readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
     if (file.endsWith('.md')) {
-      const top = /^---\ntitle: (.*)\nblot: (.*)\n---\n\n?([\s\S]*)$/.exec(page)
-      if (!top) return null // A markdown file of someone else's. Leave it be.
+      // Another app may have added lines of its own up there, or written the title its own way.
+      const top = /^---\n([\s\S]*?)\n---\n\n?([\s\S]*)$/.exec(page)
+      const mine = top && /^blot: (.*)$/m.exec(top[1])
+      if (!mine) {
+        // Named like one of Blot's notes but without its line: say so rather than let the note vanish.
+        if (/(--[\w-]+|^\d{4}-\d{2}-\d{2})\.md$/.test(path.basename(file))) throw new Error(`${path.basename(file)} is damaged`)
+        return null // A markdown file of someone else's. Leave it be.
+      }
+      const named = /^title: (.*)$/m.exec(top[1])?.[1] ?? ''
       let title, about
       try {
-        ;[title, about] = [JSON.parse(top[1]), JSON.parse(top[2])]
+        about = JSON.parse(mine[1])
       } catch {
         throw new Error(`${path.basename(file)} is damaged`)
+      }
+      try {
+        title = JSON.parse(named)
+      } catch {
+        title = named.replace(/^'(.*)'$/, '$1').replace(/''/g, "'")
       }
       const { parent, icon, work, finished, status, by, ticket, ...known } = about
       const doc = { ...known, ...extras({ parent, icon, work, finished, status, by, ticket }), title: String(title), html: '' }
       if (!isDoc(doc)) throw new Error(`${path.basename(file)} is damaged`)
-      return { ...doc, md: this.#in(top[3].replace(/\n$/, ''), missing) }
+      return { ...doc, md: this.#in(top[2].replace(/\n$/, ''), missing) }
     }
     const about = /<meta name="workspace" content="([^"]*)">/.exec(page)
     if (!about) return null // Someone else's file. Leave it be.

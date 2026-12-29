@@ -156,6 +156,16 @@ test('a markdown file that isn’t Blot’s is left alone, and a damaged one sto
   writeFileSync(path.join(dir, 'Pages', 'README.md'), '# Someone else wrote this\n')
   assert.deepEqual(Object.keys(new Project(dir).read().content.docs), ['page-a1'])
   assert.ok(existsSync(path.join(dir, 'Pages', 'README.md')))
+  // Another app adds a property and writes the title its own way: still the same note.
+  const mine = path.join(dir, 'Pages', 'mine--page-a1.md')
+  writeFileSync(mine, readFileSync(mine, 'utf8').replace('title: "Mine"', 'tags: [x]\ntitle: Mine'))
+  const got = new Project(dir).read().content.docs['page-a1']
+  assert.deepEqual([got.title, got.md], ['Mine', 'x'])
+  assert.equal(overview(dir).notes[0].title, 'Mine')
+  // One of Blot's own that has lost its line stops the read, so the note isn't quietly dropped.
+  writeFileSync(path.join(dir, 'Pages', 'lost--page-c3.md'), '# Just words\n')
+  assert.throws(() => new Project(dir).read(), /lost--page-c3.md is damaged/)
+  rmSync(path.join(dir, 'Pages', 'lost--page-c3.md'))
   writeFileSync(path.join(dir, 'Pages', 'bad--page-b2.md'), '---\ntitle: nope\nblot: {broken\n---\n\nx\n')
   assert.throws(() => new Project(dir).read(), /damaged/)
 })

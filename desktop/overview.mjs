@@ -28,7 +28,9 @@ function head(file) {
 function noteAt(file) {
   try {
     const top = head(file).replace(/\r\n/g, '\n')
-    const md = file.endsWith('.md') ? /^---\ntitle: (.*)\nblot: (.*)\n---/.exec(top) : null
+    const front = file.endsWith('.md') ? (/^---\n([\s\S]*?)\n---/.exec(top)?.[1] ?? '') : ''
+    const line = (key) => new RegExp(`^${key}: (.*)$`, 'm').exec(front)?.[1]
+    const md = line('blot') ? [null, line('title') ?? '""', line('blot')] : null
     const about = md ?? /<meta name="workspace" content="([^"]*)">/.exec(top)
     if (!about) return null
     const { id, kind, updated, ticket, finished } = JSON.parse(md ? md[2] : unescape(about[1]))
@@ -36,7 +38,7 @@ function noteAt(file) {
     return {
       id,
       kind: kind === 'day' ? 'day' : kind === 'plan' ? 'plan' : 'page',
-      title: String(md ? JSON.parse(md[1]) : unescape(/<title>([^<]*)<\/title>/.exec(top)?.[1] ?? '')).slice(0, 200),
+      title: String(md ? asTitle(md[1]) : unescape(/<title>([^<]*)<\/title>/.exec(top)?.[1] ?? '')).slice(0, 200),
       updated: Number(updated) || statSync(file).mtimeMs,
     }
   } catch {
@@ -48,6 +50,14 @@ const host = (url) => {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {
     return ''
+  }
+}
+
+const asTitle = (said) => {
+  try {
+    return JSON.parse(said)
+  } catch {
+    return said
   }
 }
 

@@ -79,6 +79,7 @@ export function seed(): State {
     boardLook: 'medium',
     boardSort: 'newest',
     boardOpen: null,
+    taskOpen: '',
     treeOpen: ['page-composer'],
     folders: [
       { id: 'f-interfaces', name: 'Interfaces', about: 'Answers that turned into something you can use.', pinned: true },

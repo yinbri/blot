@@ -6,7 +6,7 @@ import { Dialog } from 'radix-ui'
 import { kindOf, titleOf } from '@/board/find'
 import { desktop } from '@/lib/desktop'
 import { saveCopy } from '@/lib/copy'
-import { getState, go, newPage, openDay, openDoc, showSource, update, useStore } from '@/lib/store'
+import { getState, go, newPage, openDay, openDoc, openTicket, update, useStore } from '@/lib/store'
 import { besideWork, newWork, workHere } from '@/lib/work'
 
 /** Opens instantly on purpose: it is used too often to make anyone wait for it. */
@@ -71,19 +71,17 @@ export function CommandMenu({ open, onOpenChange, onTheme }: { open: boolean; on
                 )}
               </Command.Group>
               <Command.Group heading="Work and notes">
-                {Object.values(docs).map((d) => (
-                  <Command.Item key={d.id} value={`${d.title} ${d.id}`} onSelect={run(() => openDoc(d.id))}>
-                    <DocIcon doc={d} /> <span>{d.title || (d.kind === 'day' ? d.id : 'Untitled')}</span>
-                  </Command.Item>
-                ))}
+                {Object.values(docs)
+                  .filter((d) => !d.ticket)
+                  .map((d) => (
+                    <Command.Item key={d.id} value={`${d.title} ${d.id}`} onSelect={run(() => openDoc(d.id))}>
+                      <DocIcon doc={d} /> <span>{d.title || (d.kind === 'day' ? d.id : 'Untitled')}</span>
+                    </Command.Item>
+                  ))}
               </Command.Group>
               <Command.Group heading="Tasks">
                 {tasks.map((t) => (
-                  <Command.Item
-                    key={t.id}
-                    value={`${t.title} ${t.id}`}
-                    onSelect={run(() => (t.source ? showSource(t.source) : go('tasks')))}
-                  >
+                  <Command.Item key={t.id} value={`${t.title} ${t.id}`} onSelect={run(() => openTicket(t.id))}>
                     <TasksIcon data-tone="tasks" /> <span>{t.title}</span>
                   </Command.Item>
                 ))}

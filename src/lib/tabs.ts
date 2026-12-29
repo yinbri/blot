@@ -17,12 +17,13 @@ export function placeOf(s: State): Place {
   if (s.view === 'board') return { view: s.view, id: s.boardFolder }
   if (ofWork(s.view)) return { view: s.view, id: s.workId }
   if (noted(s.view)) return { view: s.view, id: s[PLACE[kindOf[s.view]][1]] }
-  return { view: s.view, id: '' }
+  return { view: s.view, id: s.view === 'tasks' ? s.taskOpen : '' }
 }
 /** Pages and folders can be deleted after you leave them. */
 export function exists(s: State, { view, id }: Place) {
   if (view === 'board') return !id || s.folders.some((f) => f.id === id)
   if (ofWork(view)) return isWork(s.docs, id)
+  if (view === 'tasks') return !id || s.tasks.some((t) => t.id === id)
   return !noted(view) || !id || !!s.docs[id]
 }
 export const samePlace = (a: Place, b: Place) => a.view === b.view && a.id === b.id
@@ -36,7 +37,9 @@ export function toPlace(s: State, { view, id }: Place): Partial<State> {
         ? { workId: id }
         : noted(view)
           ? { [PLACE[kindOf[view]][1]]: id }
-          : {}
+          : view === 'tasks'
+            ? { taskOpen: id }
+            : {}
   return { ...open, view, split: s.split === view ? null : s.split }
 }
 

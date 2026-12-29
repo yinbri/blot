@@ -1,4 +1,18 @@
-import { Check, Circle, CircleCheckBig, CircleDashed, Ellipsis, Kanban, List, LoaderCircle, Plus, Trash2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  Check,
+  Circle,
+  CircleCheckBig,
+  CircleDashed,
+  Ellipsis,
+  FileText,
+  Kanban,
+  List,
+  LoaderCircle,
+  PanelRightOpen,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { useState, type DragEvent, type ReactNode } from 'react'
 import { TasksIcon } from '@/components/icons'
@@ -6,7 +20,8 @@ import { SourceLink } from '@/components/SourceLink'
 import { Button } from '@/components/ui/button'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
 import { glide, leave } from '@/lib/motion'
-import { addTask, patchIn, update, useStore, type Status, type Task } from '@/lib/store'
+import { go, addTask, openTicket, patchIn, removeTask, renameTask, update, useStore, type Status, type Task } from '@/lib/store'
+import { Page } from '@/views/DocView'
 import { KIND, KINDS, keyOf, moveTicket, PRIORITIES, PRIORITY } from '@/lib/tickets'
 
 const STATUS: Record<Status, { label: string; Icon: typeof Circle }> = {
@@ -19,10 +34,11 @@ const ORDER: Status[] = ['doing', 'next', 'idea', 'done']
 /** A board reads left to right, from a thought to a finished thing. */
 const COLUMNS: Status[] = ['idea', 'next', 'doing', 'done']
 const TICKET = 'application/x-ticket'
-const save = (id: string, patch: Partial<Task>) => update((s) => ({ tasks: patchIn(s.tasks, id, patch) }))
+const save = (id: string, patch: Partial<Task>) =>
+  patch.title !== undefined ? renameTask(id, patch.title) : update((s) => ({ tasks: patchIn(s.tasks, id, patch) }))
 
 /** Everything you can do to a ticket, the same from its row and from its card. */
-function TicketMenu({ task, children, label }: { task: Task; children: ReactNode; label: string }) {
+function TicketMenu({ task, children, label, open = true }: { task: Task; children: ReactNode; label: string; open?: boolean }) {
   const priority = task.priority ?? 'none'
   const kind = task.kind ?? 'task'
   return (
@@ -32,6 +48,14 @@ function TicketMenu({ task, children, label }: { task: Task; children: ReactNode
       </MenuTrigger>
       <MenuContent align="start">
         <p className="menu-label">{keyOf(task)}</p>
+        {open && (
+          <>
+            <MenuItem onSelect={() => openTicket(task.id)}>
+              <PanelRightOpen /> Open its page
+            </MenuItem>
+            <hr />
+          </>
+        )}
         {ORDER.map((s) => {
           const { Icon, label: name } = STATUS[s]
           return (
@@ -62,7 +86,7 @@ function TicketMenu({ task, children, label }: { task: Task; children: ReactNode
           })}
         </MenuSub>
         <hr />
-        <MenuItem danger onSelect={() => update((s) => ({ tasks: s.tasks.filter((t) => t.id !== task.id) }))}>
+        <MenuItem danger onSelect={() => removeTask(task.id)}>
           <Trash2 /> Delete ticket
         </MenuItem>
       </MenuContent>
@@ -108,6 +132,9 @@ function Row({ task }: { task: Task }) {
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
       <Marks task={task} />
+      <button className="task-open press" aria-label={`Open ${keyOf(task)}`} title="Open its page" onClick={() => openTicket(task.id)}>
+        {task.page ? <FileText /> : <PanelRightOpen />}
+      </button>
       {task.by && (
         <em className="by" title={`Added by ${task.by}, from outside Blot`}>
           {task.by}
@@ -150,7 +177,9 @@ function Card({ task, onDrag }: { task: Task; onDrag: (id: string) => void }) {
       }}
     >
       <header>
-        <Marks task={task} />
+        <button className="ticket-open" title="Open its page" aria-label={`Open ${keyOf(task)}`} onClick={() => openTicket(task.id)}>
+          <Marks task={task} />
+        </button>
         <TicketMenu task={task} label={`${keyOf(task)}, options`}>
           <Ellipsis />
         </TicketMenu>
@@ -239,8 +268,44 @@ function Column({ status, tasks, dragging, onDrag }: { status: Status; tasks: Ta
 const LOOK = 'workspace/tickets-look'
 type Look = 'list' | 'board'
 
+/** One task as a page: what it is at the top, and a note of its own underneath for everything else. */
+function TicketPage({ task }: { task: Task }) {
+  const doc = useStore((s) => (task.page ? s.docs[task.page] : undefined))
+  const synced = useStore((s) => s.synced)
+  const width = useStore((s) => s.notes.width)
+  const { Icon, label } = STATUS[task.status]
+  const priority = PRIORITY[task.priority ?? 'none']
+  const kind = KIND[task.kind ?? 'task']
+  return (
+    <div className="scroll" data-measure={width}>
+      <div className="ticket-page">
+        <nav className="ticket-top" aria-label="Task">
+          <button className="ticket-back press" onClick={() => go('tasks')}>
+            <ArrowLeft /> Tasks
+          </button>
+          <code>{keyOf(task)}</code>
+          <TicketMenu task={task} label={`${label}. Change status, priority or type`} open={false}>
+            <span className="ticket-chip" data-status={task.status}>
+              <Icon /> {label}
+            </span>
+            <span className="ticket-chip inked" data-ink={priority.ink}>
+              <priority.Icon /> {priority.label}
+            </span>
+            <span className="ticket-chip inked" data-ink={kind.ink}>
+              <kind.Icon /> {kind.label}
+            </span>
+          </TicketMenu>
+          {task.source && <SourceLink source={task.source} />}
+        </nav>
+        {doc && <Page key={`${doc.id} ${synced}`} doc={doc} />}
+      </div>
+    </div>
+  )
+}
+
 export function TasksView() {
   const tasks = useStore((s) => s.tasks)
+  const opened = useStore((s) => s.tasks.find((t) => t.id === s.taskOpen))
   const [title, setTitle] = useState('')
   const [look, setLook] = useState<Look>(() => (localStorage.getItem(LOOK) === 'board' ? 'board' : 'list'))
   const [dragging, setDragging] = useState('')
@@ -249,6 +314,7 @@ export function TasksView() {
     setLook(next)
     localStorage.setItem(LOOK, next)
   }
+  if (opened) return <TicketPage key={opened.id} task={opened} />
   return (
     <div className="scroll">
       <div className="page" data-wide={look === 'board' || undefined}>

@@ -44,9 +44,9 @@ function useStarters() {
   return useMemo(
     () => [
       ...(title ? [{ text: `Find notes about “${title}”`, Icon: Search, tone: undefined }] : []),
-      ...(title ? [{ text: `Add a task to finish “${title}”`, Icon: TasksIcon, tone: 'tasks' }] : []),
+      ...(title && !doc?.ticket ? [{ text: `Add a task to finish “${title}”`, Icon: TasksIcon, tone: 'tasks' }] : []),
     ],
-    [title],
+    [title, doc?.ticket],
   )
 }
 const LABEL: Record<Mood, string> = {
@@ -379,7 +379,7 @@ export function AskPanel() {
   }
 
   /** A mind map is made from the note's outline, with no agent, so it works for any note that isn't a day. */
-  const canMap = !!note && note.kind !== 'day'
+  const canMap = !!note && note.kind !== 'day' && !note.ticket
   const tools: Command[] = [
     ...actions.map((what) => ({
       name: NAMES[what],

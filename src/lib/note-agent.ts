@@ -40,7 +40,18 @@ const sameNote = (a: string, b: string) => a === b || JSON.stringify(read(toJson
 
 /** The note these act on: the one that's open, or the one behind the board or drawing that is. */
 export function noteHere(s: State): Doc | undefined {
-  const id = s.view === 'today' ? s.docId : s.view === 'pages' ? s.pageId : s.view === 'plans' ? s.planId : ofWork(s.view) ? s.workId : ''
+  const id =
+    s.view === 'today'
+      ? s.docId
+      : s.view === 'pages'
+        ? s.pageId
+        : s.view === 'plans'
+          ? s.planId
+          : ofWork(s.view)
+            ? s.workId
+            : s.view === 'tasks'
+              ? (s.tasks.find((t) => t.id === s.taskOpen)?.page ?? '')
+              : ''
   return s.docs[id]
 }
 /** A plan from before already has its shape, so it only gets feedback. */

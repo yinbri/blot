@@ -30,6 +30,8 @@ export type Doc = {
   icon?: string
   /** A piece of work, with its own board and drawing. Unset, a page with a plan in it counts as one. */
   work?: boolean
+  /** The task this page belongs to, when it is a task's own page. */
+  ticket?: string
   finished?: boolean
   /** On hold, or dropped. Finished and active are told from `finished`. */
   status?: 'hold' | 'dropped'
@@ -44,6 +46,8 @@ export type Task = {
   /** Its ticket number, which it keeps for good. */
   n?: number
   priority?: 'urgent' | 'high' | 'medium' | 'low'
+  /** The note that is this task's own page, once it has been opened. */
+  page?: string
   /** A plain task unless said otherwise. */
   kind?: 'task' | 'bug' | 'feature'
   /** Who added it, when it wasn't you. */
@@ -144,6 +148,8 @@ export type State = {
   boardSort: BoardSort
   /** The reference open in the viewer. */
   boardOpen: string | null
+  /** The task whose page is open in Tasks, or '' for the list. */
+  taskOpen: string
   /** When notes last arrived from another tab, so open pages show them. */
   synced?: number
   /** Pages unfolded in the sidebar, and 'finished' when that list is. */
@@ -177,7 +183,7 @@ function openToday(s: State): State {
     docs[wanted]?.kind === kind
       ? wanted
       : (Object.values(docs)
-          .filter((d) => d.kind === kind)
+          .filter((d) => d.kind === kind && !d.ticket)
           .sort((a, b) => b.updated - a.updated)[0]?.id ?? '')
   // Saved before tabs existed, or saved oddly: one tab, on today. A tab on a page the app no longer has is dropped.
   const saved = Array.isArray(s.tabs) ? s.tabs.filter((t) => VIEWS.includes(t?.place?.view)) : []
@@ -195,6 +201,7 @@ function openToday(s: State): State {
     split: null,
     context: [],
     boardOpen: null,
+    taskOpen: '',
   }
 }
 
@@ -287,8 +294,7 @@ function changesFor(now: State): Changes {
   if (now.board !== stored?.board || now.folders !== stored?.folders) Object.assign(changes, { board: now.board, folders: now.folders })
   const drawn = Object.entries(now.drawings).filter(([id, d]) => stored?.drawings[id] !== d)
   if (drawn.length) changes.drawings = Object.fromEntries(drawn)
-  for (const k of ['tasks', 'decisions', 'messages'] as const)
-    if (now[k] !== stored?.[k]) Object.assign(changes, { [k]: now[k] })
+  for (const k of ['tasks', 'decisions', 'messages'] as const) if (now[k] !== stored?.[k]) Object.assign(changes, { [k]: now[k] })
   return changes
 }
 
@@ -354,7 +360,8 @@ export const useStore = <T>(pick: (s: State) => T) => useSyncExternalStore(subsc
 export const patchIn = <T extends { id: string }>(list: T[], id: string, patch: Partial<T>) =>
   list.map((x) => (x.id === id ? { ...x, ...patch } : x))
 
-export const go = (view: View) => update((s) => ({ view, split: s.split === view ? null : s.split }))
+export const go = (view: View) =>
+  update((s) => ({ view, split: s.split === view ? null : s.split, ...(view === 'tasks' && s.view === 'tasks' && { taskOpen: '' }) }))
 
 /** Where each kind of note opens, and which one is open there. */
 export const PLACE = { day: ['today', 'docId'], page: ['pages', 'pageId'], plan: ['plans', 'planId'] } as const
@@ -370,6 +377,8 @@ export function openDay() {
 export function openDoc(id: string) {
   const doc = state.docs[id]
   if (!doc) return
+  // A task's page opens where its task is.
+  if (doc.ticket && state.tasks.some((t) => t.id === doc.ticket)) return openTicket(doc.ticket)
   const [view, open] = PLACE[doc.kind]
   update((s) => {
     const work = workOf(s.docs, id)
@@ -424,7 +433,7 @@ export function deletePage(id: string) {
         gone.kind === 'plan' && work
           ? (plansOf(docs, work)[0]?.id ?? '')
           : (Object.values(docs)
-              .filter((d) => d.kind === gone.kind)
+              .filter((d) => d.kind === gone.kind && !d.ticket)
               .sort((a, b) => b.updated - a.updated)[0]?.id ?? ''),
     })
     if (up && state.view === view) openDoc(up)
@@ -556,6 +565,33 @@ export function addTask(title: string, source?: Source, status: Status = 'next',
   update((s) => ({ tasks: [{ id, title, status, source, n: nextNumber(s.tasks), ...(by && { by }) }, ...s.tasks] }))
   return id
 }
+
+/** Opens a task as a page of its own. The page is a note, made the first time the task is opened. */
+export function openTicket(id: string) {
+  const task = state.tasks.find((t) => t.id === id)
+  if (!task) return
+  if (!task.page || !state.docs[task.page]) {
+    const page = createPage({ ticket: id, title: task.title })
+    update((s) => ({ tasks: patchIn(s.tasks, id, { page }) }))
+  }
+  update((s) => ({ view: 'tasks', taskOpen: id, split: s.split === 'tasks' ? null : s.split }))
+}
+/** A task and its page share one name. */
+export const renameTask = (id: string, title: string) =>
+  update((s) => {
+    const page = s.tasks.find((t) => t.id === id)?.page
+    return {
+      tasks: patchIn(s.tasks, id, { title }),
+      ...(page && s.docs[page] && { docs: { ...s.docs, [page]: { ...s.docs[page], title, updated: Date.now() } } }),
+    }
+  })
+/** The task goes, and its page with it. */
+export const removeTask = (id: string) =>
+  update((s) => {
+    const page = s.tasks.find((t) => t.id === id)?.page
+    const { [page ?? '']: _gone, ...docs } = s.docs
+    return { tasks: s.tasks.filter((t) => t.id !== id), docs, ...(s.taskOpen === id && { taskOpen: '' }) }
+  })
 
 export function addContext(c: Context) {
   update((s) => ({ askOpen: true, context: [...s.context.filter((x) => x.id !== c.id), c] }))

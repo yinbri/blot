@@ -28,7 +28,9 @@ export const isDrawing = (d) =>
 /** Board items that carry a picture: your own, or the one taken of a link. */
 const pictured = (b) => ['image', 'link'].includes(b.type) && typeof b.src === 'string'
 /** The page it sits in, its emoji, and whether it's a piece of work. Anything odd is left out rather than losing the note over it. */
-const extras = ({ parent, icon, work, finished, status, by }) => ({
+const extras = ({ parent, icon, work, finished, status, by, ticket }) => ({
+  // The page of a task: which one.
+  ...(typeof ticket === 'string' && ID.test(ticket) && { ticket }),
   ...(typeof parent === 'string' && ID.test(parent) && { parent }),
   ...(typeof icon === 'string' && icon && icon.length <= 32 && { icon }),
   ...(typeof work === 'boolean' && { work }),
@@ -180,8 +182,8 @@ export class Project {
     if (!about) return null // Someone else's file. Leave it be.
     const body = /<body>\n?([\s\S]*?)\n?<\/body>/.exec(page)
     const title = /<title>([\s\S]*?)<\/title>/.exec(page)
-    const { parent, icon, work, finished, status, by, ...known } = JSON.parse(unescape(about[1]))
-    const doc = { ...known, ...extras({ parent, icon, work, finished, status, by }), title: unescape(title?.[1] ?? ''), html: body?.[1] }
+    const { parent, icon, work, finished, status, by, ticket, ...known } = JSON.parse(unescape(about[1]))
+    const doc = { ...known, ...extras({ parent, icon, work, finished, status, by, ticket }), title: unescape(title?.[1] ?? ''), html: body?.[1] }
     if (!isDoc(doc)) throw new Error(`${path.basename(file)} is damaged`)
     doc.html = this.#in(doc.html, missing)
     return doc

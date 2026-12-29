@@ -8294,6 +8294,97 @@
   .inked {
     color: var(--ink, currentColor);
   }
+  /* A task opened as a page: what it is along the top, its note underneath. */
+  .ticket-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .ticket-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+    max-width: var(--measure, 820px);
+    margin: 0 auto;
+    padding: 20px 56px 0;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+  .ticket-top code {
+    font: 500 12px var(--font-mono);
+  }
+  .ticket-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    margin-left: -8px;
+    border-radius: 8px;
+  }
+  .ticket-back svg {
+    width: 15px;
+    height: 15px;
+  }
+  .ticket-top .task-status {
+    display: inline-flex;
+    gap: 6px;
+    width: auto;
+    height: 28px;
+    margin: 0;
+  }
+  .ticket-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .ticket-chip svg {
+    width: 14px;
+    height: 14px;
+  }
+  .ticket-chip[data-status='doing'] {
+    color: var(--foreground);
+  }
+  .task-open {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    color: var(--muted-foreground);
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+  .task-open svg {
+    width: 15px;
+    height: 15px;
+  }
+  .task:is(:hover, :focus-within) .task-open {
+    opacity: 1;
+  }
+  .ticket-open {
+    min-width: 0;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    :is(.ticket-back, .task-open):hover {
+      color: var(--foreground);
+      background: var(--accent);
+    }
+    .ticket-open:hover code {
+      color: var(--foreground);
+      text-decoration: underline;
+    }
+  }
   .ticket-marks {
     display: inline-flex;
     align-items: center;

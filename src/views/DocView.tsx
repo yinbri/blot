@@ -143,14 +143,22 @@ function Kept({ work }: { work: string }) {
   )
 }
 
-function Page({ doc }: { doc: Doc }) {
+export function Page({ doc }: { doc: Doc }) {
   const title = useRef<HTMLTextAreaElement>(null)
   const page = useRef<HTMLElement>(null)
   const slashKeys = useRef<(e: KeyboardEvent) => boolean>(() => false)
   const live = useRef<Editor | null>(null)
   const save = (patch: Partial<Doc>) =>
     // A page can be deleted while its editor is still closing.
-    update((s) => (s.docs[doc.id] ? { docs: { ...s.docs, [doc.id]: { ...s.docs[doc.id], ...patch, updated: Date.now() } } } : {}))
+    update((s) =>
+      s.docs[doc.id]
+        ? {
+            docs: { ...s.docs, [doc.id]: { ...s.docs[doc.id], ...patch, updated: Date.now() } },
+            // A task's page and its task share one name.
+            ...(doc.ticket && patch.title !== undefined && { tasks: patchIn(s.tasks, doc.ticket, { title: patch.title }) }),
+          }
+        : {},
+    )
 
   const addImages = (files: FileList | undefined, pos?: number) => {
     const images = [...(files ?? [])].filter((f) => f.type.startsWith('image/'))
@@ -261,7 +269,7 @@ function Page({ doc }: { doc: Doc }) {
             rows={1}
             aria-label="Title"
             value={doc.title}
-            placeholder={doc.kind === 'day' ? day : 'Untitled'}
+            placeholder={doc.kind === 'day' ? day : doc.ticket ? 'What needs doing?' : 'Untitled'}
             onChange={(e) => save({ title: e.target.value.replace(/\n/g, '') })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
@@ -273,7 +281,7 @@ function Page({ doc }: { doc: Doc }) {
           <p className="aside">
             {doc.kind === 'day' ? `${isToday ? 'Today' : day}, ${full}` : `Edited ${full}`}
             {isToday && <Loose />}
-            {doc.kind !== 'day' && !doc.icon && (
+            {doc.kind !== 'day' && !doc.icon && !doc.ticket && (
               <button onClick={() => pickIcon(doc.id)}>
                 <Smile /> Add icon
               </button>
@@ -307,7 +315,7 @@ export function DocView({ kind, beside }: { kind: Doc['kind']; beside?: boolean 
   // Plans made before belong to whichever piece of work is open.
   const work = useStore((s) => (kind === 'plan' ? (s.planId ? workOf(s.docs, s.planId) : isWork(s.docs, s.workId) ? s.workId : '') : ''))
   const list = Object.values(docs)
-    .filter((d) => d.kind === kind && (!work || workOf(docs, d.id) === work))
+    .filter((d) => d.kind === kind && !d.ticket && (!work || workOf(docs, d.id) === work))
     .sort((a, b) => (kind === 'day' ? b.id.localeCompare(a.id) : b.updated - a.updated))
   const doc = docs[picked] ?? (kind === 'day' ? undefined : list[0])
   const id = doc?.id

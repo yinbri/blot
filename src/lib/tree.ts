@@ -37,7 +37,8 @@ export const plansOf = (docs: Docs, work: string): Doc[] =>
 export function branches(docs: Docs): Map<string, Doc[]> {
   const map = new Map<string, Doc[]>()
   for (const doc of Object.values(docs)) {
-    if (doc.kind === 'day') continue
+    // A task's page is reached from its task, not from the list of notes.
+    if (doc.kind === 'day' || doc.ticket) continue
     const parent = parentOf(docs, doc.id)
     map.set(parent, [...(map.get(parent) ?? []), doc])
   }

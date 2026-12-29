@@ -1,4 +1,4 @@
-import { Globe, Search, X } from 'lucide-react'
+import { Download, Globe, Search, X } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -10,6 +10,7 @@ import { readPicture, type Picture } from '@/lib/image'
 import { addToBoard } from '@/lib/store'
 import { safeUrl } from '@/lib/utils'
 import { FolderPicker } from './FolderPicker'
+import { ImportDialog } from './ImportDialog'
 
 export type Shot = Picture & { name: string }
 
@@ -59,19 +60,28 @@ export function AddDialog({
   folder: string
   work?: string
 }) {
+  const [bringing, setBringing] = useState(false)
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="scrim scrim-blur" />
-        <Dialog.Content className="add-box" aria-describedby={undefined}>
-          <Form folder={folder} work={work} onDone={() => onOpenChange(false)} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <>
+      <ImportDialog open={bringing} onOpenChange={setBringing} folder={folder} />
+      <Dialog.Root open={open} onOpenChange={onOpenChange}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="scrim scrim-blur" />
+          <Dialog.Content className="add-box" aria-describedby={undefined}>
+            <Form
+              folder={folder}
+              work={work}
+              onDone={() => onOpenChange(false)}
+              onImport={() => (onOpenChange(false), setBringing(true))}
+            />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   )
 }
 
-function Form({ folder, work, onDone }: { folder: string; work?: string; onDone: () => void }) {
+function Form({ folder, work, onDone, onImport }: { folder: string; work?: string; onDone: () => void; onImport: () => void }) {
   const [shots, setShots] = useState<Shot[]>([])
   const [text, setText] = useState('')
   const [into, setInto] = useState(folder)
@@ -182,6 +192,14 @@ function Form({ folder, work, onDone }: { folder: string; work?: string; onDone:
             }}
           >
             <Search /> Search Mobbin
+          </Button>
+        </div>
+      )}
+      {!work && (
+        <div className="field-row">
+          <span>Saved posts</span>
+          <Button type="button" variant="outline" size="sm" onClick={onImport}>
+            <Download /> Bring in from Instagram or TikTok
           </Button>
         </div>
       )}

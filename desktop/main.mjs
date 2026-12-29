@@ -314,6 +314,7 @@ function listen() {
       name: path.basename(dir),
       recent: settings.recent.filter((d) => d !== dir).map((d) => ({ dir: d, name: path.basename(d) })),
       content: read?.content ?? null,
+      markdown: project.format === 'markdown',
       problem,
       missing: read?.missing ?? 0,
       view: { ...settings.views[dir], theme: settings.theme, notes: settings.notes },
@@ -414,6 +415,8 @@ function listen() {
   })
   handle('project', async (action, dir) => {
     if (action === 'show') return void shell.openPath(settings.dir)
+    // How this project's notes are kept on disk. The page then saves every note again, in that form.
+    if (action === 'format') return void (projectAt(settings.dir).format = dir === 'markdown' ? 'markdown' : 'html')
     let moved = false
     if (action === 'open') moved = await openProject()
     else if (action === 'import') moved = await importCopy()

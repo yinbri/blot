@@ -27,15 +27,16 @@ function head(file) {
 }
 function noteAt(file) {
   try {
-    const top = head(file)
-    const about = /<meta name="workspace" content="([^"]*)">/.exec(top)
+    const top = head(file).replace(/\r\n/g, '\n')
+    const md = file.endsWith('.md') ? /^---\ntitle: (.*)\nblot: (.*)\n---/.exec(top) : null
+    const about = md ?? /<meta name="workspace" content="([^"]*)">/.exec(top)
     if (!about) return null
-    const { id, kind, updated, ticket, finished } = JSON.parse(unescape(about[1]))
+    const { id, kind, updated, ticket, finished } = JSON.parse(md ? md[2] : unescape(about[1]))
     if (typeof id !== 'string' || ticket || finished) return null
     return {
       id,
       kind: kind === 'day' ? 'day' : kind === 'plan' ? 'plan' : 'page',
-      title: unescape(/<title>([^<]*)<\/title>/.exec(top)?.[1] ?? '').slice(0, 200),
+      title: String(md ? JSON.parse(md[1]) : unescape(/<title>([^<]*)<\/title>/.exec(top)?.[1] ?? '')).slice(0, 200),
       updated: Number(updated) || statSync(file).mtimeMs,
     }
   } catch {
@@ -58,7 +59,7 @@ export function overview(dir, { tasks: mostTasks = 8, notes: mostNotes = 4, save
     const at = path.join(dir, folder)
     if (!existsSync(at)) continue
     for (const name of readdirSync(at)) {
-      if (!name.endsWith('.html') || name.startsWith('.')) continue
+      if (!/\.(html|md)$/.test(name) || name.startsWith('.')) continue
       const note = noteAt(path.join(at, name))
       if (note) notes.push(note)
     }

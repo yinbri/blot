@@ -17,13 +17,15 @@ type NoteAsk = { job: Job; title: string; text: string; board?: string; again?: 
 type Lists = Pick<State, 'board' | 'folders' | 'drawings' | 'tasks' | 'decisions' | 'messages'>
 export type Content = Lists & { docs: Record<string, Doc> }
 export type Changes = Partial<Lists> & { docs: Doc[]; gone: string[]; view: Partial<State> }
-export type ProjectAction = 'open' | 'import' | 'show' | 'switch'
+export type ProjectAction = 'open' | 'import' | 'show' | 'switch' | 'format'
 export type Loaded = {
   /** Which project this window opened, so its saves can't land in another. */
   token: string
   name: string
   recent: { dir: string; name: string }[]
   content: Content | null
+  /** Whether this project keeps its notes as markdown files. */
+  markdown?: boolean
   missing: number
   /** Why it couldn't be opened. */
   problem: string

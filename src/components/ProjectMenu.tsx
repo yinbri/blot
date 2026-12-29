@@ -1,11 +1,11 @@
-import { ChevronsUpDown, FolderOpen, FolderSearch, Import } from 'lucide-react'
+import { ChevronsUpDown, FileCode, FileType, FolderOpen, FolderSearch, Import } from 'lucide-react'
 import { useEffect } from 'react'
 import { Blot } from '@/components/blot/Blot'
 import { FolderIcon } from '@/components/icons'
 import { toast } from 'sonner'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
 import { desktop, type ProjectAction } from '@/lib/desktop'
-import { project, saveBefore } from '@/lib/store'
+import { keepNotesAs, project, saveBefore } from '@/lib/store'
 
 const act = async (action: ProjectAction, dir?: string) => {
   try {
@@ -13,6 +13,22 @@ const act = async (action: ProjectAction, dir?: string) => {
     await desktop?.project(action, dir)
   } catch (e) {
     // Electron puts its own words in front of the message.
+    toast.error('That didn’t work', { description: String((e as Error).message).replace(/^.*?Error: /, '') })
+  }
+}
+
+/** Switches how notes are kept on disk, and says how it went. */
+const keepAs = async (format: 'markdown' | 'html') => {
+  try {
+    const did = await keepNotesAs(format)
+    if (!did) return
+    if (format === 'html') return void toast(`${did.notes} notes are kept as HTML files again`)
+    toast(`${did.notes} notes are now markdown files`, {
+      description: `${did.whole ? `${did.whole} had to stay as HTML inside their file. ` : ''}The files they were are in the “Before markdown” folder.`,
+      action: { label: 'Show files', onClick: () => void desktop?.project('show') },
+      duration: 12_000,
+    })
+  } catch (e) {
     toast.error('That didn’t work', { description: String((e as Error).message).replace(/^.*?Error: /, '') })
   }
 }
@@ -46,6 +62,15 @@ export function ProjectMenu() {
         <MenuItem onSelect={() => void act('import')}>
           <Import /> Bring in notes from the browser
         </MenuItem>
+        {project?.markdown ? (
+          <MenuItem onSelect={() => void keepAs('html')}>
+            <FileCode /> Keep notes as HTML files
+          </MenuItem>
+        ) : (
+          <MenuItem onSelect={() => void keepAs('markdown')}>
+            <FileType /> Keep notes as markdown files
+          </MenuItem>
+        )}
         <MenuItem onSelect={() => void act('show')}>
           <FolderSearch /> Show files
         </MenuItem>

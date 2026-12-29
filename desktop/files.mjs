@@ -21,6 +21,8 @@ const MIME = Object.fromEntries(Object.entries(TYPES).map(([mime, ext]) => [ext,
 const DATA_URL = /^data:image\/([a-z0-9.+-]+);base64,([a-z0-9+/=]+)$/i
 const PICTURE = /^[\w-]+\.[a-z]{3,4}$/
 const LOOKS = ['mono', 'small', 'wide']
+/** Where a note's HTML file goes when the note becomes markdown. */
+const BEFORE = 'Before markdown'
 const ID = /^[a-z0-9-]{1,80}$/i
 const object = (x) => !!x && typeof x === 'object' && !Array.isArray(x)
 export const isDrawing = (d) =>
@@ -101,6 +103,19 @@ export class Project {
     return existsSync(path.join(this.dir, 'workspace.json'))
   }
 
+  /** How this project's notes are kept: 'markdown', or 'html' as they always were. */
+  get format() {
+    try {
+      return JSON.parse(readFileSync(this.#at('workspace.json'), 'utf8')).notes === 'markdown' ? 'markdown' : 'html'
+    } catch {
+      return 'html'
+    }
+  }
+  set format(to) {
+    mkdirSync(this.dir, { recursive: true })
+    writeSafely(this.#at('workspace.json'), JSON.stringify({ workspace: 1, ...(to === 'markdown' && { notes: 'markdown' }) }, null, 2))
+  }
+
   #at = (...parts) => path.join(this.dir, ...parts)
 
   #storePicture(src) {
@@ -161,8 +176,11 @@ export class Project {
     if (!old && doc.kind === 'day' && !doc.title && !doc.html.replace(/<\/?p>/g, '')) return
     const folder = FOLDERS[doc.kind]
     mkdirSync(this.#at(folder), { recursive: true })
-    const file = this.#at(folder, doc.kind === 'day' ? `${doc.id}.html` : `${slug(doc.title)}--${doc.id}.html`)
-    const html = this.#out(doc.html)
+    // The page sends a note's markdown when this project keeps its notes that way.
+    const md = typeof doc.md === 'string'
+    const ext = md ? 'md' : 'html'
+    const file = this.#at(folder, doc.kind === 'day' ? `${doc.id}.${ext}` : `${slug(doc.title)}--${doc.id}.${ext}`)
+    const html = md ? '' : this.#out(doc.html)
     const about = {
       id: doc.id,
       kind: doc.kind,
@@ -171,19 +189,45 @@ export class Project {
       ...extras(doc),
     }
     const page = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${escape(doc.title)}</title>\n<meta name="workspace" content="${escape(JSON.stringify(about))}">\n</head>\n<body>\n${html}\n</body>\n</html>\n`
-    writeSafely(file, page)
-    if (old && old !== file && existsSync(old)) unlinkSync(old)
+    // Markdown opens with a few lines about the note, which Obsidian and the like show as its properties.
+    writeSafely(file, md ? `---\ntitle: ${JSON.stringify(doc.title)}\nblot: ${JSON.stringify(about)}\n---\n\n${this.#out(doc.md)}\n` : page)
+    if (old && old !== file && existsSync(old)) {
+      // The first time a note becomes markdown, the file it was is kept, out of the way.
+      if (md && old.endsWith('.html')) {
+        mkdirSync(this.#at(BEFORE, folder), { recursive: true })
+        renameSync(old, this.#at(BEFORE, folder, path.basename(old)))
+      } else unlinkSync(old)
+    }
     this.#where.set(doc.id, file)
   }
 
   #readDoc(file, missing) {
     const page = readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
+    if (file.endsWith('.md')) {
+      const top = /^---\ntitle: (.*)\nblot: (.*)\n---\n\n?([\s\S]*)$/.exec(page)
+      if (!top) return null // A markdown file of someone else's. Leave it be.
+      let title, about
+      try {
+        ;[title, about] = [JSON.parse(top[1]), JSON.parse(top[2])]
+      } catch {
+        throw new Error(`${path.basename(file)} is damaged`)
+      }
+      const { parent, icon, work, finished, status, by, ticket, ...known } = about
+      const doc = { ...known, ...extras({ parent, icon, work, finished, status, by, ticket }), title: String(title), html: '' }
+      if (!isDoc(doc)) throw new Error(`${path.basename(file)} is damaged`)
+      return { ...doc, md: this.#in(top[3].replace(/\n$/, ''), missing) }
+    }
     const about = /<meta name="workspace" content="([^"]*)">/.exec(page)
     if (!about) return null // Someone else's file. Leave it be.
     const body = /<body>\n?([\s\S]*?)\n?<\/body>/.exec(page)
     const title = /<title>([\s\S]*?)<\/title>/.exec(page)
     const { parent, icon, work, finished, status, by, ticket, ...known } = JSON.parse(unescape(about[1]))
-    const doc = { ...known, ...extras({ parent, icon, work, finished, status, by, ticket }), title: unescape(title?.[1] ?? ''), html: body?.[1] }
+    const doc = {
+      ...known,
+      ...extras({ parent, icon, work, finished, status, by, ticket }),
+      title: unescape(title?.[1] ?? ''),
+      html: body?.[1],
+    }
     if (!isDoc(doc)) throw new Error(`${path.basename(file)} is damaged`)
     doc.html = this.#in(doc.html, missing)
     return doc
@@ -198,7 +242,7 @@ export class Project {
     for (const folder of Object.values(FOLDERS)) {
       if (!existsSync(this.#at(folder))) continue
       for (const name of readdirSync(this.#at(folder))) {
-        if (!name.endsWith('.html') || name.startsWith('.')) continue
+        if (!/\.(html|md)$/.test(name) || name.startsWith('.')) continue
         const file = this.#at(folder, name)
         const doc = this.#readDoc(file, missing)
         // Two copies of one note, say from a sync app: the newer is shown and both files stay.
@@ -285,7 +329,7 @@ export class Project {
       })
     }
     for (const [key, name] of Object.entries(LISTS)) if (rest[key]) writeSafely(this.#at(name), JSON.stringify(rest[key], null, 2))
-    if (!this.exists) writeSafely(this.#at('workspace.json'), JSON.stringify({ workspace: 1 }, null, 2))
+    if (!this.exists) this.format = 'html'
     for (const id of gone) {
       const file = this.#where.get(id)
       this.#where.delete(id)

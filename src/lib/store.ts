@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { useSyncExternalStore } from 'react'
 import type { Drawing } from './drawing'
 import { desktop, type Changes, type Loaded } from './desktop'
+import { fromMarkdown, keptWhole, toMarkdown } from './markdown'
 import { seed } from './seed'
 import { branches, isWork, parentOf, plansOf, unfold, workOf } from './tree'
 import { dayKey, uid } from './utils'
@@ -267,8 +268,18 @@ export async function load() {
 const EMPTY = { docs: {}, board: [], folders: [], drawings: {}, tasks: [], decisions: [], messages: [] }
 async function loadProject(read: () => Promise<Loaded>) {
   project = await read()
-  const { content, view, examples, missing, problem } = project
+  const { view, examples, missing, problem } = project
   if (problem) throw new Error(problem)
+  // Notes kept as markdown become what the editor works in. A note left as HTML is untouched.
+  const content = project.content && {
+    ...project.content,
+    docs: Object.fromEntries(
+      Object.entries(project.content.docs).map(([id, d]) => {
+        const { md, ...doc } = d as Doc & { md?: string }
+        return [id, typeof md === 'string' ? { ...doc, html: fromMarkdown(md) } : doc]
+      }),
+    ),
+  }
   // Only the first project ever starts with the examples.
   state = openToday({ ...seed(), ...(examples && !content ? {} : EMPTY), ...view, ...content })
   if (content) stored = state
@@ -286,7 +297,9 @@ async function loadProject(read: () => Promise<Loaded>) {
 /** Just what differs from the files, so saving a sentence doesn't rewrite the board. */
 function changesFor(now: State): Changes {
   const changes: Changes = {
-    docs: Object.values(now.docs).filter((d) => stored?.docs[d.id] !== d),
+    docs: Object.values(now.docs)
+      .filter((d) => stored?.docs[d.id] !== d)
+      .map((d) => (project?.markdown ? { ...d, md: toMarkdown(d.html) } : d)),
     gone: Object.keys(stored?.docs ?? {}).filter((id) => !now.docs[id]),
     view: Object.fromEntries(Object.entries(now).filter(([k]) => !(CONTENT as readonly string[]).includes(k))),
   }
@@ -296,6 +309,22 @@ function changesFor(now: State): Changes {
   if (drawn.length) changes.drawings = Object.fromEntries(drawn)
   for (const k of ['tasks', 'decisions', 'messages'] as const) if (now[k] !== stored?.[k]) Object.assign(changes, { [k]: now[k] })
   return changes
+}
+
+/**
+ * Changes how this project's notes are kept on disk, and writes every note again that way. Going to markdown,
+ * each note's HTML file is kept in "Before markdown". Gives how many notes had to stay as HTML inside their file.
+ */
+export async function keepNotesAs(format: 'markdown' | 'html') {
+  if (!desktop || !project || !(await saveBefore())) return null
+  await desktop.project('format', format)
+  project = { ...project, markdown: format === 'markdown' }
+  // Every note counts as changed, so each is written again.
+  if (stored) stored = { ...stored, docs: {} }
+  unsaved = true
+  await save()
+  const notes = Object.values(state.docs)
+  return { notes: notes.length, whole: format === 'markdown' ? notes.filter((d) => keptWhole(toMarkdown(d.html))).length : 0 }
 }
 
 /** Finishes saving before the window moves to another project. */

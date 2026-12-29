@@ -13,6 +13,13 @@ import { linkFile } from './outside.mjs'
  *   node desktop/mcp.mjs <project folder>
  */
 const KINDS = { day: 'journal', page: 'note', plan: 'plan' }
+/** A note's words. One kept as markdown is already plain enough to read; pictures are left out. */
+const wordsOf = (doc) =>
+  typeof doc.md !== 'string'
+    ? text(doc.html)
+    : doc.md.startsWith('<!--blot:html-->\n')
+      ? text(doc.md.slice(17))
+      : plain(doc.md.replace(/<img[^>]*>/gi, ''), 40_000)
 const text = (html, most = 40_000) =>
   fromHtml(
     String(html ?? '')
@@ -100,7 +107,7 @@ export function tools(dir) {
         const { docs } = read()
         const doc = find(docs, id)
         const under = Object.values(docs).filter((d) => d.parent === doc.id)
-        return `# ${doc.title || 'Untitled'}\n${KINDS[doc.kind] ?? doc.kind}, changed ${when(doc.updated)}\n\n${text(doc.html) || '(empty)'}${
+        return `# ${doc.title || 'Untitled'}\n${KINDS[doc.kind] ?? doc.kind}, changed ${when(doc.updated)}\n\n${wordsOf(doc) || '(empty)'}${
           under.length ? `\n\nUnder this note:\n${under.map(row).join('\n')}` : ''
         }`
       },
@@ -119,7 +126,7 @@ export function tools(dir) {
           .toLowerCase()
         if (!want) throw new Error('Give some words to look for')
         const hits = Object.values(read().docs).flatMap((d) => {
-          const lines = `${d.title}\n${text(d.html)}`.split('\n').filter((l) => l.toLowerCase().includes(want))
+          const lines = `${d.title}\n${wordsOf(d)}`.split('\n').filter((l) => l.toLowerCase().includes(want))
           return lines.length
             ? [
                 `${row(d)}\n${lines

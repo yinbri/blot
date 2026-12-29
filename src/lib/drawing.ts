@@ -100,11 +100,13 @@ export function mapOf(drawing: Drawing | undefined) {
 }
 
 /** Drawings open on screen, which have to be told about changes they didn't make. */
-export const openDrawings = new Map<string, { flush: () => void; show: (d: Drawing) => void }>()
-const put = (work: string, drawing: Drawing) => {
+export const openDrawings = new Map<string, { flush: () => void; show: (d: Drawing, fit?: boolean) => void }>()
+/** Saves a drawing changed from outside the editor, and shows it there if it's open. `fit` moves the view to show all of it. */
+export const putDrawing = (work: string, drawing: Drawing, fit = true) => {
   update((s) => ({ drawings: { ...s.drawings, [work]: drawing } }))
-  openDrawings.get(work)?.show(drawing)
+  openDrawings.get(work)?.show(drawing, fit)
 }
+const put = putDrawing
 /** Real changes only: opening a drawing can touch its time without touching the drawing. */
 const print = (d?: Drawing) =>
   ((d?.elements ?? []) as (Shape & { version?: number })[])

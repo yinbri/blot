@@ -23,7 +23,12 @@ A project can keep its notes as markdown files instead: choose **Keep notes as m
 
 Headings, paragraphs, bold, italic, code, links, lists, to-dos, quotes, code blocks and dividers become markdown. Anything markdown has no way to write (a table, a callout, coloured or highlighted words, a picture, an empty line) stays in the file as the HTML it was, so nothing is lost. Each file opens with three lines about the note, which Blot needs to read it back. Obsidian and other markdown apps can open the folder, and a coding agent can read the notes straight from it.
 
-The note looks the same in Blot either way. Only the file on disk changes. Deleted notes go to the Trash or Recycle Bin. Pictures you remove stay in `Pictures`.
+The note looks the same in Blot either way. Only the file on disk changes.
+
+Two limits if you edit these files in another app:
+
+- Blot reads the markdown it writes itself. Markdown written another way (`_italic_`, `*` bullets, lists indented by two spaces, markdown tables) may come back as plain paragraphs.
+- Keep the `blot:` line at the top. Without it Blot stops and says the file is damaged. Other properties an app adds up there are dropped the next time Blot saves that note. Deleted notes go to the Trash or Recycle Bin. Pictures you remove stay in `Pictures`.
 
 A project used with the earlier version may also hold `Plans/`, `Runs/`, `decisions.json`, `councils.json` and `rules.md`. Blot leaves them where they are.
 
@@ -101,10 +106,11 @@ Under each message you can copy it, paste an answer into the note, ask again, or
 
 ## Help with a note
 
-In the desktop app, Blot can do two things with the open note, using Claude or Codex on your own plan:
+In the desktop app, Blot can do three things with the open note, using Claude or Codex on your own plan:
 
 - **Clean up** fixes spelling and grammar and gives the note some structure, in your own words. You see what changed first, and nothing is saved until you press **Use this**. Your version can always be put back.
 - **Feedback** lists questions, gaps, risks and ideas beside the note. None of it goes into the note. You can save it as a note of its own.
+- **Mind map** draws the note's outline in its drawing. See [Mind maps](#mind-maps). This one doesn't use a model.
 
 In the chat box, type `/` to pick one by name: `/clean`, `/feedback`, `/mindmap` or `/draw`. The same actions are listed when the chat is empty, and in the + menu.
 

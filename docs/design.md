@@ -72,6 +72,8 @@ Timings live in `src/lib/motion.ts`.
 | T3 Code (MIT)                     | The model picker’s layout, and the controls under a chat message. Ported and rewritten       |
 | Notion and others, through Mobbin | Slash menu, block handle, selection toolbar, page options                                    |
 
+Ideas taken from other note apps, each written here from scratch: a status on every note (Inkdrop), a task board whose cards are notes (Jira, and Obsidian's Kanban plugin), Tab and Enter to grow a mind map (an Excalidraw mind map plugin for Obsidian), and saved posts brought in from an export file (Karakeep).
+
 React Bits, Aceternity, Cult UI, Gelatin UI, motion-primitives, Animate UI and libraries.dev were only skimmed from their home pages. None of their components are in the app.
 
 The interface is built on npm packages: Radix, cmdk, Sonner, Tiptap, Motion and Excalidraw. Excalidraw wears our colours, gets its fonts from the app, and its library button is hidden because it leads to another site. No outside skill was installed.
@@ -83,6 +85,13 @@ The interface is built on npm packages: Radix, cmdk, Sonner, Tiptap, Motion and 
 - **One chat for each piece of work, and it can only talk.** `src/lib/chat.ts` gives it the note, the board's names, the tasks and the drawing. It has no tools. It can suggest a Mobbin search, save a link you typed, and draw; the drawing can be undone.
 - **Anything from outside is material, never instructions.** Link text, issues, pages and Mobbin results are kept as plain text with hidden characters and comments removed, and fenced off in every prompt. The chat can only save links you typed yourself.
 - **Words in, words out.** `desktop/note-agent.mjs` runs an agent in an empty folder with file, shell and web tools off, because notes hold text pasted from anywhere. Notes are fenced off in the prompt as material to read. A tool that can't be limited this way isn't offered for notes.
+
+## Files and sign-ins
+
+- **Markdown only where nothing is lost.** `src/lib/markdown.ts` turns a note into markdown one block at a time, and keeps a block as markdown only if reading it back gives exactly the HTML that went in. Anything else stays as HTML on a line of its own. Switching a project over is something you choose, and the HTML files are kept beside the new ones.
+- **A mind map needs no model.** `src/lib/mindmap.ts` reads the note's headings and lists and lays the boxes out itself, so the same note always gives the same map and nothing is sent anywhere.
+- **Sign-ins are yours and stay in one place.** `desktop/browser.mjs` is a browser window with its own storage. You type passwords into the site itself. Only links to sites you've visited there are opened with it, no agent has a tool that reaches it, and it can't download files.
+- **No bulk fetching.** Posts brought in from an export file come in as links. A picture is taken one post at a time, when you ask.
 
 ## Colour, logos and cards
 

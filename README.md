@@ -106,6 +106,7 @@ This is an early personal project. So far it has been used on a Mac and on Windo
 - your own agent adding to a project by the copied command (a real Claude Code has used the tools against a stand-in for the app, and the changes have gone through the real app on Windows from a script speaking the same protocol)
 - the line in the sidebar that names a connected agent, which hasn't been seen on screen
 - saving a post from X, Instagram or TikTok while signed in to Blot's browser (the browser and saving through it have been run, but nobody has signed in to those sites in it)
+- opening a project's markdown notes in Obsidian or another markdown app (every note in a test project came back exactly as it was when Blot read it again)
 - bringing in a real Instagram or TikTok export (the reader was written from descriptions of those files and tried on hand-made ones)
 
 Plans and agent sessions were taken out of this version. A plan made before still opens and can be ticked, but new ones can't be made here.

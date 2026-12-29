@@ -15,6 +15,7 @@ import {
   Pencil,
   PenLine,
   ListChecks,
+  LayoutDashboard,
   Plus,
   Search,
   Settings,
@@ -33,6 +34,7 @@ import { Brand } from '@/components/Brand'
 import { pickIcon } from '@/components/IconPicker'
 import { BoardIcon, DocIcon, JournalIcon, PageIcon, Side, TasksIcon, WorkIcon, WriteIcon } from '@/components/icons'
 import { ProjectMenu } from '@/components/ProjectMenu'
+import { showDashboard } from '@/components/Dashboard'
 import { Menu, MenuContent, MenuItem, MenuSub, MenuTrigger } from '@/components/ui/menu'
 import { saveCopy } from '@/lib/copy'
 import { desktop, keys } from '@/lib/desktop'
@@ -213,6 +215,16 @@ function Rail({ space, tasks, onSearch, onTheme }: { space: Space; tasks: number
         </button>
       ))}
       <span className="space-gap" />
+      {desktop && (
+        <button
+          className="space-item"
+          aria-label="Dashboard"
+          title="Dashboard: every project on one page"
+          onClick={() => showDashboard(true)}
+        >
+          <LayoutDashboard />
+        </button>
+      )}
       <button className="space-item" aria-label="Search" title={`Search  ${keys('⌘K')}`} onClick={onSearch}>
         <Search />
       </button>

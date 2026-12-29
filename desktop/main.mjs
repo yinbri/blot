@@ -1,4 +1,18 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  net,
+  protocol,
+  safeStorage,
+  screen,
+  session,
+  shell,
+} from 'electron'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -8,6 +22,7 @@ import { Outside } from './outside.mjs'
 import { randomUUID } from 'node:crypto'
 import { fromBrowser, Project } from './files.mjs'
 import { readLink } from './links.mjs'
+import { overview } from './overview.mjs'
 import { browserUsed, forgetBrowser, knows, openBrowser, signedInSession } from './browser.mjs'
 import { Mobbin } from './mobbin.mjs'
 import { NoteAgent } from './note-agent.mjs'
@@ -354,6 +369,24 @@ function listen() {
       phone: more?.phone === true,
       signedIn: async (to) => ((await knows(to)) ? signedInSession() : null),
     }),
+  )
+  // Every project you've opened, summed up from its folder. Nothing is written, and none of them is opened.
+  handle('overview', () =>
+    [settings.dir, ...settings.recent.filter((d) => d !== settings.dir)]
+      .filter((dir) => dir && existsSync(dir))
+      .map((dir) => {
+        const about = overview(dir)
+        const saved = about.saved.map(({ picture, ...item }) => {
+          if (!picture) return item
+          try {
+            const small = nativeImage.createFromPath(path.join(dir, picture)).resize({ width: 240, quality: 'good' })
+            return small.isEmpty() ? item : { ...item, thumb: `data:image/jpeg;base64,${small.toJPEG(74).toString('base64')}` }
+          } catch {
+            return item
+          }
+        })
+        return { dir, name: path.basename(dir), current: dir === settings.dir, ...about, saved }
+      }),
   )
   // Blot's own browser, where you sign in yourself. The page can open it, ask whether it's been used, and clear it.
   handle('browser', async (action, url) => {

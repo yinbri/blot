@@ -50,6 +50,8 @@ type Desktop = {
   dictate: () => Promise<void>
   /** A link's title, words and picture. Pages open in a window of their own that isn't signed in to anything. */
   link: (url: string, more?: { phone?: boolean }) => Promise<LinkInfo>
+  /** Every project you've opened, read from its folder: open tasks, latest notes, latest saves. */
+  overview: () => Promise<Overview[]>
   /** Blot's own browser, which you sign in to yourself. Gives whether it holds any sign-ins. */
   browser: (action: 'state' | 'open' | 'forget', url?: string) => Promise<boolean>
   mobbin: {
@@ -106,3 +108,14 @@ const apple = desktop ? desktop.platform === 'darwin' : /Mac|iP(hone|ad)/.test(n
 
 /** Shortcut names for this computer: ⇧⌘S on a Mac, Ctrl+Shift+S elsewhere. */
 export const keys = (mac: string) => (apple ? mac : mac.replace('⇧⌘', 'Ctrl+Shift+').replace('⌘', 'Ctrl+'))
+
+/** One project on the dashboard. */
+export type Overview = {
+  dir: string
+  name: string
+  current: boolean
+  counts: { open: number; done: number; notes: number; saved: number }
+  tasks: { id: string; title: string; status: 'doing' | 'next' | 'idea'; n?: number; priority?: string }[]
+  notes: { id: string; kind: 'day' | 'page' | 'plan'; title: string; updated: number }[]
+  saved: { id: string; type: 'link' | 'image' | 'note'; title: string; site?: string; thumb?: string }[]
+}

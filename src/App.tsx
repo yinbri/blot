@@ -8,6 +8,7 @@ import { Appearance } from '@/components/Appearance'
 import { AskPanel } from '@/components/AskPanel'
 import { Blot } from '@/components/blot/Blot'
 import { CommandMenu } from '@/components/CommandMenu'
+import { Dashboard } from '@/components/Dashboard'
 import { IconPicker } from '@/components/IconPicker'
 import { PhoneTabs, Sidebar } from '@/components/Sidebar'
 import { useProjectMenus } from '@/components/ProjectMenu'
@@ -257,6 +258,7 @@ export function App() {
         <IconPicker />
         <MobbinDialog />
         <CommandMenu open={command} onOpenChange={setCommand} onTheme={flipTheme} />
+        <Dashboard />
         <Toaster theme={dark ? 'dark' : 'light'} position="bottom-center" toastOptions={{ className: 'toast' }} />
       </TooltipProvider>
     </MotionConfig>

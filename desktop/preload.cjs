@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('desktop', {
   openCode: (id) => ipcRenderer.invoke('open-code', id),
   dictate: () => ipcRenderer.invoke('dictate'),
   link: (url, more) => ipcRenderer.invoke('link', url, more),
+  overview: () => ipcRenderer.invoke('overview'),
   browser: (action, url) => ipcRenderer.invoke('browser', action, url),
   mobbin: (action, ask) => ipcRenderer.invoke('mobbin', action, ask),
   note: (action, ask) => ipcRenderer.invoke('note', action, ask),
